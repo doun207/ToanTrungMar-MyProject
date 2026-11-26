@@ -1195,16 +1195,20 @@ export async function getM02TrafficInteractionSpec(params?: {
     (s, c) => s + (campAggMap.get(c.campaignId)?.conversionsMicros ?? 0n),
     0n,
   );
-  const adsTotalCost = hasConnectedAdsData
+  const hasScopedAdsMetrics =
+    effectiveAdsAllWebsites || !scope.selectedWebsite
+      ? hasConnectedAdsData
+      : campaignList.length > 0;
+  const adsTotalCost = hasScopedAdsMetrics
     ? Number((Number(scopedCostMicrosTotal) / 1_000_000).toFixed(0))
     : null;
-  const adsTotalImpr = hasConnectedAdsData
+  const adsTotalImpr = hasScopedAdsMetrics
     ? campaignList.reduce((s, c) => s + c.impressions, 0)
     : null;
-  const adsTotalClicks = hasConnectedAdsData
+  const adsTotalClicks = hasScopedAdsMetrics
     ? campaignList.reduce((s, c) => s + c.clicks, 0)
     : null;
-  const adsTotalConv = hasConnectedAdsData
+  const adsTotalConv = hasScopedAdsMetrics
     ? Number((Number(scopedConvMicrosTotal) / 1_000_000).toFixed(2))
     : null;
   const adsCtrPct =

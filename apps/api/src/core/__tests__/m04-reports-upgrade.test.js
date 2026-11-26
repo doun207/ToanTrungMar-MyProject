@@ -211,12 +211,17 @@ test('M04 Period Breakdown reconciles 100% across day, week, month, and year gra
     roleName: 'Quản trị viên',
   };
 
+  const now = new Date();
+  const toYmd = (d) => new Date(d.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+  const todayStr = toYmd(now);
+  const from45Str = toYmd(new Date(now.getTime() - 45 * 24 * 3600 * 1000));
+
   for (const granularity of ['day', 'week', 'month', 'year']) {
     const m04 = await getM04ResultsReportSpec(adminUser, {
       websiteId: 'all',
       preset: 'CUSTOM',
-      from: '2026-10-01',
-      to: '2026-11-26',
+      from: from45Str,
+      to: todayStr,
       granularity,
       bypassCache: true,
     });
@@ -241,11 +246,12 @@ test('M04 Catalog exposes all 25 active Toan Trung products + separate CHUA_GAN_
     roleCode: 'ADMIN',
     roleName: 'Quản trị viên',
   };
+  const todayStr = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
   const m04 = await getM04ResultsReportSpec(adminUser, {
     websiteId: 'all',
     preset: 'CUSTOM',
-    from: '2026-01-01',
-    to: '2026-11-26',
+    from: `${todayStr.slice(0, 4)}-01-01`,
+    to: todayStr,
     granularity: 'month',
     bypassCache: true,
   });

@@ -533,13 +533,13 @@ export async function getScopedReportsDashboard(
     const gscClicks =
       liveGscSnap && liveGscSnap.daily.length > 0
         ? liveGscSnap.daily.reduce((s, d) => s + d.clicks, 0)
-        : site.gscSiteUrl || gscRows.length > 0
+        : gscRows.length > 0
           ? gscRows.reduce((s, r) => s + (r.clicks || 0), 0)
           : null;
     const gscImpressions =
       liveGscSnap && liveGscSnap.daily.length > 0
         ? liveGscSnap.daily.reduce((s, d) => s + d.impressions, 0)
-        : site.gscSiteUrl || gscRows.length > 0
+        : gscRows.length > 0
           ? gscRows.reduce((s, r) => s + (r.impressions || 0), 0)
           : null;
 

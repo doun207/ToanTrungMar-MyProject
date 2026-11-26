@@ -58,8 +58,10 @@ const { mergeCanonicalAdsCampaignDailyMetrics } = require('../unified-ads-metric
 const {
   bumpDomainRevisions,
   getDomainRevisionsSnapshot,
+  getVietnamDateKey,
   subscribeDomainRevisionStream,
 } = require('../cache/server-data-cache.ts');
+const { getConfiguredWebsites } = require('../website-catalog.ts');
 const { listLeadsForUser } = require('../../modules/01-leads/service.ts');
 const { getM02TrafficInteractionSpec } = require('../../modules/02-tracking-sync/m02-spec.service.ts');
 const { getM03AdsSeoDashboardSpec } = require('../../modules/03-keywords-ads/m03-spec.service.ts');
@@ -153,12 +155,23 @@ test('mergeCanonicalAdsCampaignDailyMetrics: hợp nhất 1-1 không cộng trù
 });
 
 test('Khớp 100% số liệu 0 đồng giữa Tổng quan, M01, M02, M03 và M04 trên 7D, 30D, Năm nay và từng Website', async () => {
+  const now = new Date();
+  const todayStr = getVietnamDateKey(now);
+  const daysAgoStr = (d) => getVietnamDateKey(new Date(now.getTime() - d * 24 * 60 * 60 * 1000));
+  const yearStartStr = `${todayStr.slice(0, 4)}-01-01`;
+
+  const configuredSites = await getConfiguredWebsites();
+  const secondSiteDomain =
+    configuredSites.find((s) => s.domain === 'bangdientu.com.vn')?.domain ||
+    configuredSites.find((s) => s.domain !== 'toantrung.com.vn')?.domain ||
+    'bangled.vn';
+
   const scopes = [
-    { label: '7D ALL', preset: '7D', from: '2026-11-20', to: '2026-11-26', websiteId: 'all' },
-    { label: '30D ALL', preset: '30D', from: '2026-10-28', to: '2026-11-26', websiteId: 'all' },
-    { label: 'THIS_YEAR ALL', preset: 'CUSTOM', from: '2026-01-01', to: '2026-11-26', websiteId: 'all' },
-    { label: '30D toantrung.com.vn', preset: '30D', from: '2026-10-28', to: '2026-11-26', websiteId: 'toantrung.com.vn' },
-    { label: '30D bangdientu.com.vn', preset: '30D', from: '2026-10-28', to: '2026-11-26', websiteId: 'bangdientu.com.vn' },
+    { label: '7D ALL', preset: '7D', from: daysAgoStr(6), to: todayStr, websiteId: 'all' },
+    { label: '30D ALL', preset: '30D', from: daysAgoStr(29), to: todayStr, websiteId: 'all' },
+    { label: 'THIS_YEAR ALL', preset: 'CUSTOM', from: yearStartStr, to: todayStr, websiteId: 'all' },
+    { label: '30D toantrung.com.vn', preset: '30D', from: daysAgoStr(29), to: todayStr, websiteId: 'toantrung.com.vn' },
+    { label: `30D ${secondSiteDomain}`, preset: '30D', from: daysAgoStr(29), to: todayStr, websiteId: secondSiteDomain },
   ];
 
   for (const sc of scopes) {
@@ -246,10 +259,13 @@ test('Khớp 100% số liệu 0 đồng giữa Tổng quan, M01, M02, M03 và M0
       `[${sc.label}] Danh mục sản phẩm M01 phải khớp 100% M04`,
     );
 
+    const siteSummaries = ov.websiteSummaries || [];
     const ovGsc =
       sc.websiteId === 'all'
-        ? (ov.websiteSummaries || []).reduce((s, w) => s + (w.gscClicks || 0), 0)
-        : (ov.websiteSummaries || []).find((w) => w.domain === sc.websiteId)?.gscClicks ?? null;
+        ? siteSummaries.some((w) => typeof w.gscClicks === 'number')
+          ? siteSummaries.reduce((s, w) => s + (w.gscClicks || 0), 0)
+          : null
+        : siteSummaries.find((w) => w.domain === sc.websiteId)?.gscClicks ?? null;
     assert.equal(
       ovGsc,
       m03.seo.metrics.organicSearchClicks,

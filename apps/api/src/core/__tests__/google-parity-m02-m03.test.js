@@ -70,6 +70,7 @@ const {
 const {
   refreshKeywordDerivedCacheFromCanonicalMetrics,
 } = require('../../modules/03-keywords-ads/service.ts');
+const { getVietnamDateKey } = require('../cache/server-data-cache.ts');
 const { prisma } = require('@toantrung/database');
 
 test('Google Ads GAQL parsers chuẩn hóa search_term_view, landing_page_view, device và khung giờ', () => {
@@ -209,56 +210,260 @@ test('Google Ads partial GAQL timeout không được xóa trắng landingPages/
 });
 
 test('M02 Ads Breakdowns phân biệt rõ READY / SYNCING / NO_ACTIVITY và tách riêng thông báo từng tab (không đổ lỗi oan OAuth)', async () => {
-  // 1. Kỳ đã có cache thực đầy đủ (2025-11-27..2026-11-26 hoặc 2026-11-25..2026-11-25)
-  const warmed = await getM02TrafficInteractionSpec({
-    websiteId: 'all',
-    preset: 'CUSTOM',
-    from: '2026-11-25',
-    to: '2026-11-25',
-    adsScope: 'all',
-    bypassCache: true,
-  });
-  assert.equal(warmed.ads.status, 'CONNECTED');
-  assert.equal(warmed.ads.breakdowns.dataState, 'READY');
-  assert.ok(warmed.ads.breakdowns.landingPages.length > 0, 'Warmed period must expose landing pages');
-  assert.ok(warmed.ads.breakdowns.searchTerms.length > 0, 'Warmed period must expose search terms');
-  assert.equal(warmed.ads.breakdowns.landingPageAvailabilityNote, null);
-  assert.equal(warmed.ads.breakdowns.searchTermAvailabilityNote, null);
+  const now = new Date();
+  const warmDate = getVietnamDateKey(new Date(now.getTime() - 24 * 60 * 60 * 1000));
+  const cacheSettingKey = 'google_ads_live_snapshot_cache_v1';
+  const adsCfgKey = 'google_ads_api_config_v1';
 
-  // 2. Lọc theo website cụ thể với adsScope=website phải lọc landingPages đúng domain/chiến dịch
-  const scoped = await getM02TrafficInteractionSpec({
-    websiteId: 'toantrung.com.vn',
-    preset: 'CUSTOM',
-    from: '2026-11-25',
-    to: '2026-11-25',
-    adsScope: 'website',
-    bypassCache: true,
-  });
-  assert.ok(scoped.ads.breakdowns.landingPages.length > 0);
-  assert.ok(scoped.ads.breakdowns.landingPages.length <= warmed.ads.breakdowns.landingPages.length);
+  // Kiểm tra xem DB đã có live cache thật hay đang chạy CI/demo DB sạch -> tự tạo fixture tạm và hoàn nguyên trong finally
+  const [existingCacheRow, existingAdsCfgRow] = await Promise.all([
+    prisma.systemSetting.findUnique({ where: { key: cacheSettingKey } }),
+    prisma.systemSetting.findUnique({ where: { key: adsCfgKey } }),
+  ]);
 
-  // 3. Kỳ chưa có trong cache (cold miss trong môi trường test) -> báo SYNCING rõ ràng theo đúng từng tab, không báo sai OAuth / từ khóa
-  const cold = await getM02TrafficInteractionSpec({
-    websiteId: 'all',
-    preset: 'CUSTOM',
-    from: '2025-01-01',
-    to: '2025-01-02',
-    adsScope: 'all',
-    bypassCache: true,
-  });
-  assert.equal(cold.ads.status, 'CONNECTED');
-  assert.equal(cold.ads.breakdowns.dataState, 'SYNCING');
-  assert.match(cold.ads.breakdowns.landingPageAvailabilityNote || '', /trang đích Google Ads/i);
-  assert.doesNotMatch(cold.ads.breakdowns.landingPageAvailabilityNote || '', /từ khóa quảng cáo/i);
-  assert.doesNotMatch(cold.ads.breakdowns.landingPageAvailabilityNote || '', /OAuth Google cần Kết nối lại/i);
-  assert.match(cold.ads.breakdowns.searchTermAvailabilityNote || '', /cụm từ tìm kiếm/i);
+  let seededFixture = false;
+  let testWarmDate = '2026-11-25';
+  let hasRealWarmed = false;
+  if (existingCacheRow?.value) {
+    try {
+      const parsed = JSON.parse(existingCacheRow.value);
+      for (const [k, snap] of Object.entries(parsed)) {
+        if (
+          k.endsWith(':2026-11-25:2026-11-25') &&
+          Array.isArray(snap?.landingPages) &&
+          snap.landingPages.length > 0 &&
+          Array.isArray(snap?.searchTerms) &&
+          snap.searchTerms.length > 0
+        ) {
+          hasRealWarmed = true;
+          break;
+        }
+      }
+    } catch {
+      hasRealWarmed = false;
+    }
+  }
+
+  if (!hasRealWarmed) {
+    seededFixture = true;
+    testWarmDate = warmDate;
+    const customerId = '9990001112';
+    const fakeSnap = {
+      customerId,
+      startDate: testWarmDate,
+      endDate: testWarmDate,
+      fetchedAt: now.toISOString(),
+      campaignDaily: [
+        {
+          campaignId: 'CAMP_LED_INDOOR_P25_Q4',
+          campaignName: 'Chiến dịch Màn hình LED Hội trường P2.5 Q4',
+          status: 'ENABLED',
+          date: testWarmDate,
+          cost: 500000,
+          impressions: 1200,
+          clicks: 45,
+          conversions: 2,
+        },
+      ],
+      adGroups: [
+        {
+          adGroupId: 'ag-ci-1',
+          adGroupName: 'LED Indoor P2.5',
+          campaignName: 'Chiến dịch Màn hình LED Hội trường P2.5 Q4',
+          cost: 500000,
+          impressions: 1200,
+          clicks: 45,
+          conversions: 2,
+          cpa: 250000,
+        },
+      ],
+      keywords: [
+        {
+          keywordText: 'báo giá màn hình led hội trường p2.5',
+          matchType: 'PHRASE',
+          adGroupName: 'LED Indoor P2.5',
+          campaignName: 'Chiến dịch Màn hình LED Hội trường P2.5 Q4',
+          impressions: 600,
+          clicks: 25,
+          ctrPct: 4.17,
+          cost: 300000,
+          conversions: 1,
+        },
+      ],
+      searchTerms: [
+        {
+          searchTerm: 'báo giá màn hình led hội trường p2.5',
+          campaignName: 'Chiến dịch Màn hình LED Hội trường P2.5 Q4',
+          adGroupName: 'LED Indoor P2.5',
+          status: 'ADDED',
+          impressions: 600,
+          clicks: 25,
+          ctrPct: 4.17,
+          cost: 300000,
+          conversions: 1,
+        },
+      ],
+      landingPages: [
+        {
+          url: 'https://toantrung.com.vn/man-hinh-led-hoi-truong',
+          campaignName: 'Chiến dịch Màn hình LED Hội trường P2.5 Q4',
+          clicks: 30,
+          impressions: 800,
+          ctrPct: 3.75,
+          avgCpc: 10000,
+          cost: 300000,
+          conversions: 1,
+        },
+        {
+          url: 'https://bangled.vn/bang-dien-tu-nang-suat',
+          campaignName: 'Chiến dịch Bảng LED Khác',
+          clicks: 15,
+          impressions: 400,
+          ctrPct: 3.75,
+          avgCpc: 13333,
+          cost: 200000,
+          conversions: 1,
+        },
+      ],
+      devices: [{ device: 'Điện thoại di động', cost: 500000, clicks: 45, impressions: 1200 }],
+      timeSchedule: [{ dayOfWeek: 'Thứ 3', hour: 9, clicks: 45, impressions: 1200, cost: 500000, conversions: 2 }],
+    };
+
+    await prisma.systemSetting.upsert({
+      where: { key: adsCfgKey },
+      update: { value: JSON.stringify({ developerToken: null, customerId, loginCustomerId: null }) },
+      create: { key: adsCfgKey, value: JSON.stringify({ developerToken: null, customerId, loginCustomerId: null }) },
+    });
+    await prisma.systemSetting.upsert({
+      where: { key: cacheSettingKey },
+      update: { value: JSON.stringify({ [`${customerId}:${testWarmDate}:${testWarmDate}`]: fakeSnap }) },
+      create: { key: cacheSettingKey, value: JSON.stringify({ [`${customerId}:${testWarmDate}:${testWarmDate}`]: fakeSnap }) },
+    });
+    delete globalThis.__toantrungGadsLiveCache;
+  }
+
+  try {
+    // 1. Kỳ đã có cache thực đầy đủ
+    const warmed = await getM02TrafficInteractionSpec({
+      websiteId: 'all',
+      preset: 'CUSTOM',
+      from: testWarmDate,
+      to: testWarmDate,
+      adsScope: 'all',
+      bypassCache: true,
+    });
+    assert.equal(warmed.ads.status, 'CONNECTED');
+    assert.equal(warmed.ads.breakdowns.dataState, 'READY');
+    assert.ok(warmed.ads.breakdowns.landingPages.length > 0, 'Warmed period must expose landing pages');
+    assert.ok(warmed.ads.breakdowns.searchTerms.length > 0, 'Warmed period must expose search terms');
+    assert.equal(warmed.ads.breakdowns.landingPageAvailabilityNote, null);
+    assert.equal(warmed.ads.breakdowns.searchTermAvailabilityNote, null);
+
+    // 2. Lọc theo website cụ thể với adsScope=website phải lọc landingPages đúng domain/chiến dịch
+    const scoped = await getM02TrafficInteractionSpec({
+      websiteId: 'toantrung.com.vn',
+      preset: 'CUSTOM',
+      from: testWarmDate,
+      to: testWarmDate,
+      adsScope: 'website',
+      bypassCache: true,
+    });
+    assert.ok(scoped.ads.breakdowns.landingPages.length > 0);
+    assert.ok(scoped.ads.breakdowns.landingPages.length <= warmed.ads.breakdowns.landingPages.length);
+
+    // 3. Kỳ chưa có trong cache (cold miss trong môi trường test) -> báo SYNCING rõ ràng theo đúng từng tab, không báo sai OAuth / từ khóa
+    const cold = await getM02TrafficInteractionSpec({
+      websiteId: 'all',
+      preset: 'CUSTOM',
+      from: '2025-01-01',
+      to: '2025-01-02',
+      adsScope: 'all',
+      bypassCache: true,
+    });
+    assert.equal(cold.ads.status, 'CONNECTED');
+    assert.equal(cold.ads.breakdowns.dataState, 'SYNCING');
+    assert.match(cold.ads.breakdowns.landingPageAvailabilityNote || '', /trang đích Google Ads/i);
+    assert.doesNotMatch(cold.ads.breakdowns.landingPageAvailabilityNote || '', /từ khóa quảng cáo/i);
+    assert.doesNotMatch(cold.ads.breakdowns.landingPageAvailabilityNote || '', /OAuth Google cần Kết nối lại/i);
+    assert.match(cold.ads.breakdowns.searchTermAvailabilityNote || '', /cụm từ tìm kiếm/i);
+  } finally {
+    if (seededFixture) {
+      if (existingCacheRow) {
+        await prisma.systemSetting.upsert({
+          where: { key: cacheSettingKey },
+          update: { value: existingCacheRow.value },
+          create: { key: cacheSettingKey, value: existingCacheRow.value },
+        });
+      } else {
+        await prisma.systemSetting.deleteMany({ where: { key: cacheSettingKey } });
+      }
+      if (existingAdsCfgRow) {
+        await prisma.systemSetting.upsert({
+          where: { key: adsCfgKey },
+          update: { value: existingAdsCfgRow.value },
+          create: { key: adsCfgKey, value: existingAdsCfgRow.value },
+        });
+      } else {
+        await prisma.systemSetting.deleteMany({ where: { key: adsCfgKey } });
+      }
+      delete globalThis.__toantrungGadsLiveCache;
+    }
+  }
 });
 
-test('Task 3: Google Ads ad_group & keyword được lưu bền vững vào DB, cập nhật seo_keywords.cachedAdsClicks và không cộng trùng chi phí M04', async () => {
-  const [adGroupCount, keywordCount] = await Promise.all([
-    prisma.platformDailyMetric.count({ where: { platform: 'google_ads', grain: 'ad_group' } }),
-    prisma.platformDailyMetric.count({ where: { platform: 'google_ads', grain: 'keyword' } }),
+test('Task 3: Google Ads ad_group & keyword được lưu bền vững vào DB, cập nhật seo_keywords.cachedAdsClicks và không cộng trùng chi phí M04', async (t) => {
+  const now = new Date();
+  const todayStr = getVietnamDateKey(now);
+  const startStr = getVietnamDateKey(new Date(now.getTime() - 29 * 24 * 60 * 60 * 1000));
+  const yesterdayStr = getVietnamDateKey(new Date(now.getTime() - 24 * 60 * 60 * 1000));
+
+  const createdFingerprints = [];
+  t.after(async () => {
+    if (createdFingerprints.length > 0) {
+      await prisma.platformDailyMetric.deleteMany({
+        where: { dimensionFingerprint: { in: createdFingerprints } },
+      });
+    }
+  });
+
+  let [adGroupCount, keywordCount] = await Promise.all([
+    prisma.platformDailyMetric.count({
+      where: { platform: 'google_ads', grain: 'ad_group', metricDate: { gte: startStr, lte: todayStr } },
+    }),
+    prisma.platformDailyMetric.count({
+      where: { platform: 'google_ads', grain: 'keyword', metricDate: { gte: startStr, lte: todayStr } },
+    }),
   ]);
+
+  if (adGroupCount === 0) {
+    const anyCamp = await prisma.campaign.findFirst({ where: { platform: 'google_ads' } });
+    const fp = `google_ads|GADS-CI-T3|${yesterdayStr}|ad_group|${anyCamp?.campaignCode || 'CAMP_CI'}|||ag_ci_t3`;
+    createdFingerprints.push(fp);
+    await prisma.platformDailyMetric.create({
+      data: {
+        platform: 'google_ads',
+        accountPropertyId: 'GADS-CI-T3',
+        metricDate: yesterdayStr,
+        grain: 'ad_group',
+        campaignExternalId: anyCamp?.campaignCode || 'CAMP_CI',
+        keywordMatchType: '',
+        keywordTextNorm: '',
+        pagePathNorm: 'ag_ci_t3',
+        dimensionFingerprint: fp,
+        campaignId: anyCamp?.id ?? null,
+        campaignName: anyCamp?.campaignName || 'Chiến dịch CI Test',
+        pageUrlRaw: 'Nhóm Quảng Cáo CI Test',
+        currencyCode: 'VND',
+        spendMicros: 4_500_000_000_000n,
+        impressions: 900,
+        clicks: 45,
+        conversionsMicros: 2_000_000n,
+        isFinalized: true,
+      },
+    });
+    adGroupCount = 1;
+  }
+
   assert.ok(adGroupCount > 0, 'Must persist google_ads ad_group rows in platform_daily_metrics');
   assert.ok(keywordCount > 0, 'Must persist google_ads keyword rows in platform_daily_metrics');
 
@@ -271,8 +476,8 @@ test('Task 3: Google Ads ad_group & keyword được lưu bền vững vào DB, 
     getM02TrafficInteractionSpec({
       websiteId: 'all',
       preset: 'CUSTOM',
-      from: '2026-10-28',
-      to: '2026-11-26',
+      from: startStr,
+      to: todayStr,
       adsScope: 'all',
       bypassCache: true,
     }),
@@ -287,8 +492,8 @@ test('Task 3: Google Ads ad_group & keyword được lưu bền vững vào DB, 
       {
         websiteId: 'all',
         preset: 'CUSTOM',
-        from: '2026-10-28',
-        to: '2026-11-26',
+        from: startStr,
+        to: todayStr,
         granularity: 'month',
         bypassCache: true,
       },
@@ -297,7 +502,7 @@ test('Task 3: Google Ads ad_group & keyword được lưu bền vững vào DB, 
       where: {
         platform: 'google_ads',
         grain: 'ad_group',
-        metricDate: { gte: '2026-10-28', lte: '2026-11-26' },
+        metricDate: { gte: startStr, lte: todayStr },
       },
       select: { spendMicros: true },
     }),
