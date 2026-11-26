@@ -50,8 +50,9 @@ export interface StudioChatThreadProps {
 }
 
 const POSTER_CMD_RE =
-  /^\s*@(?:banner|baneer|tạobanner|poster|taoanhposter|taoposter|tao_anh_poster|taobanner|taoanhbanner)\s*:?\s*/i;
-const TAO_ANH_CMD_RE = /^\s*@(?:taoanh|tạoảnh|tao_anh|tao-anh|taojanh|draw|render)\s*:?\s*/i;
+  /^\s*@(?:banner|baneer|tao[\s_-]*banner|tạo[\s_-]*banner|tao[\s_-]*anh[\s_-]*banner|tao[\s_-]*anh[\s_-]*poster|tạo[\s_-]*ảnh[\s_-]*poster|tao[\s_-]*poster|tạo[\s_-]*poster|poster)(?=$|[\s:,\-–—])\s*[:\-–—]?\s*/i;
+const TAO_ANH_CMD_RE =
+  /^\s*@(?:tao[\s_-]*anh|tạo[\s_-]*ảnh|taoj[\s_-]*anh|draw|render)(?=$|[\s:,\-–—])\s*[:\-–—]?\s*/i;
 
 function stripRawCommandPrefix(text: string): {
   tag: 'banner' | 'perspective' | null;

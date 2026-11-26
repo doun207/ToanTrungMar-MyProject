@@ -645,6 +645,37 @@ export class AiModelRegistryService {
     let pageCount = 0;
 
     try {
+      // OpenRouter's GET /models is publicly accessible without validating the API key.
+      // Verify credentials against GET /auth/key ($0) first so non-OpenRouter 3rd-party keys never false-positive!
+      if (/^https:\/\/openrouter\.ai(\/|$)/i.test(baseUrl)) {
+        const authRes = await fetch(`${baseUrl}/auth/key`, {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${apiKey}` },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!authRes.ok) {
+          const authErr = await authRes.text().catch(() => '');
+          const classified = classifyUpstreamAiHttpError(authRes.status, authErr);
+          return {
+            connection: {
+              providerId,
+              providerName,
+              connectionKind,
+              configuredEndpoint: `${baseUrl}/auth/key`,
+              hasCredential: true,
+              maskedCredential: maskSecretValue(apiKey),
+              listApiSupported: true,
+              listApiStatus: 'error',
+              listApiDetail: `${classified.shortReason} — Key (${maskSecretValue(apiKey) || 'trống'}) không phải API Key OpenRouter hợp lệ (OpenRouter yêu cầu key bắt đầu bằng "sk-or-"). Nếu dùng Key mua bên thứ 3, hãy nhập đúng Gateway URL của nhà cung cấp.`,
+              discoveredModelCount: 0,
+              lastDiscoveryAt: new Date().toISOString(),
+              cacheExpiresAt: null,
+            },
+            models: [],
+          };
+        }
+      }
+
       do {
         pageCount += 1;
         const url = new URL(`${baseUrl}/models`);

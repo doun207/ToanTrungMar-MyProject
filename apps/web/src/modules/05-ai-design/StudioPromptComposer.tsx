@@ -79,20 +79,11 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
     : sitePhotoUrl;
 
   const trimmedChat = chatPrompt.trim();
-  const isPureConsult =
-    !/^\s*@(?:banner|baneer|tạobanner|poster|taoanhposter|taoposter|tao_anh_poster|taobanner|taoanhbanner|taoanh|tạoảnh|tao_anh|tao-anh|taojanh|draw|render)\b/i.test(
+  const hasExplicitCommandTag =
+    /^\s*@(?:banner|baneer|tao[\s_-]*banner|tạo[\s_-]*banner|tao[\s_-]*anh[\s_-]*banner|tao[\s_-]*anh[\s_-]*poster|tạo[\s_-]*ảnh[\s_-]*poster|tao[\s_-]*poster|tạo[\s_-]*poster|poster|tao[\s_-]*anh|tạo[\s_-]*ảnh|taoj[\s_-]*anh|draw|render)(?=$|[\s:,\-–—])/i.test(
       trimmedChat
-    ) && /^(?:phân\s*tích|tư\s*vấn|cho\s*(?:tôi|mình)\s*hỏi|hỏi\s*thêm|giải\s*thích)/i.test(trimmedChat);
-  const looksLikeImageIntent =
-    Boolean(trimmedChat) &&
-    !isPureConsult &&
-    (hasPendingPreview ||
-      /^\s*@(?:banner|baneer|tạobanner|poster|taoanhposter|taoposter|tao_anh_poster|taobanner|taoanhbanner|taoanh|tạoảnh|tao_anh|tao-anh|taojanh|draw|render)\b/i.test(
-        trimmedChat
-      ) ||
-      /(?:tạo|thiết\s*kế|làm|vẽ|xuất|ghép|chèn|đưa|đặt|lắp|thêm|phối\s*cảnh|sửa\s*ảnh|chỉnh\s*ảnh|render)/i.test(
-        trimmedChat
-      ));
+    );
+  const looksLikeImageIntent = Boolean(trimmedChat) && (hasPendingPreview || hasExplicitCommandTag);
 
   return (
     <div className="shrink-0 border-t border-slate-200/90 bg-white px-3 py-2.5 space-y-2">
@@ -289,7 +280,7 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
           placeholder={
             hasPendingPreview
               ? 'Gõ thêm yêu cầu để chỉnh Prompt phía trên ($0), hoặc bấm Duyệt...'
-              : 'Mô tả ý tưởng thiết kế tự nhiên... (Enter để chuẩn hóa Prompt $0)'
+              : 'Trò chuyện tự nhiên với AI ($0)... Gõ @tao anh / @taoanh / @banner khi muốn tạo ảnh'
           }
           className="w-full resize-none bg-transparent px-3 pt-2.5 pb-1 text-[13px] text-slate-900 placeholder-slate-500 focus:outline-none"
         />
@@ -321,7 +312,7 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
             data-testid="ai-chat-submit-btn"
             disabled={!chatPrompt.trim() || submitting || preparingPreview || Boolean(piiAlert)}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold text-white shadow-xs transition disabled:opacity-45 ${
-              promptApprovalEnabled && looksLikeImageIntent
+              looksLikeImageIntent
                 ? 'bg-gradient-to-r from-[#6D28D9] to-[#7846FF] hover:from-[#5B21B6] hover:to-[#6D28D9]'
                 : 'bg-gradient-to-r from-[#0B1D48] to-[#1E3A8A] hover:from-[#1553A2] hover:to-[#2563EB]'
             }`}
@@ -332,6 +323,11 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
               <>
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>{hasPendingPreview ? 'Cập nhật Prompt ($0)' : 'Chuẩn hóa Prompt ($0)'}</span>
+              </>
+            ) : looksLikeImageIntent ? (
+              <>
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Tạo ảnh</span>
               </>
             ) : (
               <>

@@ -47,6 +47,7 @@ interface StoredProviderEntry {
   apiEndpoint?: string | null;
   activeModel?: string | null;
   discoveredModels?: AiModelOptionDto[];
+  vaultDecryptFailed?: boolean;
 }
 
 function mergeProviderModels(
@@ -96,10 +97,16 @@ function decryptStoredProviders(
   if (!providers || typeof providers !== 'object') return out;
   for (const [k, entry] of Object.entries(providers)) {
     if (!entry) continue;
-    const decryptedKey = entry.apiKey ? decryptSecret(entry.apiKey) || entry.apiKey : entry.apiKey;
+    const rawStoredKey = (entry.apiKey || '').trim();
+    const isVaultCiphertext = rawStoredKey.startsWith('vault$v1$');
+    const decryptedKey = rawStoredKey ? decryptSecret(rawStoredKey) : '';
+    const vaultDecryptFailed = isVaultCiphertext && !decryptedKey;
+    const { apiKey: _ignoredRawKey, ...restEntry } = entry;
+    void _ignoredRawKey;
     out[k as AiProviderId] = {
-      ...entry,
+      ...restEntry,
       ...(decryptedKey ? { apiKey: decryptedKey } : {}),
+      ...(vaultDecryptFailed ? { vaultDecryptFailed: true } : {}),
     };
   }
   return out;
@@ -112,9 +119,11 @@ function encryptStoredProviders(
   if (!providers || typeof providers !== 'object') return out;
   for (const [k, entry] of Object.entries(providers)) {
     if (!entry) continue;
-    const rawKey = (entry.apiKey || '').trim();
+    const { vaultDecryptFailed: _ignoredFlag, ...cleanEntry } = entry;
+    void _ignoredFlag;
+    const rawKey = (cleanEntry.apiKey || '').trim();
     out[k as AiProviderId] = {
-      ...entry,
+      ...cleanEntry,
       ...(rawKey ? { apiKey: encryptSecret(rawKey) } : {}),
     };
   }
@@ -246,9 +255,11 @@ export class AiDesignProviderFactory {
         maskedApiKey: maskKey(googleKey),
         statusLabel: googleKey
           ? 'Đã kết nối API Key'
-          : config.autoFallbackToLocal
-            ? 'Sẵn sàng (Tự động kết xuất qua Studio Engine khi chưa nhập Key)'
-            : 'Chưa cấu hình IMAGEN_API_KEY',
+          : config.providers.google_imagen?.vaultDecryptFailed
+            ? 'API Key đã lưu không giải mã được (SESSION_SECRET đã thay đổi) — vui lòng nhập lại Key'
+            : config.autoFallbackToLocal
+              ? 'Sẵn sàng (Tự động kết xuất qua Studio Engine khi chưa nhập Key)'
+              : 'Chưa cấu hình IMAGEN_API_KEY',
         notes:
           'Chuyên dụng dựng phối cảnh 3D màn hình LED giữ nguyên kiến trúc phòng họp, hội trường & mặt tiền tòa nhà.',
         models: mergeProviderModels(config.providers.google_imagen?.discoveredModels, [
@@ -999,14 +1010,19 @@ export class AiDesignProviderFactory {
         if (explicitPid === 'google_imagen') {
           pushCandidate('google_imagen', 'https://generativelanguage.googleapis.com/v1beta', 'Google Gemini/Imagen');
         }
-        if (configuredCustomEndpoint) {
+        if (
+          configuredCustomEndpoint &&
+          !(/^https:\/\/openrouter\.ai(\/|$)/i.test(configuredCustomEndpoint) && !effectiveKey.startsWith('sk-or-'))
+        ) {
           pushCandidate('custom_endpoint', configuredCustomEndpoint, 'Gateway đã cấu hình');
         }
         pushCandidate('openai_dalle', 'https://api.openai.com/v1', 'OpenAI Official');
         for (const gw of savedGateways) {
+          if (/^https:\/\/openrouter\.ai(\/|$)/i.test(gw) && !effectiveKey.startsWith('sk-or-')) {
+            continue;
+          }
           pushCandidate('custom_endpoint', gw, gw);
         }
-        pushCandidate('custom_endpoint', 'https://openrouter.ai/api/v1', 'OpenRouter');
         pushCandidate('custom_endpoint', 'https://api.deepseek.com/v1', 'DeepSeek');
         pushCandidate('google_imagen', 'https://generativelanguage.googleapis.com/v1beta', 'Google Gemini/Imagen');
       }

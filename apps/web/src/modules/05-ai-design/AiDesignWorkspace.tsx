@@ -176,9 +176,10 @@ export function AiDesignWorkspace() {
   >('daylight');
   const [ledBrightnessNits, setLedBrightnessNits] = useState<number>(4500);
 
-  // Dual-AI Chat Consultant Model State
+  // Dual-AI Chat Consultant Model State (kept separate from Image Generation provider/model)
   const [consultantModelName, setConsultantModelName] = useState<string>('Chưa kết nối khóa AI (Dựng nội bộ)');
-  const [consultantModelId, setConsultantModelId] = useState<string>('gemini-3.5-flash-lite');
+  const [consultantProviderId, setConsultantProviderId] = useState<AiProviderId>('google_imagen');
+  const [consultantModelId, setConsultantModelId] = useState<string>('gemini-2.5-flash');
   const [pendingUserPrompt, setPendingUserPrompt] = useState<string | null>(null);
   const chatThreadRef = useRef<HTMLDivElement>(null);
   const uploadFinalInputRef = useRef<HTMLInputElement>(null);
@@ -768,12 +769,37 @@ export function AiDesignWorkspace() {
           setConfigModalProviderId(defPid);
           const defModel = data.providerStatus.defaultModelId || data.providerStatus.activeModel || 'imagen-3.0-generate-002';
           setSelectedModelId(defModel);
-          if (!data.providerStatus.isConfigured) {
+          const isImageOnlyId = (id: string) =>
+            /image|imagen|dall-e|nano-banana|flux|sd3|sdxl/i.test(id);
+          const googleProv = data.providerStatus.availableProviders?.find(
+            (p) => p.providerId === 'google_imagen' && p.hasApiKey
+          );
+          const customProv = data.providerStatus.availableProviders?.find(
+            (p) => (p.providerId === 'custom_endpoint' || p.providerId === 'openai_dalle') && p.hasApiKey
+          );
+          if (!data.providerStatus.isConfigured && !googleProv && !customProv) {
             setConsultantModelName('Chưa kết nối khóa AI (Dựng nội bộ)');
-          } else if (defModel.startsWith('gemini-')) {
+          } else if (googleProv) {
+            const googleChatModel =
+              googleProv.models?.find((m) => !isImageOnlyId(m.id))?.id ||
+              (googleProv.activeModel && !isImageOnlyId(googleProv.activeModel)
+                ? googleProv.activeModel
+                : 'gemini-2.5-flash');
+            setConsultantProviderId('google_imagen');
+            setConsultantModelId(googleChatModel);
+            setConsultantModelName(`Google ${googleChatModel}`);
+          } else if (customProv) {
+            const customChatModel =
+              customProv.models?.find((m) => !isImageOnlyId(m.id))?.id || 'gpt-4o-mini';
+            setConsultantProviderId(customProv.providerId);
+            setConsultantModelId(customChatModel);
+            setConsultantModelName(customProv.providerName || customChatModel);
+          } else if (!isImageOnlyId(defModel)) {
+            setConsultantProviderId(defPid);
             setConsultantModelId(defModel);
-            setConsultantModelName(`Google ${defModel}`);
+            setConsultantModelName(data.providerStatus.providerName || defModel);
           } else {
+            setConsultantProviderId(defPid);
             setConsultantModelName(data.providerStatus.providerName || defModel);
           }
           setAutoFallbackToLocal(data.providerStatus.autoFallbackToLocal ?? true);
@@ -2312,44 +2338,26 @@ export function AiDesignWorkspace() {
     const trimmed = rawText.trim();
     if (!trimmed || submitting || preparingPreview || piiAlert) return;
 
-    const hasTaoAnhTag =
-      /^\s*@(?:banner|baneer|tạobanner|poster|taoanhposter|taoposter|tao_anh_poster|taobanner|taoanhbanner|taoanh|tạoảnh|tao_anh|tao-anh|taojanh|draw|render)\s*:?\s*/i.test(
-        trimmed
-      );
     const isExplicitPosterTag =
-      /^\s*@(?:banner|baneer|tạobanner|poster|taoanhposter|taoposter|tao_anh_poster|taobanner|taoanhbanner)\s*:?\s*/i.test(
+      /^\s*@(?:banner|baneer|tao[\s_-]*banner|tạo[\s_-]*banner|tao[\s_-]*anh[\s_-]*banner|tao[\s_-]*anh[\s_-]*poster|tạo[\s_-]*ảnh[\s_-]*poster|tao[\s_-]*poster|tạo[\s_-]*poster|poster)(?=$|[\s:,\-–—])\s*[:\-–—]?\s*/i.test(
         trimmed
       );
-
-    // Natural conversational intent detection: user doesn't need to configure upfront or type @TaoAnh if they naturally ask to composite a product, render a perspective, or create a banner!
-    const isNaturalBannerIntent =
+    const hasTaoAnhTag =
       isExplicitPosterTag ||
-      /(?:tạo|thiết\s*kế|làm|vẽ|xuất)\s*(?:giúp\s*(?:tôi|mình)\s*)?(?:một\s*|1\s*|bản\s*|mẫu\s*)?(?:banner|poster|ấn\s*phẩm|standee|backdrop)/i.test(
+      /^\s*@(?:tao[\s_-]*anh|tạo[\s_-]*ảnh|taoj[\s_-]*anh|draw|render)(?=$|[\s:,\-–—])\s*[:\-–—]?\s*/i.test(
         trimmed
       );
-    const isNaturalCompositeOrEditIntent =
-      isNaturalBannerIntent ||
-      /(?:ghép|chèn|đưa|đặt|lắp|thêm)\s*(?:thêm\s*)?(?:ảnh\s*)?(?:sản\s*phẩm|thiết\s*bị|màn\s*hình|bảng\s*hiệu|mẫu\s*này|ảnh\s*này)/i.test(
-        trimmed
-      ) ||
-      /(?:phối\s*cảnh|ghép\s*ảnh|tạo\s*ảnh|taoj\s*ảnh|tao\s*anh|sửa\s*ảnh|chỉnh\s*ảnh|render\s*ảnh|vẽ\s*lại)/i.test(
-        trimmed
-      ) ||
-      (activeProductPhotos.length > 0 &&
-        /(?:ghép|chèn|đặt|lắp|thêm|vào\s*ảnh|vào\s*hiện\s*trường|vào\s*tường|lên\s*mặt\s*tiền|thiết\s*kế|banner|poster|phối\s*cảnh)/i.test(
-          trimmed
-        ));
 
-    // Avoid triggering direct image generation if the user explicitly asks only for text consultation ("tư vấn", "phân tích", "báo giá", "hỏi") without @TaoAnh
+    // Avoid triggering iterative prompt refinement if user asks a pure consultation question
     const isPureQuestionOrConsult =
       !hasTaoAnhTag &&
       !forceImageMode &&
       /^(?:phân\s*tích|tư\s*vấn|cho\s*(?:tôi|mình)\s*hỏi|hỏi\s*thêm|giải\s*thích)/i.test(trimmed);
 
-    const shouldRunImageMode =
-      Boolean(forceImageMode || hasTaoAnhTag) ||
-      (isNaturalCompositeOrEditIntent && !isPureQuestionOrConsult);
-    const isPosterTag = isExplicitPosterTag || isNaturalBannerIntent;
+    // Strict explicit trigger: normal chat ALWAYS goes to the live Chat LLM API (`consultant_free`).
+    // Only switch to the image generation model when the user sends `@taoanh` / `@tao anh` / `@banner` or clicks an explicit image button (`forceImageMode`).
+    const shouldRunImageMode = Boolean(forceImageMode || hasTaoAnhTag);
+    const isPosterTag = isExplicitPosterTag;
 
     const effectiveMode = shouldRunImageMode ? 'image_generator' : 'consultant_free';
     const finalPrompt =
@@ -2516,7 +2524,7 @@ export function AiDesignWorkspace() {
         taskCode: activeTaskCode,
         chatMode: effectiveMode,
         quality: opts?.overrideQuality || chatQuality,
-        providerId: selectedProviderId,
+        providerId: effectiveMode === 'consultant_free' ? consultantProviderId : selectedProviderId,
         modelId: effectiveMode === 'consultant_free' ? consultantModelId : selectedModelId,
         placementQuad: quad,
         ...(paramForm.productId ? { productId: Number(paramForm.productId) } : {}),
@@ -3205,6 +3213,7 @@ export function AiDesignWorkspace() {
         setSelectedProviderId(finalPid);
         setConfigModalProviderId(finalPid);
         setSelectedModelId(verifiedModel);
+        setConsultantProviderId(finalPid);
         setConsultantModelId(verifiedModel);
         setConsultantModelName(foundModelObj?.name || verifiedModel);
         setGmailGeminiKeyInput('');
@@ -5908,11 +5917,10 @@ export function AiDesignWorkspace() {
                       onChange={(e) => {
                         const nextId = e.target.value;
                         setConsultantModelId(nextId);
-                        setSelectedModelId(nextId);
                         const found = autoDiscoveredModels.find((m) => m.id === nextId);
                         if (found) {
                           setConsultantModelName(found.name);
-                          setSelectedProviderId(found.providerId);
+                          setConsultantProviderId(found.providerId);
                         } else {
                           setConsultantModelName(nextId);
                         }

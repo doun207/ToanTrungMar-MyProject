@@ -483,6 +483,34 @@ test('IX-01: Chat thường không gọi Image API (kể cả khi hỏi về @ta
   });
   assert.equal(r5.action, 'CHAT');
   assert.equal(r5.blockedNonUserTrigger, true);
+
+  // Explicit @tao anh / @tạo ảnh / @tao banner commands with spaces
+  const r6 = routeDesignCommand({
+    rawMessage: '@TAO ANH ghép màn LED P2.5',
+    source: 'user_input',
+  });
+  assert.equal(r6.action, 'GENERATE_SCENE');
+  assert.equal(r6.cleanInstruction, 'ghép màn LED P2.5');
+
+  const r7 = routeDesignCommand({
+    rawMessage: '@tạo ảnh phối cảnh showroom',
+    source: 'user_input',
+  });
+  assert.equal(r7.action, 'GENERATE_SCENE');
+  assert.equal(r7.cleanInstruction, 'phối cảnh showroom');
+
+  const r8 = routeDesignCommand({
+    rawMessage: '@tao banner khai trương',
+    source: 'user_input',
+  });
+  assert.equal(r8.action, 'GENERATE_BANNER');
+  assert.equal(r8.cleanInstruction, 'khai trương');
+
+  const r9 = routeDesignCommand({
+    rawMessage: 'làm sao để thiết kế màn hình LED đẹp?',
+    source: 'user_input',
+  });
+  assert.equal(r9.action, 'CHAT');
 });
 
 test('IX-02: Chat nhiều lượt nhớ đúng thông số đã xác nhận và không bị AI ghi đè', () => {

@@ -53,23 +53,23 @@ export interface CommandReadinessResult {
 
 // Prefix regexes for @banner / @taobanner (checked first so @taoanhposter / @taobanner doesn't match @taoanh prefix)
 const BANNER_COMMAND_PREFIX_REGEX =
-  /^\s*(@(?:banner|baneer|taobanner|tạobanner|tao_banner|tao-banner|taoanhbanner|taoanhposter|taoposter|tao_anh_poster|poster))\b\s*[:\-–—]?\s*/i;
+  /^\s*(@(?:banner|baneer|tao[\s_-]*banner|tạo[\s_-]*banner|tao[\s_-]*anh[\s_-]*banner|tao[\s_-]*anh[\s_-]*poster|tạo[\s_-]*ảnh[\s_-]*poster|tao[\s_-]*poster|tạo[\s_-]*poster|poster))(?=$|[\s:,\-–—])\s*[:\-–—]?\s*/i;
 
-// Prefix regexes for @taoanh
+// Prefix regexes for @taoanh (including spaced @tao anh / @tạo ảnh)
 const SCENE_COMMAND_PREFIX_REGEX =
-  /^\s*(@(?:taoanh|tạoảnh|tao_anh|tao-anh|taojanh))\b\s*[:\-–—]?\s*/i;
+  /^\s*(@(?:tao[\s_-]*anh|tạo[\s_-]*ảnh|taoj[\s_-]*anh|draw|render))(?=$|[\s:,\-–—])\s*[:\-–—]?\s*/i;
 
-// Any mention of @banner / @taobanner / @taoanh inside a sentence
+// Any mention of @banner / @taobanner / @taoanh / @tao anh inside a sentence
 const ANY_COMMAND_MENTION_REGEX =
-  /@(?:banner|baneer|taobanner|tạobanner|tao_banner|tao-banner|taoanhbanner|taoanhposter|taoposter|tao_anh_poster|poster|taoanh|tạoảnh|tao_anh|tao-anh|taojanh)\b/i;
+  /@(?:banner|baneer|tao[\s_-]*banner|tạo[\s_-]*banner|tao[\s_-]*anh[\s_-]*banner|tao[\s_-]*anh[\s_-]*poster|tạo[\s_-]*ảnh[\s_-]*poster|tao[\s_-]*poster|tạo[\s_-]*poster|poster|tao[\s_-]*anh|tạo[\s_-]*ảnh|taoj[\s_-]*anh|draw|render)(?=$|[\s:,\-–—?!.])/i;
 
 // Detects when the user is asking ABOUT the command rather than executing it
 const META_COMMAND_QUESTION_PATTERNS: RegExp[] = [
-  /\blệnh\s+@\S+\s+(?:dùng\s+để\s+làm\s+gì|là\s+gì|như\s+thế\s+nào|hoạt\s+động\s+sao|có\s+tác\s+dụng\s+gì)/i,
-  /\b(?:cách\s+dùng|hướng\s+dẫn\s+dùng|giải\s+thích|cho\s+hỏi|hỏi\s+về)\s+(?:lệnh\s+)?@\S+/i,
-  /^@\S+\s+(?:dùng\s+để\s+làm\s+gì|là\s+gì|như\s+thế\s+nào|có\s+tác\s+dụng\s+gì|nghĩa\s+là\s+gì)\s*\??$/i,
-  /\bkhi\s+nào\s+(?:thì\s+)?(?:dùng|gọi|sử\s+dụng)\s+(?:lệnh\s+)?@\S+/i,
-  /\bkhác\s+nhau\s+giữa\s+@\S+\s+và\s+@\S+/i,
+  /\blệnh\s+@(?:tao\s+anh|tạo\s+ảnh|tao\s+banner|tạo\s+banner|\S+)\s+(?:dùng\s+để\s+làm\s+gì|là\s+gì|như\s+thế\s+nào|hoạt\s+động\s+sao|có\s+tác\s+dụng\s+gì)/i,
+  /\b(?:cách\s+dùng|hướng\s+dẫn\s+dùng|giải\s+thích|cho\s+hỏi|hỏi\s+về)\s+(?:lệnh\s+)?@(?:tao\s+anh|tạo\s+ảnh|tao\s+banner|tạo\s+banner|\S+)/i,
+  /^@(?:tao\s+anh|tạo\s+ảnh|tao\s+banner|tạo\s+banner|\S+)\s+(?:dùng\s+để\s+làm\s+gì|là\s+gì|như\s+thế\s+nào|có\s+tác\s+dụng\s+gì|nghĩa\s+là\s+gì)\s*\??$/i,
+  /\bkhi\s+nào\s+(?:thì\s+)?(?:dùng|gọi|sử\s+dụng)\s+(?:lệnh\s+)?@(?:tao\s+anh|tạo\s+ảnh|tao\s+banner|tạo\s+banner|\S+)/i,
+  /\bkhác\s+nhau\s+giữa\s+@(?:tao\s+anh|tạo\s+ảnh|tao\s+banner|tạo\s+banner|\S+)\s+và\s+@(?:tao\s+anh|tạo\s+ảnh|tao\s+banner|tạo\s+banner|\S+)/i,
 ];
 
 /**

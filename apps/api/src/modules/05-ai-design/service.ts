@@ -1510,9 +1510,9 @@ export async function createDesignRequestWithAiDraft(
 }
 
 const DAO_TAO_ANH_POSTER_REGEX =
-  /^\s*@(?:banner|baneer|taobanner|tạobanner|tao_banner|tao-banner|taoanhbanner|taoanhposter|taoposter|tao_anh_poster|poster)\s*:?\s*/i;
+  /^\s*@(?:banner|baneer|tao[\s_-]*banner|tạo[\s_-]*banner|tao[\s_-]*anh[\s_-]*banner|tao[\s_-]*anh[\s_-]*poster|tạo[\s_-]*ảnh[\s_-]*poster|tao[\s_-]*poster|tạo[\s_-]*poster|poster)(?=$|[\s:,\-–—])\s*[:\-–—]?\s*/i;
 const DAO_TAO_ANH_REGEX =
-  /^\s*@(?:banner|baneer|taobanner|tạobanner|tao_banner|tao-banner|taoanhbanner|taoanhposter|taoposter|tao_anh_poster|poster|taoanh|tạoảnh|tao_anh|tao-anh|taojanh|draw|render)\s*:?\s*/i;
+  /^\s*@(?:banner|baneer|tao[\s_-]*banner|tạo[\s_-]*banner|tao[\s_-]*anh[\s_-]*banner|tao[\s_-]*anh[\s_-]*poster|tạo[\s_-]*ảnh[\s_-]*poster|tao[\s_-]*poster|tạo[\s_-]*poster|poster|tao[\s_-]*anh|tạo[\s_-]*ảnh|taoj[\s_-]*anh|draw|render)(?=$|[\s:,\-–—])\s*[:\-–—]?\s*/i;
 
 function buildConsultantReplyAndSuggestedPrompt(params: {
   userText: string;
@@ -2196,14 +2196,55 @@ export async function processChatDesignRequest(
       .slice(-8);
 
     let liveChatSucceeded = false;
+    const liveChatErrors: string[] = [];
 
-    // A. Try OpenAI-compatible Gateway (/v1/chat/completions) first if user selected custom_endpoint or openai_dalle (e.g. APIVN, CCPRO, OpenAI)
-    const preferGatewayChat =
-      input.providerId === 'custom_endpoint' ||
-      input.providerId === 'openai_dalle' ||
-      aiCfg.defaultProviderId === 'custom_endpoint' ||
-      aiCfg.defaultProviderId === 'openai_dalle' ||
-      !geminiApiKey;
+    const isImageOnlyModelId = (id: string): boolean => {
+      const lower = id.toLowerCase();
+      return (
+        lower.includes('image') ||
+        lower.includes('imagen') ||
+        lower.includes('dall-e') ||
+        lower.includes('nano-banana') ||
+        lower.includes('flux') ||
+        lower.includes('sd3') ||
+        lower.includes('sdxl')
+      );
+    };
+
+    const sanitizeUpstreamErr = (rawText: string): string => {
+      const cleaned = rawText
+        .replace(/AIza[0-9A-Za-z_-]{10,}/g, '[REDACTED]')
+        .replace(/sk-[0-9A-Za-z_-]{10,}/g, '[REDACTED]')
+        .replace(/vault\$v1\$[^\s"']+/g, '[REDACTED]')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return cleaned.slice(0, 160);
+    };
+
+    if (aiCfg.providers.google_imagen?.vaultDecryptFailed && !geminiApiKey) {
+      liveChatErrors.push(
+        'Google Gemini: API Key đã lưu không giải mã được (SESSION_SECRET đã thay đổi) — cần bấm nút "Key" để nhập lại'
+      );
+    }
+    if (aiCfg.providers.custom_endpoint?.vaultDecryptFailed && !customCred.apiKey) {
+      liveChatErrors.push(
+        'Custom Gateway: API Key đã lưu không giải mã được (SESSION_SECRET đã thay đổi) — cần bấm nút "Key" để nhập lại'
+      );
+    }
+
+    // Respect explicit user chat provider selection first:
+    // - If user selected Google Gemini (`google_imagen`) and a valid Gemini key exists, call Gemini FIRST (do NOT hijack to OpenRouter!).
+    // - If user selected `custom_endpoint` or `openai_dalle`, call Gateway FIRST.
+    // - Otherwise fall back to default provider / whichever live key is available.
+    const explicitGoogleSelected = input.providerId === 'google_imagen' && Boolean(geminiApiKey);
+    const preferGatewayChat = explicitGoogleSelected
+      ? false
+      : input.providerId === 'custom_endpoint' ||
+        input.providerId === 'openai_dalle' ||
+        ((!input.providerId || input.providerId === 'local_sandbox') &&
+          (aiCfg.defaultProviderId === 'custom_endpoint' ||
+            aiCfg.defaultProviderId === 'openai_dalle')) ||
+        !geminiApiKey;
 
     const gatewayKey =
       input.providerId === 'openai_dalle'
@@ -2214,7 +2255,10 @@ export async function processChatDesignRequest(
         ? openAiCred.apiEndpoint || 'https://api.openai.com/v1'
         : customCred.apiEndpoint || openAiCred.apiEndpoint || 'https://api.openai.com/v1';
 
-    if (preferGatewayChat && gatewayKey && !input.simulateAiTimeout && !isOfflineUnitTest) {
+    const tryGatewayLiveChat = async (): Promise<void> => {
+      if (liveChatSucceeded || !gatewayKey || input.simulateAiTimeout || isOfflineUnitTest) {
+        return;
+      }
       try {
         const cleanBase = gatewayRawEndpoint
           .replace(/\/(images\/generations|images\/edits|chat\/completions|models).*$/i, '')
@@ -2237,9 +2281,7 @@ export async function processChatDesignRequest(
           input.modelId &&
           input.modelId !== 'toantrung-rules-v3' &&
           input.modelId !== 'toantrung-studio-v3' &&
-          !input.modelId.includes('image') &&
-          !input.modelId.includes('imagen') &&
-          !input.modelId.includes('dall-e')
+          !isImageOnlyModelId(input.modelId)
             ? input.modelId.trim()
             : '';
 
@@ -2249,7 +2291,7 @@ export async function processChatDesignRequest(
           []
         )
           .map((m) => m.id.trim())
-          .filter((id) => id && AiDesignProviderFactory.isChatOnlyModel(id));
+          .filter((id) => id && !isImageOnlyModelId(id) && AiDesignProviderFactory.isChatOnlyModel(id));
 
         const sortedGatewayModels = [...discoveredGatewayChatModels].sort(
           (a, b) => rankGatewayModel(a) - rankGatewayModel(b)
@@ -2328,6 +2370,7 @@ export async function processChatDesignRequest(
               ]
             : oaTextMessages;
 
+        let lastGatewayErr = '';
         for (const gwModel of gatewayCandidates) {
           try {
             let gwRes = await fetch(chatUrl, {
@@ -2380,17 +2423,36 @@ export async function processChatDesignRequest(
                 liveChatSucceeded = true;
                 break;
               }
+            } else {
+              const errBody = await gwRes.text().catch(() => '');
+              lastGatewayErr = `Gateway (${cleanBase}, model ${gwModel}): HTTP ${gwRes.status}${
+                errBody ? ` — ${sanitizeUpstreamErr(errBody)}` : ''
+              }`;
+              // Auth errors (401/403) won't succeed on other models of the same gateway
+              if (gwRes.status === 401 || gwRes.status === 403) {
+                break;
+              }
             }
-          } catch {
-            // Try next gateway model
+          } catch (err) {
+            lastGatewayErr = `Gateway (${cleanBase}): ${
+              err instanceof Error ? sanitizeUpstreamErr(err.message) : 'Lỗi kết nối mạng/timeout'
+            }`;
           }
         }
-      } catch {
-        // Fall through to Gemini or fallback
+        if (!liveChatSucceeded && lastGatewayErr) {
+          liveChatErrors.push(lastGatewayErr);
+        }
+      } catch (err) {
+        liveChatErrors.push(
+          `Gateway: ${err instanceof Error ? sanitizeUpstreamErr(err.message) : 'Lỗi không xác định'}`
+        );
       }
-    }
+    };
 
-    if (!liveChatSucceeded && geminiApiKey && !input.simulateAiTimeout && !isOfflineUnitTest) {
+    const tryGeminiLiveChat = async (): Promise<void> => {
+      if (liveChatSucceeded || !geminiApiKey || input.simulateAiTimeout || isOfflineUnitTest) {
+        return;
+      }
       try {
         // Only attach the survey photo when the user explicitly asks to inspect the photo
         const asksAboutVisualImage =
@@ -2433,23 +2495,24 @@ export async function processChatDesignRequest(
           .map((m) => m.id.replace(/^models\//, '').trim())
           .filter(Boolean);
         const discoveredGeminiFirst = [
-          ...discoveredIds.filter((id) => id.startsWith('gemini-') && !id.includes('image')),
-          ...discoveredIds.filter((id) => !id.startsWith('gemini-') && !id.includes('image') && !id.includes('imagen')),
+          ...discoveredIds.filter((id) => id.startsWith('gemini-') && !isImageOnlyModelId(id)),
+          ...discoveredIds.filter((id) => !id.startsWith('gemini-') && !isImageOnlyModelId(id)),
         ];
 
         const rawRequestedModel =
           input.modelId &&
           input.modelId !== 'toantrung-rules-v3' &&
           input.modelId !== 'toantrung-studio-v3' &&
-          !input.modelId.includes('image') &&
-          !input.modelId.includes('imagen')
+          !isImageOnlyModelId(input.modelId)
             ? input.modelId.replace(/^models\//, '').trim()
             : '';
 
         const candidateModels = Array.from(
           new Set(
             [
-              rawRequestedModel.startsWith('gemini-') ? rawRequestedModel : '',
+              rawRequestedModel.startsWith('gemini-') || rawRequestedModel.startsWith('gemma-')
+                ? rawRequestedModel
+                : '',
               'gemini-2.5-flash',
               'gemini-3-flash-preview',
               ...discoveredGeminiFirst,
@@ -2461,6 +2524,7 @@ export async function processChatDesignRequest(
 
         let rawAiText = '';
         let usedModelName = candidateModels[0] || 'gemini-3-flash-preview';
+        let lastGeminiErr = '';
 
         for (const modelCandidate of candidateModels) {
           const isGemmaModel = modelCandidate.toLowerCase().startsWith('gemma-');
@@ -2538,11 +2602,22 @@ export async function processChatDesignRequest(
                 });
                 break;
               }
-            } else if (gemRes.status === 429 || gemRes.status === 404) {
-              continue;
+            } else {
+              const errBody = await gemRes.text().catch(() => '');
+              lastGeminiErr = `Google Gemini (${modelCandidate}): HTTP ${gemRes.status}${
+                errBody ? ` — ${sanitizeUpstreamErr(errBody)}` : ''
+              }`;
+              if (gemRes.status === 400 && /API_KEY_INVALID|API key not valid/i.test(errBody)) {
+                break;
+              }
+              if (gemRes.status === 401 || gemRes.status === 403) {
+                break;
+              }
             }
-          } catch {
-            // Try next candidate
+          } catch (err) {
+            lastGeminiErr = `Google Gemini (${modelCandidate}): ${
+              err instanceof Error ? sanitizeUpstreamErr(err.message) : 'Lỗi kết nối mạng/timeout'
+            }`;
           }
         }
 
@@ -2557,10 +2632,33 @@ export async function processChatDesignRequest(
           }
           consultModelUsed = usedModelName;
           liveChatSucceeded = true;
+        } else if (lastGeminiErr) {
+          liveChatErrors.push(lastGeminiErr);
         }
-      } catch {
-        // Fallback to natural conversational reply if network fails
+      } catch (err) {
+        liveChatErrors.push(
+          `Google Gemini: ${err instanceof Error ? sanitizeUpstreamErr(err.message) : 'Lỗi không xác định'}`
+        );
       }
+    };
+
+    if (preferGatewayChat) {
+      await tryGatewayLiveChat();
+      await tryGeminiLiveChat();
+    } else {
+      await tryGeminiLiveChat();
+      await tryGatewayLiveChat();
+    }
+
+    if (!liveChatSucceeded && !liveGrounding?.contextText && liveChatErrors.length > 0 && !isOfflineUnitTest && !input.simulateAiTimeout) {
+      suggestedTaoAnhPrompt = undefined;
+      replyText = [
+        '⚠️ Không thể gọi API AI trò chuyện trực tiếp lúc này:',
+        ...liveChatErrors.map((e) => `• ${e}`),
+        '',
+        '👉 Vui lòng bấm nút **Key** ở góc trên khung chat để kiểm tra hoặc nhập lại API Key hợp lệ (Google Gemini `AIza...` hoặc OpenRouter `sk-or-...` đúng Endpoint). Khi cần vẽ ảnh, hệ thống sẽ tự chuyển sang model tạo ảnh riêng.',
+      ].join('\n');
+      consultModelUsed = 'ToanTrung AI · Lỗi kết nối API ($0)';
     }
 
     if (!liveChatSucceeded && liveGrounding?.contextText) {
