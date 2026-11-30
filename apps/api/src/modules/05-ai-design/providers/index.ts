@@ -686,7 +686,28 @@ export class AiDesignProviderFactory {
     const targetProviderId = requestedProviderId || config.defaultProviderId || 'google_imagen';
     const allowFallback = !input.disableLocalFallback && config.autoFallbackToLocal;
 
-    const resolvedModelId = this.resolveAutoImageModel(targetProviderId, input.modelId);
+    if (input.modelId && this.isChatOnlyModel(input.modelId)) {
+      return {
+        imageBuffer: Buffer.alloc(0),
+        mimeType: 'image/png',
+        durationMs: 0,
+        modelUsed: input.modelId,
+        requestedModel: input.modelId,
+        provider: targetProviderId,
+        promptTokens: 0,
+        completionTokens: 0,
+        totalTokens: 0,
+        tokensActual: false,
+        costState: 'unknown',
+        costMicros: 0n,
+        costCurrency: 'USD',
+        status: 'failed',
+        errorCode: 'CHAT_MODEL_NO_IMAGE_OUTPUT',
+        errorMessage: `Model "${input.modelId}" thuộc nhóm CHAT/VISION (chỉ phân tích văn bản/ảnh, không xuất file ảnh). Vui lòng chọn IMAGE MODEL cho tác vụ Dựng phối cảnh.`,
+      };
+    }
+
+    const resolvedModelId = input.modelId || this.resolveAutoImageModel(targetProviderId, undefined);
     const effectiveInput: PerspectiveGenerationInput = {
       ...input,
       modelId: resolvedModelId,
@@ -776,7 +797,28 @@ export class AiDesignProviderFactory {
     const allowFallback = false;
     const taskCode: DesignTaskCode = input.requireReferenceEdit ? 'design_edit' : 'banner_generate';
 
-    const resolvedModelId = this.resolveAutoImageModel(targetProviderId, input.modelId);
+    if (input.modelId && this.isChatOnlyModel(input.modelId)) {
+      return {
+        imageBuffer: Buffer.alloc(0),
+        mimeType: 'image/png',
+        durationMs: 0,
+        modelUsed: input.modelId,
+        requestedModel: input.modelId,
+        provider: targetProviderId,
+        promptTokens: 0,
+        completionTokens: 0,
+        totalTokens: 0,
+        tokensActual: false,
+        costState: 'unknown',
+        costMicros: 0n,
+        costCurrency: 'USD',
+        status: 'failed',
+        errorCode: 'CHAT_MODEL_NO_IMAGE_OUTPUT',
+        errorMessage: `Model "${input.modelId}" thuộc nhóm CHAT/VISION (chỉ tư vấn văn bản/phân tích ảnh, không hỗ trợ xuất file ảnh). Vui lòng chọn IMAGE MODEL cho tác vụ "${taskCode}".`,
+      };
+    }
+
+    const resolvedModelId = input.modelId || this.resolveAutoImageModel(targetProviderId, undefined);
     const effectiveInput: BannerGenerationInput = {
       ...input,
       modelId: resolvedModelId,
