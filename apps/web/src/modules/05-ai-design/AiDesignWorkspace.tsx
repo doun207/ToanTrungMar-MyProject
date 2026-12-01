@@ -22,7 +22,6 @@ import {
   CheckCircle2,
   Clock,
   Coins,
-  Cpu,
   Download,
   Edit2,
   Expand,
@@ -33,7 +32,6 @@ import {
   GitBranch,
   Image as ImageIcon,
   Info,
-  KeyRound,
   Layers,
   Loader2,
   Lock,
@@ -83,7 +81,6 @@ const AiFinOpsControlPanel = dynamic(
   () => import('@/core/components/common/AiFinOpsControlPanel'),
   { ssr: false },
 );
-import { subscribeDataSync } from '@/core/http/data-sync-bus';
 import {
   STORAGE_SELECTED_PROJECT_KEY,
   STORAGE_UNIVERSAL_PARAMS_KEY,
@@ -102,6 +99,10 @@ export function AiDesignWorkspace() {
   const { user } = useSession();
   const canUseAiDesign = Boolean(user && hasBaPermission(user.roleCode, 'AI_DESIGN'));
   const canExport = Boolean(user && hasBaPermission(user.roleCode, 'EXPORT_DATA'));
+  const canManageAiSettings = Boolean(
+    user && hasBaPermission(user.roleCode, 'SYSTEM_USER_ADMIN'),
+  );
+  const canViewAiUsage = canUseAiDesign || canManageAiSettings;
 
   // Data states
   const [requests, setRequests] = useState<DesignRequestItemDto[]>([]);
@@ -121,8 +122,8 @@ export function AiDesignWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const [successToast, setSuccessToast] = useState<string | null>(null);
 
-  // Three Prominent Workspace Areas: 'perspective' (Phối cảnh) | 'assistant' (Trợ lý AI) | 'specs' (Thông số)
-  const [activeWorkspaceArea, setActiveWorkspaceArea] = useState<'perspective' | 'assistant' | 'specs'>('perspective');
+  // The settings view contains project specifications and permission-gated AI controls.
+  const [activeWorkspaceArea, setActiveWorkspaceArea] = useState<'perspective' | 'assistant' | 'settings'>('perspective');
   // Side dock tab when viewing Phối cảnh on wide desktop
   const [sideDockTab, setSideDockTab] = useState<'assistant' | 'specs'>('assistant');
 
@@ -135,28 +136,6 @@ export function AiDesignWorkspace() {
   const [tabletDrawerOpen, setTabletDrawerOpen] = useState<boolean>(false);
   const [pinModeActive, setPinModeActive] = useState<boolean>(false);
   const [showTokenFinOpsModal, setShowTokenFinOpsModal] = useState<boolean>(false);
-  const [liveTokenSummary, setLiveTokenSummary] = useState<{ monthTokens: number; monthCalls: number; monthCostUsdFormatted: string } | null>(null);
-
-  useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    const fetchTokenBadge = async (skipCache = false) => {
-      try {
-        const res = await apiRequest<{ myStats: { monthTokens: number; monthCalls: number; monthCostUsdFormatted: string } }>('/api/v1/ai/copilot?mode=finops&module=05-ai-design', { skipCache });
-        if (!cancelled && res?.myStats) setLiveTokenSummary(res.myStats);
-      } catch {
-        // ignore for roles without AI permission
-      }
-    };
-    void fetchTokenBadge(false);
-    const unsub = subscribeDataSync(['design'], () => {
-      void fetchTokenBadge(true);
-    });
-    return () => {
-      cancelled = true;
-      unsub();
-    };
-  }, [user]);
 
   // Canvas View Mode: 'original' (Ảnh gốc) | 'result' (Kết quả AI) | 'live_3d' (Chấm điểm & Ghép 3D $0) | 'compare' (So sánh Trước/Sau) | 'bom' (Sơ đồ Cabin & BOM)
   const [viewMode, setViewMode] = useState<'original' | 'result' | 'live_3d' | 'compare' | 'bom'>('result');
@@ -389,8 +368,6 @@ export function AiDesignWorkspace() {
 
   // Canvas Viewport Enhancements: Collapsible Version History & Fill/Cover Mode
   const [collapseVersionHistory, setCollapseVersionHistory] = useState<boolean>(true);
-  const [showVersionDetails, setShowVersionDetails] = useState<boolean>(false);
-  const [imageFitMode, setImageFitMode] = useState<'cover' | 'contain'>('cover');
   const [showPromptMenu, setShowPromptMenu] = useState<boolean>(false);
 
   useEffect(() => {
@@ -526,7 +503,7 @@ export function AiDesignWorkspace() {
     });
   }, []);
 
-  // Prompt Library ("Thư viện lưu trữ các lệnh Prompt") persisted in localStorage
+  // Saved design requests persist in localStorage.
   const [showPromptLibraryModal, setShowPromptLibraryModal] = useState(false);
   const [promptLibCategoryFilter, setPromptLibCategoryFilter] = useState<
     'all' | 'tao_anh' | 'tao_poster' | 'tu_van'
@@ -589,9 +566,9 @@ export function AiDesignWorkspace() {
       },
       {
         id: 'tpl-6',
-        title: 'Phân tích Ảnh khảo sát & Đề xuất Cấu hình Cabinet ($0)',
+        title: 'Phân tích ảnh khảo sát và gợi ý cấu hình phù hợp',
         prompt:
-          'Phân tích ảnh công trình hiện tại và các điểm chạm đã chấm, tư vấn khoảng cách nhìn, độ phân giải, số lượng cabinet tối ưu và viết sẵn câu lệnh @TaoAnh',
+          'Phân tích ảnh công trình hiện tại và các điểm chạm đã chấm, tư vấn khoảng cách nhìn, độ phân giải và số lượng cabin phù hợp.',
         category: 'tu_van' as const,
         createdAt: 'Mẫu chuẩn Toàn Trung',
       },
@@ -891,8 +868,8 @@ export function AiDesignWorkspace() {
       }
       setSuccessToast(
         job.fallbackUsed
-          ? `Đã hoàn tất bản phối cảnh kỹ thuật nội bộ v${job.resultVersionNo ?? ''} (Studio Engine).`
-          : `Đã hoàn tất phiên bản Thiết kế AI v${job.resultVersionNo ?? ''}.`
+          ? `Bản thiết kế đã hoàn tất bằng phương án dự phòng${latestVer ? ` · Phiên bản thứ ${latestVer.versionNumber}` : ''}.`
+          : `Bản thiết kế đã hoàn tất${latestVer ? ` · Phiên bản thứ ${latestVer.versionNumber}` : ''}.`,
       );
     }
     prevActiveJobRef.current = { jobId: job.jobId, status: job.status };
@@ -2294,7 +2271,7 @@ export function AiDesignWorkspace() {
       );
 
       setSuccessToast(
-        `Đã xuất Bản vẽ Sơ đồ Cabin & BOM thành Phiên bản AI v${saved.versionNumber}! Bạn có thể tải về hoặc Phê duyệt bàn giao Sales.`
+        `Đã tạo bản vẽ sơ đồ cabin và vật tư · Phiên bản thứ ${saved.versionNumber}.`
       );
       await loadData(currentProject.id);
       if (saved.versionId) {
@@ -2588,10 +2565,10 @@ export function AiDesignWorkspace() {
         setShowHandles(false);
         setSuccessToast(
           isPosterTag
-            ? `Đã tạo Banner/Poster mới (Phiên bản v${data.versionNumber}) và hiển thị lên màn hình chính!`
+            ? `Đã tạo Banner / Poster · Phiên bản thứ ${data.versionNumber}.`
             : activeProductPhotos.length > 0
-              ? `Đã ghép ảnh sản phẩm "${activeProductPhotos[0]?.name}" vào hiện trường (Phiên bản v${data.versionNumber})!`
-              : `Đã kết xuất phương án ảnh mới (Phiên bản v${data.versionNumber}) và hiển thị lên màn hình chính!`
+              ? `Đã ghép ảnh sản phẩm "${activeProductPhotos[0]?.name}" vào hiện trường · Phiên bản thứ ${data.versionNumber}.`
+              : `Đã tạo thiết kế · Phiên bản thứ ${data.versionNumber}.`
         );
         await loadData(activeProj.id, true);
         if (data.versionId) {
@@ -2680,8 +2657,10 @@ export function AiDesignWorkspace() {
   };
 
   // Approve & Save Finished Version
-  const handleSaveFinished = async () => {
-    if (!currentProject || !currentVersion || savingFinal) return;
+  const handleSaveFinished = async (
+    versionToApprove: NonNullable<typeof currentVersion> | null = currentVersion,
+  ) => {
+    if (!currentProject || !versionToApprove || savingFinal) return;
     setSavingFinal(true);
     setError(null);
     try {
@@ -2691,13 +2670,13 @@ export function AiDesignWorkspace() {
         body: {
           action: 'save_finished',
           expectedVersion: currentProject.version,
-          versionId: currentVersion.id,
-          note: `Phê duyệt bản thiết kế v${currentVersion.versionNumber} bàn giao chính thức`,
+          versionId: versionToApprove.id,
+          note: `Phê duyệt Phiên bản thứ ${versionToApprove.versionNumber} bàn giao chính thức`,
         },
       });
 
       setSuccessToast(
-        `Đã chốt duyệt phiên bản v${currentVersion.versionNumber} và đồng bộ sang hồ sơ Lead / NVKD.`
+        `Đã duyệt Phiên bản thứ ${versionToApprove.versionNumber} và đồng bộ sang hồ sơ Lead / NVKD.`
       );
       await loadData(currentProject.id, true);
     } catch (err) {
@@ -3300,10 +3279,10 @@ export function AiDesignWorkspace() {
       apiEndpoint: newCustomAiEndpoint.trim() || undefined,
       badge:
         newCustomAiRole === 'consultant'
-          ? 'Tư vấn $0'
+          ? 'Trợ lý phân tích'
           : newCustomAiRole === 'image_gen'
-            ? '@TaoAnh'
-            : 'Đa năng 2-in-1',
+            ? 'Tạo thiết kế'
+            : 'Đa năng',
       createdAt: new Date().toLocaleDateString('vi-VN'),
     };
     const nextList = [newItem, ...customAiModels];
@@ -3439,7 +3418,7 @@ export function AiDesignWorkspace() {
       ${beforeSrc ? `<img src="${beforeSrc}" alt="Hiện trạng" />` : '<div style="height:240px;color:#fff;display:flex;align-items:center;justify-content:center;">Chưa có ảnh hiện trạng</div>'}
     </div>
     <div class="photo-box">
-      <div class="photo-title">2. Phối cảnh 3D LED sau khi lắp đặt (Phiên bản v${currentVersion?.versionNumber || 1})</div>
+      <div class="photo-title">2. Phối cảnh 3D LED sau khi lắp đặt (${currentVersion ? `Phiên bản thứ ${currentVersion.versionNumber}` : 'Bản thiết kế đang chọn'})</div>
       ${afterSrc ? `<img src="${afterSrc}" alt="Phối cảnh AI" />` : '<div style="height:240px;color:#fff;display:flex;align-items:center;justify-content:center;">Chưa có ảnh phối cảnh</div>'}
     </div>
   </div>
@@ -3657,9 +3636,7 @@ export function AiDesignWorkspace() {
       );
 
       setViewMode('result');
-      setSuccessToast(
-        `Đã lưu bản ghép phối cảnh 3D thực tế thành phiên bản v${saved.versionNumber} trong Bản thiết kế!`
-      );
+      setSuccessToast(`Đã lưu bản ghép phối cảnh · Phiên bản thứ ${saved.versionNumber}.`);
       await loadData(currentProject.id);
       if (saved.versionId) {
         setSelectedVersionId(saved.versionId);
@@ -4658,14 +4635,43 @@ export function AiDesignWorkspace() {
       };
 
   const [naturalImageRatio, setNaturalImageRatio] = useState<number | null>(null);
-  // Canvas ratio mode: default strictly to standard 16:9
-  const [canvasRatioMode, setCanvasRatioMode] = useState<'16:9' | 'fit_image'>('16:9');
+  const [canvasRatioMode, setCanvasRatioMode] = useState<'16:9' | 'fit_image'>('fit_image');
   const projectAspectRatio = (() => {
     const [w, h] = String(currentProject?.aspectRatio || '16:9').split(':').map(Number);
     return w > 0 && h > 0 ? w / h : 16 / 9;
   })();
   const canvasRatio = canvasRatioMode === '16:9' ? 16 / 9 : (naturalImageRatio || projectAspectRatio);
   const aiConnected = Boolean(providerStatus?.isConfigured);
+  const canUseAiService = aiConnected || selectedProviderId === 'local_sandbox';
+  const saveStatus = error
+    ? 'Lỗi'
+    : savingParams || savingFinal || savingBrief || uploadingFinalFile
+      ? 'Đang lưu'
+      : currentProject
+        ? 'Đã lưu'
+        : 'Chưa lưu';
+  const canStartDesign = Boolean(
+    canUseAiDesign &&
+    canUseAiService &&
+      chatPrompt.trim() &&
+      !submitting &&
+      !preparingPreview &&
+      !pendingPromptPreview &&
+      !piiAlert,
+  );
+  const canExportProject = Boolean(
+    canExport &&
+      currentProject &&
+      ((currentProject.photos || []).length > 0 ||
+        (currentProject.assetVersions || []).some((version) => version.fileAvailable !== false)),
+  );
+  const canApproveCurrentVersion = Boolean(
+    canUseAiDesign &&
+      currentProject &&
+      currentVersion &&
+      !currentVersion.isApprovedFinal &&
+      !savingFinal,
+  );
 
   return (
     <div className="flex h-full w-full flex-col bg-[#F5F7FC] font-sans text-[#17253F] antialiased overflow-hidden select-none">
@@ -4695,7 +4701,7 @@ export function AiDesignWorkspace() {
       />
 
       {/* 1. TOP MODULE HEADER BAR (CLEAN EXECUTIVE STUDIO TOOLBAR) */}
-      <div className="relative z-40 flex min-h-12 w-full shrink-0 flex-nowrap items-center justify-between gap-2 overflow-visible border-b border-slate-200/90 bg-white/95 backdrop-blur-md px-3.5 py-1.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+      <div className="relative z-40 flex min-h-12 w-full shrink-0 flex-wrap items-center justify-between gap-2 overflow-visible border-b border-slate-200/90 bg-white/95 backdrop-blur-md px-3.5 py-1.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
         {/* Left Section: Dự án & Ảnh + Tên dự án đang mở + Thông số + Lead */}
         <div className="flex min-w-0 items-center gap-2">
           <div className="shrink-0">
@@ -4715,7 +4721,7 @@ export function AiDesignWorkspace() {
               }
             >
               <FolderKanban className="h-3.5 w-3.5" />
-              <span>Dự án &amp; Ảnh</span>
+              <span className="hidden sm:inline">Dự án &amp; Ảnh</span>
               <ChevronDown
                 className={`h-3.5 w-3.5 transition-transform duration-200 ${
                   showProjectsPanel ? 'rotate-180' : ''
@@ -4724,43 +4730,10 @@ export function AiDesignWorkspace() {
             </button>
           </div>
 
-          {currentProject && (
-            <div className="hidden lg:flex items-center gap-1.5 min-w-0 max-w-[240px] rounded-xl bg-slate-100/90 border border-slate-200/80 px-2.5 py-1">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
-              <span className="truncate text-xs font-bold text-slate-800" title={currentProject.projectName}>
-                {currentProject.projectName}
-              </span>
-            </div>
-          )}
-
           <div className="h-4 w-px bg-slate-200 shrink-0" />
 
-          {/* Workflow Switcher Pills (Cài đặt thông số) */}
-          <div
-            role="tablist"
-            aria-label="Khu vực làm việc Studio"
-            className="flex shrink-0 items-center gap-1.5"
-          >
-            <button
-              type="button"
-              role="tab"
-              data-testid="workspace-tab-specs"
-              aria-selected={activeWorkspaceArea === 'specs'}
-              onClick={() => {
-                setActiveWorkspaceArea((prev) => (prev === 'specs' ? 'perspective' : 'specs'));
-              }}
-              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold transition ${
-                activeWorkspaceArea === 'specs'
-                  ? 'bg-[#1553A2] text-white shadow-xs'
-                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-              title="Mở bảng cài đặt thông tin dự án & chuẩn đầu ra"
-            >
-              <Settings2 className="h-3.5 w-3.5" />
-              <span>Thông số</span>
-            </button>
-
-            {currentProject?.leadId && (
+          {currentProject?.leadId && (
+            <div className="flex shrink-0 items-center gap-1.5">
               <a
                 href={`/leads?leadId=${currentProject.leadId}`}
                 className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-blue-200 bg-blue-50/70 px-2.5 py-1.5 text-xs font-bold text-[#1553A2] hover:bg-blue-100 transition"
@@ -4768,12 +4741,12 @@ export function AiDesignWorkspace() {
               >
                 <span>Lead {currentProject.leadCode || `#${currentProject.leadId}`}</span>
               </a>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
-        {/* Right Section: AI Engine Pill, Grouped File Actions, Primary Handoff CTA */}
-        <div className="flex shrink-0 items-center gap-1.5">
+        {/* Primary project actions */}
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
           <button
             type="button"
             onClick={() => setTabletDrawerOpen((prev) => !prev)}
@@ -4784,98 +4757,107 @@ export function AiDesignWorkspace() {
             <span>{tabletDrawerOpen ? 'Ẩn Trợ lý AI' : 'Mở Trợ lý AI'}</span>
           </button>
 
-          <button
-            type="button"
-            data-testid="open-m05-token-finops-btn"
-            onClick={() => setShowTokenFinOpsModal(true)}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 hover:border-slate-300"
-            title="Xem thống kê tiêu thụ Token (Prompt / Output) và chi phí AI thực tế tại M05"
-          >
-            <Coins className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-            <span>
-              {liveTokenSummary
-                ? `Token AI: ${liveTokenSummary.monthTokens.toLocaleString('vi-VN')} tok (${liveTokenSummary.monthCostUsdFormatted})`
-                : 'Token & Chi phí AI'}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            data-testid="open-model-registry-btn"
-            onClick={() => setShowModelRegistryModal(true)}
-            className="hidden 2xl:inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
-            title="Xem danh mục Model & trạng thái kiểm chứng trên máy chủ"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-slate-500" />
-            <span>Registry</span>
-          </button>
-
-          <button
-            type="button"
-            data-testid="open-multi-ai-hub-btn"
-            onClick={() => {
-              const currentPid = selectedProviderId || providerStatus?.defaultProviderId || 'google_imagen';
-              setConfigModalProviderId(currentPid);
-              const cat = providerStatus?.availableProviders?.find((p) => p.providerId === currentPid);
-              if (cat) {
-                setConfigEndpointInput(cat.apiEndpoint || '');
-                setConfigCustomModelInput(cat.activeModel || selectedModelId || '');
-              }
-              setTestAiResult(null);
-              setAiModalTab('select_ai');
-              setShowAiConfigModal(true);
-            }}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 max-w-[205px]"
-            title={`Chọn Model từ API đã gắn: ${consultantModelName}`}
-          >
-            <span className={`h-2 w-2 rounded-full shrink-0 ${aiConnected ? 'bg-emerald-500' : 'bg-amber-400'}`} />
-            <Cpu className="h-3.5 w-3.5 shrink-0 text-slate-500" />
-            <span className="truncate">{consultantModelName}</span>
-          </button>
-
-          {/* Grouped Secondary File Actions */}
-          <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5 gap-0.5">
-            {canUseAiDesign && (
-              <button
-                type="button"
-                onClick={() => uploadFinalInputRef.current?.click()}
-                disabled={!currentProject || uploadingFinalFile}
-                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-white hover:bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 transition disabled:opacity-45"
-                title="Designer tải bản thiết kế hoàn thiện (Final Render) lên hệ thống"
-              >
-                <Upload className="h-3.5 w-3.5 text-slate-500" />
-                <span>{uploadingFinalFile ? 'Đang tải...' : 'Tải Final'}</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => handleDownloadProjectZip('all')}
-              disabled={
-                !currentProject ||
-                ((currentProject.photos || []).length === 0 &&
-                  !(currentProject.assetVersions || []).some((v) => v.fileAvailable !== false))
-              }
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-white transition disabled:opacity-45 disabled:cursor-not-allowed"
-              title="Tải gói ZIP trọn bộ hồ sơ dự án"
+          <div role="status" className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2 py-1.5">
+            <span
+              className={`h-2 w-2 shrink-0 rounded-full ${
+                saveStatus === 'Lỗi'
+                  ? 'bg-red-500'
+                  : saveStatus === 'Đang lưu'
+                    ? 'animate-pulse bg-amber-500'
+                    : saveStatus === 'Đã lưu'
+                      ? 'bg-emerald-500'
+                      : 'bg-slate-400'
+              }`}
+            />
+            <span
+              className="max-w-[80px] truncate text-[10px] font-semibold text-slate-700 sm:max-w-[160px] sm:text-xs"
+              title={currentProject?.projectName || 'Chưa có dự án'}
             >
-              <FileArchive className="h-3.5 w-3.5 text-slate-500" />
-              <span>ZIP</span>
-            </button>
+              {currentProject?.projectName || 'Chưa có dự án'}
+            </span>
+            <span className="whitespace-nowrap text-[10px] text-slate-500 sm:text-[11px]">{saveStatus}</span>
           </div>
 
-          {canUseAiDesign && (
-            <button
-              type="button"
-              onClick={handleSaveFinished}
-              disabled={!currentProject || !currentVersion || savingFinal}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 transition hover:from-emerald-700 hover:to-teal-700 disabled:opacity-45"
-              title="Phê duyệt phiên bản đang chọn và tự động bàn giao sang hồ sơ Lead cho Sales"
-            >
-              <Check className="h-3.5 w-3.5 stroke-[2.5]" />
-              <span>{savingFinal ? 'Đang duyệt...' : 'Duyệt & Bàn giao'}</span>
-            </button>
-          )}
+          <button
+            type="button"
+            data-testid="open-m05-settings-btn"
+            onClick={() => setActiveWorkspaceArea('settings')}
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+            title="Mở Cài đặt"
+            aria-label="Mở Cài đặt"
+          >
+            <Settings2 className="h-4 w-4" />
+            <span className="hidden sm:inline">Cài đặt</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="studio-create-design-btn"
+            onClick={() => void executeChatSubmit(chatPrompt, true)}
+            disabled={!canStartDesign}
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#1553A2] px-2.5 text-xs font-bold text-white transition hover:bg-[#0B1D48] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+            title={
+              !canUseAiDesign
+                ? 'Bạn chưa được cấp quyền thiết kế.'
+                : !canUseAiService
+                  ? 'Kết nối AI chưa sẵn sàng. Hãy mở Cài đặt để kiểm tra.'
+                : submitting || preparingPreview
+                  ? 'Yêu cầu đang được xử lý.'
+                  : piiAlert
+                    ? 'Hãy xóa thông tin liên hệ khách hàng khỏi yêu cầu.'
+                    : pendingPromptPreview
+                      ? 'Hãy xem lại yêu cầu đang chờ trước khi tạo thiết kế.'
+                      : !chatPrompt.trim()
+                        ? 'Nhập yêu cầu thiết kế ở khu vực Trợ lý trước.'
+                        : 'Tạo thiết kế từ yêu cầu hiện tại.'
+            }
+            aria-label="Tạo thiết kế"
+          >
+            <Sparkles className="h-4 w-4" />
+            <span className="hidden sm:inline">Tạo thiết kế</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="studio-export-project-btn"
+            onClick={() => handleDownloadProjectZip('all')}
+            disabled={!canExportProject}
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+            title={
+              !canExport
+                ? 'Bạn chưa được cấp quyền xuất dữ liệu.'
+                : !currentProject
+                  ? 'Chọn một dự án trước khi xuất file.'
+                  : 'Chưa có tệp dự án để xuất.'
+            }
+            aria-label="Xuất file"
+          >
+            <FileArchive className="h-4 w-4" />
+            <span className="hidden sm:inline">Xuất file</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="studio-approve-version-btn"
+            onClick={() => void handleSaveFinished()}
+            disabled={!canApproveCurrentVersion}
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-2.5 text-xs font-bold text-white shadow-sm transition hover:from-emerald-700 hover:to-teal-700 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
+            title={
+              !canUseAiDesign
+                ? 'Bạn chưa được cấp quyền duyệt thiết kế.'
+                : !currentVersion
+                  ? 'Chọn một Phiên bản trước khi duyệt.'
+                  : currentVersion.isApprovedFinal
+                    ? 'Phiên bản này đã được duyệt.'
+                  : savingFinal
+                    ? 'Đang lưu bản duyệt.'
+                    : 'Duyệt Phiên bản đang chọn.'
+            }
+            aria-label="Duyệt bản này"
+          >
+            <Check className="h-4 w-4 stroke-[2.5]" />
+            <span className="hidden sm:inline">{savingFinal ? 'Đang lưu...' : 'Duyệt bản này'}</span>
+          </button>
         </div>
       </div>
 
@@ -4932,15 +4914,15 @@ export function AiDesignWorkspace() {
       {/* Mobile Switcher (<768px) */}
       <div className="md:hidden grid grid-cols-3 gap-1 bg-white border-b border-slate-200 px-3 py-1.5 shrink-0 text-xs font-bold">
         {[
-          { id: 'projects' as const, label: 'Dự án & Kho ảnh' },
+          { id: 'projects' as const, label: 'Dự án' },
           { id: 'canvas' as const, label: 'Phối cảnh' },
-          { id: 'assistant' as const, label: 'Trợ lý & Thông số' },
+          { id: 'assistant' as const, label: 'Trợ lý' },
         ].map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setMobilePane(tab.id)}
-            className={`py-1.5 rounded-lg text-center transition ${
+            className={`py-1.5 rounded-lg text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${
               mobilePane === tab.id ? 'bg-[#1E3A8A] text-white' : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
@@ -5006,42 +4988,221 @@ export function AiDesignWorkspace() {
         )}
 
         {/* ================= MAIN WORKSPACE AREA ================= */}
-        {activeWorkspaceArea === 'specs' ? (
-          /* FULL-WIDTH "THÔNG SỐ" WORKSPACE AREA — ĐƠN GIẢN HÓA 2 CỘT */
-          <div className="flex-1 overflow-y-auto p-5 bg-slate-100">
+        {activeWorkspaceArea === 'settings' ? (
+          <div className="min-h-0 flex-1 overflow-y-auto bg-slate-100 p-3 sm:p-5">
             <div className="mx-auto max-w-5xl space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-2xs">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-lg font-bold text-slate-900">
-                      Cài đặt Thông tin Dự án &amp; Chuẩn Đầu ra
-                    </h2>
-                    <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-extrabold text-[#1E3A8A] border border-indigo-200">
-                      Tối giản &amp; Linh hoạt
-                    </span>
+                    <h2 className="text-lg font-bold text-slate-900">Cài đặt</h2>
                   </div>
                   <p className="text-sm text-slate-500">
-                    Chỉ cần lưu tên dự án và chuẩn kích thước ảnh xuất — mọi yêu cầu phối cảnh, ghép sản phẩm hay tạo Banner hãy trò chuyện trực tiếp với AI.
+                    Quản lý yêu cầu dự án, công cụ thiết kế và thông tin kỹ thuật theo quyền truy cập.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setActiveWorkspaceArea('perspective')}
-                    className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
                   >
-                    Quay lại màn hình ảnh
+                    Quay lại thiết kế
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleSaveParameters()}
                     disabled={savingParams || !canUseAiDesign}
-                    className="rounded-xl bg-[#1E3A8A] px-4 py-2 text-sm font-bold text-white shadow-xs hover:bg-[#2563EB] disabled:opacity-50"
+                    className="rounded-xl bg-[#1E3A8A] px-4 py-2 text-sm font-bold text-white shadow-xs hover:bg-[#2563EB] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                    title={
+                      !canUseAiDesign
+                        ? 'Bạn chưa được cấp quyền thay đổi thông số dự án.'
+                        : savingParams
+                          ? 'Đang lưu thông số dự án.'
+                          : 'Lưu thông số dự án.'
+                    }
                   >
-                    {savingParams ? 'Đang lưu...' : 'Lưu thông số dự án'}
+                    {savingParams ? 'Đang lưu...' : 'Lưu thông số'}
                   </button>
                 </div>
               </div>
+
+              <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="font-bold text-slate-900">Kết nối và công cụ thiết kế</h3>
+                    <p className="mt-1 text-sm text-slate-600">
+                      Trạng thái kết nối:{' '}
+                      <strong className={canUseAiService ? 'text-emerald-700' : 'text-amber-700'}>
+                        {providerStatus
+                          ? canUseAiService
+                            ? aiConnected
+                              ? 'Sẵn sàng'
+                              : 'Chế độ nội bộ'
+                            : 'Chưa kết nối'
+                          : 'Đang kiểm tra'}
+                      </strong>
+                    </p>
+                  </div>
+                  {canManageAiSettings && (
+                    <button
+                      type="button"
+                      data-testid="open-multi-ai-hub-btn"
+                      onClick={() => {
+                        const currentPid =
+                          selectedProviderId || providerStatus?.defaultProviderId || 'google_imagen';
+                        setConfigModalProviderId(currentPid);
+                        const cat = providerStatus?.availableProviders?.find(
+                          (provider) => provider.providerId === currentPid,
+                        );
+                        if (cat) {
+                          setConfigEndpointInput(cat.apiEndpoint || '');
+                          setConfigCustomModelInput(cat.activeModel || selectedModelId || '');
+                        }
+                        setTestAiResult(null);
+                        setAiModalTab('setting_ai');
+                        setShowAiConfigModal(true);
+                      }}
+                      className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                      title="Mở cài đặt kết nối AI dành cho quản trị viên"
+                    >
+                      <Settings2 className="h-4 w-4" />
+                      Cài đặt kết nối AI
+                    </button>
+                  )}
+                </div>
+
+                {providerStatus && !canUseAiService && (
+                  <div
+                    role="status"
+                    className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-sm text-amber-950"
+                  >
+                    Chưa có kết nối AI sẵn sàng. Quản trị viên có thể kiểm tra cấu hình trong Cài đặt.
+                  </div>
+                )}
+
+                {canUseAiDesign && (
+                  <div className="mt-4 grid gap-3 md:grid-cols-2">
+                    <label className="block text-sm font-semibold text-slate-700">
+                      Trợ lý
+                      <select
+                        data-testid="chat-header-model-select"
+                        value={consultantModelId}
+                        onChange={(event) => {
+                          const nextId = event.target.value;
+                          setConsultantModelId(nextId);
+                          const found = autoDiscoveredModels.find((model) => model.id === nextId);
+                          if (found) {
+                            setConsultantModelName(found.name);
+                            setConsultantProviderId(found.providerId);
+                          } else {
+                            setConsultantModelName(nextId);
+                          }
+                        }}
+                        disabled={autoDiscoveredModels.length === 0}
+                        className="mt-1 block min-h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-800 disabled:cursor-not-allowed disabled:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                      >
+                        {autoDiscoveredModels.length === 0 ? (
+                          <option value={consultantModelId}>Chưa có công cụ khả dụng</option>
+                        ) : (
+                          autoDiscoveredModels.map((model) => (
+                            <option key={model.id} value={model.id}>
+                              {model.name}
+                            </option>
+                          ))
+                        )}
+                      </select>
+                    </label>
+                    <label className="block text-sm font-semibold text-slate-700">
+                      Tạo ảnh
+                      <select
+                        data-testid="ai-model-select"
+                        value={selectedModelId}
+                        onChange={(event) => setSelectedModelId(event.target.value)}
+                        className="mt-1 block min-h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                      >
+                        {(
+                          providerStatus?.availableProviders?.find(
+                            (provider) => provider.providerId === selectedProviderId,
+                          )?.models || [{ id: selectedModelId, name: consultantModelName }]
+                        ).map((model) => (
+                          <option key={model.id} value={model.id}>
+                            {model.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                )}
+
+                {(canUseAiDesign || canManageAiSettings) && (
+                  <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+                    <button
+                      type="button"
+                      data-testid="open-model-registry-btn"
+                      onClick={() => setShowModelRegistryModal(true)}
+                      className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                      title="Xem danh mục và trạng thái kiểm tra công cụ AI"
+                    >
+                      <Sparkles className="h-4 w-4" />
+                      Danh mục công cụ
+                    </button>
+                    {canViewAiUsage && (
+                      <button
+                        type="button"
+                        data-testid="open-m05-token-finops-btn"
+                        onClick={() => setShowTokenFinOpsModal(true)}
+                        className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                        title="Xem thống kê sử dụng và chi phí AI"
+                      >
+                        <Coins className="h-4 w-4" />
+                        Thống kê sử dụng AI
+                      </button>
+                    )}
+                    {canUseAiDesign && (
+                      <button
+                        type="button"
+                        onClick={() => uploadFinalInputRef.current?.click()}
+                        disabled={!currentProject || uploadingFinalFile}
+                        className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                        title={
+                          !currentProject
+                            ? 'Chọn dự án trước khi tải bản hoàn thiện.'
+                            : 'Tải bản thiết kế đã hoàn thiện lên dự án.'
+                        }
+                      >
+                        <Upload className="h-4 w-4" />
+                        {uploadingFinalFile ? 'Đang tải...' : 'Tải bản hoàn thiện'}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </section>
+
+              {currentVersion && canViewAiUsage && (
+                <details className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+                  <summary className="cursor-pointer font-semibold text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
+                    Thông tin kỹ thuật của Phiên bản
+                  </summary>
+                  <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-600">
+                    <span>
+                      <strong className="text-slate-800">Mô hình:</strong>{' '}
+                      {currentVersion.requestedModel || currentVersion.modelUsed || '—'}
+                    </span>
+                    <span>
+                      <strong className="text-slate-800">Chi phí:</strong>{' '}
+                      {currentVersion.costState === 'actual'
+                        ? currentVersion.cost?.formattedDecimal || 'Thực tế'
+                        : currentVersion.costState === 'estimated'
+                          ? `Ước tính ${currentVersion.cost?.formattedDecimal || ''}`
+                          : 'Chưa có dữ liệu'}
+                    </span>
+                    <span>
+                      <strong className="text-slate-800">Tệp:</strong>{' '}
+                      {currentVersion.fileAvailable === false ? 'Không còn trên kho lưu trữ' : 'Sẵn sàng'}
+                    </span>
+                  </div>
+                </details>
+              )}
 
               {renderParametersFormContent(false)}
             </div>
@@ -5056,15 +5217,15 @@ export function AiDesignWorkspace() {
             >
               <div className="flex flex-1 min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-2.5 shadow-2xs">
                 {/* SINGLE-ROW COMPACT CANVAS TOOLBAR */}
-                <div className="mb-2.5 flex items-center justify-between gap-2 shrink-0 flex-nowrap overflow-x-auto custom-scrollbar pb-0.5">
-                  {/* Left: 3-Segment View Switcher + Quick Spec Pill */}
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 pb-0.5">
+                  {/* Original, result, and comparison views */}
                   <div className="flex items-center gap-2 shrink-0">
                     <div className="inline-flex items-center rounded-xl border border-slate-200/90 bg-slate-100/90 p-0.5 text-[11px] font-bold shrink-0">
                       <button
                         type="button"
                         data-testid="view-mode-original"
                         onClick={() => setViewMode('original')}
-                        className={`rounded-lg px-2.5 py-1 transition ${
+                        className={`rounded-lg px-2.5 py-1 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                           (viewMode === 'original' || showHandles) && viewMode !== 'bom'
                             ? 'bg-white text-[#0B1D48] shadow-xs'
                             : 'text-slate-600 hover:text-slate-900'
@@ -5080,14 +5241,14 @@ export function AiDesignWorkspace() {
                           setShowHandles(false);
                           setViewMode('result');
                         }}
-                        className={`rounded-lg px-2.5 py-1 transition ${
+                        className={`rounded-lg px-2.5 py-1 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                           viewMode === 'result' && !showHandles
                             ? 'bg-gradient-to-r from-[#6D28D9] to-[#7846FF] text-white shadow-xs'
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                         title="Xem ảnh phương án thiết kế do AI tạo"
                       >
-                        Kết quả{currentVersion ? ` v${currentVersion.versionNumber}` : ''}
+                        Kết quả
                       </button>
                       {selectedPhoto && currentVersion && (
                         <button
@@ -5097,7 +5258,7 @@ export function AiDesignWorkspace() {
                             setShowHandles(false);
                             setViewMode('compare');
                           }}
-                          className={`rounded-lg px-2.5 py-1 transition ${
+                          className={`rounded-lg px-2.5 py-1 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                             viewMode === 'compare' && !showHandles
                               ? 'bg-[#0B1D48] text-white shadow-xs'
                               : 'text-slate-600 hover:text-slate-900'
@@ -5109,43 +5270,41 @@ export function AiDesignWorkspace() {
                       )}
                     </div>
 
-                    {currentProject && (
-                      <span className="hidden md:inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[10.5px] font-semibold text-slate-600 border border-slate-200/70">
-                        <span>{paramForm.pixelPitch}</span>
-                        <span>·</span>
-                        <span>{paramForm.aspectRatio}</span>
-                      </span>
-                    )}
                   </div>
 
                   {/* Right: Zoom + Download + Point Marking */}
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {/* Compact Zoom [- 100% +] */}
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {viewMode !== 'bom' && (
-                      <div className="hidden lg:inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 px-1 py-0.5 text-[11px] font-bold text-slate-700 shadow-2xs">
+                      <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 px-1 py-0.5 text-[11px] font-bold text-slate-700 shadow-2xs">
                         <button
                           type="button"
                           onClick={() => setZoomLevel((z) => Math.max(60, z - 15))}
-                          className="rounded px-1.5 py-0.5 hover:bg-white text-slate-600"
+                          className="rounded px-1.5 py-1 hover:bg-white text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                           title="Thu nhỏ"
+                          aria-label="Thu nhỏ ảnh"
                         >
                           <Minus className="h-3 w-3" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setZoomLevel(100)}
-                          className="px-1 text-[10px] font-extrabold text-slate-600 hover:text-[#1553A2]"
-                          title="Bấm để đưa tỷ lệ thu phóng về 100%"
-                        >
-                          {zoomLevel}%
-                        </button>
+                        <span aria-live="polite" className="min-w-9 text-center">{zoomLevel}%</span>
                         <button
                           type="button"
                           onClick={() => setZoomLevel((z) => Math.min(200, z + 15))}
-                          className="rounded px-1.5 py-0.5 hover:bg-white text-slate-600"
+                          className="rounded px-1.5 py-1 hover:bg-white text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                           title="Phóng to"
+                          aria-label="Phóng to ảnh"
                         >
                           <Plus className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setZoomLevel(100);
+                            setCanvasRatioMode('fit_image');
+                          }}
+                          className="ml-1 rounded-lg border-l border-slate-200 px-2 py-1 text-[10px] font-bold text-slate-700 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                          title="Đưa ảnh về vừa khung theo tỷ lệ gốc"
+                        >
+                          Vừa khung
                         </button>
                       </div>
                     )}
@@ -5193,7 +5352,11 @@ export function AiDesignWorkspace() {
                               ? sitePhotoUrl
                               : versionImageUrl
                           }
-                          download={`ToanTrung-AI-v${currentVersion?.versionNumber || 1}-${paramForm.pixelPitch}.jpg`}
+                          download={
+                            currentVersion
+                              ? `ToanTrung-Phien-ban-thu-${currentVersion.versionNumber}.jpg`
+                              : 'ToanTrung-anh-goc.jpg'
+                          }
                           className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-700 shadow-2xs transition"
                           title="Tải ảnh HD đang xem về máy"
                         >
@@ -5436,7 +5599,7 @@ export function AiDesignWorkspace() {
                           className="inline-flex items-center gap-1.5 rounded-xl bg-pink-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-md hover:bg-pink-700 transition"
                         >
                           <Sparkles className="h-4 w-4" />
-                          <span>Tạo Banner / Poster (@TaoAnhPoster)</span>
+                          <span>Tạo Banner / Poster</span>
                         </button>
                       </div>
                     </div>
@@ -5482,7 +5645,7 @@ export function AiDesignWorkspace() {
                           <img
                             data-testid="canvas-result-image"
                             src={versionImageUrl}
-                            alt={`Phiên bản AI v${currentVersion.versionNumber}`}
+                            alt={`Kết quả · Phiên bản thứ ${currentVersion.versionNumber}`}
                             onError={(e) => {
                               const img = e.currentTarget;
                               if (sitePhotoUrl && img.src !== sitePhotoUrl) {
@@ -5495,7 +5658,7 @@ export function AiDesignWorkspace() {
                                 setNaturalImageRatio(img.naturalWidth / img.naturalHeight);
                               }
                             }}
-                            className={`h-full w-full ${imageFitMode === 'cover' ? 'object-cover' : 'object-contain'} bg-slate-950`}
+                            className="h-full w-full object-contain bg-slate-950"
                           />
                           {/* Clipped Original Site Photo (Before) as top layer */}
                           <div
@@ -5506,31 +5669,82 @@ export function AiDesignWorkspace() {
                               data-testid="canvas-original-image"
                               src={sitePhotoUrl}
                               alt={selectedPhoto.name}
-                              className={`h-full w-full ${imageFitMode === 'cover' ? 'object-cover' : 'object-contain'} bg-slate-950`}
+                              className="h-full w-full object-contain bg-slate-950"
                             />
                           </div>
                           {/* Labels */}
                           <span className="pointer-events-none absolute left-3 top-3 rounded-lg bg-slate-900/80 px-2.5 py-1 text-[11px] font-extrabold text-white shadow">
-                            📷 TRƯỚC KHI LẮP (Ảnh gốc)
+                            Ảnh gốc
                           </span>
                           <span className="pointer-events-none absolute right-3 top-3 rounded-lg bg-[#7846FF]/90 px-2.5 py-1 text-[11px] font-extrabold text-white shadow">
-                            ✨ SAU KHI LẮP LED AI (v{currentVersion.versionNumber})
+                            Kết quả
                           </span>
                           {/* Vertical Slider Line & Handle */}
                           <div
                             className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_12px_rgba(0,0,0,0.8)]"
                             style={{ left: `${compareSplit}%` }}
                           >
-                            <div className="pointer-events-auto absolute top-1/2 -translate-x-1/2 -translate-y-1/2 flex h-9 w-9 cursor-ew-resize items-center justify-center rounded-full border-2 border-white bg-[#1553A2] text-xs font-extrabold text-white shadow-xl">
+                            <button
+                              type="button"
+                              role="slider"
+                              aria-label="Điều chỉnh so sánh Ảnh gốc và Kết quả"
+                              aria-valuemin={0}
+                              aria-valuemax={100}
+                              aria-valuenow={Math.round(compareSplit)}
+                              aria-valuetext={`${Math.round(compareSplit)}% Ảnh gốc`}
+                              onKeyDown={(event) => {
+                                const adjustments: Record<string, number> = {
+                                  ArrowLeft: -2,
+                                  ArrowDown: -2,
+                                  ArrowRight: 2,
+                                  ArrowUp: 2,
+                                  Home: -100,
+                                  End: 100,
+                                };
+                                const adjustment = adjustments[event.key];
+                                if (adjustment === undefined) return;
+                                event.preventDefault();
+                                setCompareSplit((value) =>
+                                  event.key === 'Home'
+                                    ? 0
+                                    : event.key === 'End'
+                                      ? 100
+                                      : Math.max(0, Math.min(100, value + adjustment)),
+                                );
+                              }}
+                              onPointerDown={(event) => {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                event.currentTarget.setPointerCapture(event.pointerId);
+                                setDraggingCompare(true);
+                              }}
+                              onPointerMove={(event) => {
+                                if (!draggingCompare || !canvasContainerRef.current) return;
+                                const bounds = canvasContainerRef.current.getBoundingClientRect();
+                                const next =
+                                  ((event.clientX - bounds.left) / bounds.width) * 100;
+                                setCompareSplit(Math.max(0, Math.min(100, Number(next.toFixed(1)))));
+                              }}
+                              onPointerUp={(event) => {
+                                setDraggingCompare(false);
+                                if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                                  event.currentTarget.releasePointerCapture(event.pointerId);
+                                }
+                              }}
+                              onPointerCancel={() => setDraggingCompare(false)}
+                              onClick={(event) => event.stopPropagation()}
+                              className="pointer-events-auto absolute top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize touch-none items-center justify-center rounded-full border-2 border-white bg-[#1553A2] text-xs font-extrabold text-white shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cyan-300"
+                              style={{ left: `${compareSplit}%` }}
+                            >
                               ⇄
-                            </div>
+                            </button>
                           </div>
                         </div>
                       ) : viewMode === 'original' || showHandles || !currentVersion ? (
                         <img
                           data-testid="canvas-original-image"
                           src={sitePhotoUrl}
-                          alt={selectedPhoto?.name || 'Ảnh dự án'}
+                          alt={selectedPhoto?.name || 'Ảnh gốc'}
                           onError={(e) => {
                             if (currentVersion && currentVersion.fileAvailable !== false) {
                               const fallbackUrl = `/api/v1/design/asset/${currentVersion.id}`;
@@ -5545,7 +5759,7 @@ export function AiDesignWorkspace() {
                               setNaturalImageRatio(img.naturalWidth / img.naturalHeight);
                             }
                           }}
-                          className={`h-full w-full ${imageFitMode === 'cover' ? 'object-cover' : 'object-contain'} bg-slate-950`}
+                          className="h-full w-full object-contain bg-slate-950"
                         />
                       ) : (
                         <img
@@ -5553,7 +5767,7 @@ export function AiDesignWorkspace() {
                           src={versionImageUrl}
                           alt={
                             currentVersion
-                              ? `Phiên bản AI v${currentVersion.versionNumber}`
+                              ? `Phiên bản thứ ${currentVersion.versionNumber}`
                               : 'Ảnh sau khi AI sửa'
                           }
                           onError={(e) => {
@@ -5568,7 +5782,7 @@ export function AiDesignWorkspace() {
                               setNaturalImageRatio(img.naturalWidth / img.naturalHeight);
                             }
                           }}
-                          className={`h-full w-full ${imageFitMode === 'cover' ? 'object-cover' : 'object-contain'} bg-slate-950`}
+                          className="h-full w-full object-contain bg-slate-950"
                         />
                       )}
 
@@ -5715,8 +5929,8 @@ export function AiDesignWorkspace() {
                     <div className="flex items-center gap-2 font-semibold">
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600 shrink-0" />
                       <span>
-                        Tiến trình đang chạy trên máy chủ ({currentProject.activeJob.action === 'GENERATE_BANNER' ? 'Tạo Banner' : 'Dựng Phối cảnh 3D'} ·{' '}
-                        {currentProject.activeJob.modelId}). Bạn có thể chuyển trang khác mà không mất tác vụ này.
+                        Trợ lý đang tạo {currentProject.activeJob.action === 'GENERATE_BANNER' ? 'Banner' : 'phối cảnh'}.
+                        Bạn có thể chuyển trang khác mà không làm gián đoạn tiến trình.
                       </span>
                     </div>
                     <span className="text-[11px] text-indigo-700 font-medium">Tự động cập nhật mỗi 2,5 giây</span>
@@ -5730,69 +5944,14 @@ export function AiDesignWorkspace() {
                   </div>
                 )}
 
-                {/* C11: Dải đối chiếu nguồn tham chiếu, lineage & model thực tế của phiên bản (Thu gọn để tiết kiệm tối đa chiều dọc) */}
                 {currentVersion && (
-                  <div className="mt-1.5 shrink-0 rounded-lg border border-slate-200/90 bg-slate-50/95 px-2.5 py-1 text-[11px] text-slate-600 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 truncate">
-                      <span className="font-extrabold text-slate-800 shrink-0">
-                        Phiên bản v{currentVersion.versionNumber}
-                      </span>
-                      <span
-                        className={`px-1.5 py-0.2 rounded text-[10px] font-bold border shrink-0 ${
-                          currentVersion.sourceType === 'DESIGNER_FINAL_UPLOAD'
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                            : currentVersion.generationOrigin === 'AI_PLUS_LAYOUT'
-                              ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
-                              : 'bg-blue-50 text-[#1E3A8A] border-blue-200'
-                        }`}
-                      >
-                        {currentVersion.sourceType === 'DESIGNER_FINAL_UPLOAD'
-                          ? 'DESIGNER'
-                          : currentVersion.requestedModel || currentVersion.modelUsed || 'AI'}
-                      </span>
-                      {currentVersion.effectivePrompt && (
-                        <span className="truncate text-slate-500 text-[10px]" title={currentVersion.effectivePrompt}>
-                          Lệnh: {currentVersion.effectivePrompt}
-                        </span>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowVersionDetails((s) => !s)}
-                      className="shrink-0 text-[10px] font-bold text-[#1553A2] hover:underline"
-                    >
-                      {showVersionDetails ? 'Ẩn thông số ▴' : 'Xem thông số ▾'}
-                    </button>
-                  </div>
-                )}
-                {currentVersion && showVersionDetails && (
-                  <div className="mt-1 rounded-lg border border-slate-200 bg-slate-50 p-2 text-[11px] text-slate-600 flex flex-wrap gap-2.5 animate-in fade-in duration-150">
-                    <span>
-                      <strong className="text-slate-800">Model:</strong>{' '}
-                      {currentVersion.requestedModel || currentVersion.modelUsed || '—'}
-                    </span>
-                    <span>
-                      <strong className="text-slate-800">Chi phí:</strong>{' '}
-                      {currentVersion.costState === 'actual'
-                        ? currentVersion.cost?.formattedDecimal || 'Thực tế'
-                        : currentVersion.costState === 'estimated'
-                          ? `Ước tính ${currentVersion.cost?.formattedDecimal || ''}`
-                          : 'Chưa trả từ gateway'}
-                    </span>
-                    <span>
-                      <strong className="text-slate-800">Ảnh tham chiếu:</strong>{' '}
-                      {currentVersion.referenceSitePhotoId || selectedPhoto?.name || 'Ảnh công trình hiện tại'}
-                    </span>
-                    <span>
-                      <strong className="text-slate-800">Tệp đầu ra:</strong>{' '}
-                      {currentVersion.fileAvailable === false
-                        ? 'Chưa có tệp trên kho lưu trữ'
-                        : 'Đã lưu trữ bảo mật'}
-                    </span>
-                  </div>
+                  <p className="mt-1.5 shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+                    Phiên bản thứ {currentVersion.versionNumber}
+                    {currentVersion.isApprovedFinal ? ' · Đã duyệt' : ' · Bản nháp'}
+                  </p>
                 )}
 
-                {/* BOTTOM STRIP: R1 → R2 → R3 VISUAL BRANCHING TIMELINE */}
+                {/* Bottom strip: expandable design history */}
                 <StudioVersionBranchStrip
                   versions={currentProject?.assetVersions || []}
                   selectedVersionId={selectedVersionId}
@@ -5802,7 +5961,6 @@ export function AiDesignWorkspace() {
                   sitePhotoUrl={sitePhotoUrl || null}
                   sitePhotoName={selectedPhoto?.name ?? null}
                   projectDesignType={currentProject?.designType ?? null}
-                  pixelPitch={paramForm.pixelPitch}
                   collapsed={collapseVersionHistory}
                   onToggleCollapse={() => setCollapseVersionHistory((c) => !c)}
                   onSelectOriginalPhoto={() => {
@@ -5819,9 +5977,9 @@ export function AiDesignWorkspace() {
                     if (!currentProject) return;
                     const targetPid = currentProject.id;
                     setPromptModal({
-                      title: `Đổi tên Phiên bản AI R${ver.versionNumber}`,
+                      title: `Đổi tên Phiên bản thứ ${ver.versionNumber}`,
                       label: 'Nhập tên gợi nhớ cho phương án thiết kế này:',
-                      value: customTitle || `Phương án R${ver.versionNumber} (${paramForm.pixelPitch})`,
+                      value: customTitle || `Phương án thiết kế ${ver.versionNumber}`,
                       placeholder: 'VD: Phương án P2.5 Kèm đường gióng CAD',
                       onConfirm: async (newLabel) => {
                         if (!newLabel.trim()) return;
@@ -5835,7 +5993,7 @@ export function AiDesignWorkspace() {
                           },
                         });
                         setSuccessToast(
-                          `Đã đổi tên Phiên bản R${ver.versionNumber} thành "${newLabel.trim()}".`
+                          `Đã đổi tên Phiên bản thứ ${ver.versionNumber} thành "${newLabel.trim()}".`
                         );
                         await loadData(targetPid);
                       },
@@ -5845,16 +6003,16 @@ export function AiDesignWorkspace() {
                     if (!currentProject) return;
                     const targetPid = currentProject.id;
                     setConfirmModal({
-                      title: `Xoá Phiên bản AI R${ver.versionNumber}`,
+                      title: `Xoá Phiên bản thứ ${ver.versionNumber}`,
                       subtitle: `Dự án: ${currentProject.projectName}`,
-                      message: `Bạn có chắc chắn muốn xoá Phiên bản AI R${ver.versionNumber} khỏi dự án này?`,
+                      message: `Bạn có chắc chắn muốn xoá Phiên bản thứ ${ver.versionNumber} khỏi dự án này?`,
                       confirmLabel: 'Xoá phiên bản',
                       onConfirm: async () => {
                         await apiRequest(`/api/v1/design/${targetPid}?versionId=${ver.id}`, {
                           method: 'DELETE',
                           csrfToken: user?.csrfToken,
                         });
-                        setSuccessToast(`Đã xoá Phiên bản AI R${ver.versionNumber}.`);
+                        setSuccessToast(`Đã xoá Phiên bản thứ ${ver.versionNumber}.`);
                         await loadData(targetPid);
                       },
                     });
@@ -5883,8 +6041,9 @@ export function AiDesignWorkspace() {
               />
             </div>
 
-            {/* ================= RIGHT COLUMN: RESIZABLE "Ô CHAT TRỰC TIẾP VỚI AI" ================= */}
+            {/* ================= RIGHT COLUMN: DESIGN BRIEF, ASSISTANT, AND VERSION PROPERTIES ================= */}
             <aside
+              aria-label="Bảng yêu cầu thiết kế, Trợ lý và thuộc tính phiên bản"
               style={
                 mobilePane === 'assistant'
                   ? { width: '100%' }
@@ -5898,57 +6057,37 @@ export function AiDesignWorkspace() {
                 isResizingChat ? 'transition-none select-none' : 'duration-75'
               }`}
             >
-              {/* Streamlined Studio Right-Panel Header (More vertical room for thread & Prompt Card) */}
               <div className="shrink-0 border-b border-slate-100 bg-white px-3 py-2 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#0B1D48] to-[#7846FF] text-white">
                       <Sparkles className="h-3 w-3" />
                     </span>
-                    <h2 className="text-xs font-extrabold text-slate-900 truncate">
-                      Trợ lý Thiết kế AI
-                    </h2>
+                    <div className="min-w-0">
+                      <h2 className="text-xs font-extrabold text-slate-900 truncate">Trợ lý</h2>
+                      <p className="truncate text-[10px] text-slate-500">
+                        {currentProject?.projectName || 'Chưa chọn dự án'}
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <select
-                      data-testid="chat-header-model-select"
-                      value={consultantModelId}
-                      onChange={(e) => {
-                        const nextId = e.target.value;
-                        setConsultantModelId(nextId);
-                        const found = autoDiscoveredModels.find((m) => m.id === nextId);
-                        if (found) {
-                          setConsultantModelName(found.name);
-                          setConsultantProviderId(found.providerId);
-                        } else {
-                          setConsultantModelName(nextId);
-                        }
-                      }}
-                      className="max-w-[140px] truncate rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-bold text-[#0B1D48] focus:outline-none cursor-pointer"
-                      title="Danh sách các Model đọc trực tiếp từ API Key đã gắn"
-                    >
-                      {autoDiscoveredModels.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.name} · [{m.providerLabel} · {m.badge}]
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAiModalTab('select_ai');
-                        setShowAiConfigModal(true);
-                      }}
-                      className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-50 transition"
-                      title="Chọn Model hoặc đổi API Key nhanh"
-                    >
-                      <Settings2 className="h-3 w-3 text-slate-500" />
-                      <span>Key</span>
-                    </button>
+                  <div className="flex shrink-0 items-center gap-1.5 text-[10px] font-semibold">
+                    <span
+                      className={`h-2 w-2 rounded-full ${canUseAiService ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                      aria-hidden="true"
+                    />
+                    <span className={aiConnected ? 'text-emerald-700' : 'text-amber-800'}>
+                      {providerStatus
+                        ? canUseAiService
+                          ? aiConnected
+                            ? 'Sẵn sàng'
+                            : 'Chế độ nội bộ'
+                          : 'Chưa kết nối'
+                        : 'Đang kiểm tra'}
+                    </span>
                   </div>
 
-                  {/* Hidden test-compatible selects */}
+                  {/* Hidden provider selector retained for existing workspace automation. */}
                   <div className="sr-only">
                     <select
                       data-testid="ai-provider-select"
@@ -5961,27 +6100,15 @@ export function AiDesignWorkspace() {
                         </option>
                       ))}
                     </select>
-                    <select
-                      data-testid="ai-model-select"
-                      value={selectedModelId}
-                      onChange={(e) => setSelectedModelId(e.target.value)}
-                    >
-                      {(
-                        providerStatus?.availableProviders?.find(
-                          (p) => p.providerId === selectedProviderId
-                        )?.models || [
-                          { id: 'imagen-3.0-generate-002', name: 'Google Imagen 3 Pro' },
-                        ]
-                      ).map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.name}
-                        </option>
-                      ))}
-                    </select>
                   </div>
                 </div>
 
-                {/* Slim 2-Step Workflow Indicator */}
+                {providerStatus && !canUseAiService && (
+                  <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] leading-relaxed text-amber-900">
+                    Kết nối AI chưa sẵn sàng. Quản trị viên có thể kiểm tra tại Cài đặt.
+                  </p>
+                )}
+
                 <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1 rounded-lg bg-slate-50 px-2 py-1 text-[10.5px] border border-slate-200/70">
                   <div
                     className={`flex items-center justify-center rounded-md py-0.5 font-bold transition ${
@@ -5990,7 +6117,7 @@ export function AiDesignWorkspace() {
                         : 'text-slate-500'
                     }`}
                   >
-                    1. Chốt Prompt ($0)
+                    1. Xem trước yêu cầu
                   </div>
                   <span className="text-slate-400 font-bold">→</span>
                   <div
@@ -6000,10 +6127,50 @@ export function AiDesignWorkspace() {
                         : 'text-slate-500'
                     }`}
                   >
-                    2. Duyệt &amp; Tạo ảnh
+                    2. Tạo thiết kế
                   </div>
                 </div>
               </div>
+
+              <details className="mx-2 mt-2 shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                <summary className="cursor-pointer text-xs font-bold text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
+                  Yêu cầu thiết kế
+                </summary>
+                <dl className="mt-2 grid grid-cols-1 gap-x-3 gap-y-1.5 text-[11px] sm:grid-cols-2">
+                  {[
+                    ['Mục tiêu', activeBrief.objective],
+                    ['Kênh sử dụng', activeBrief.targetChannel],
+                    ['Định dạng', activeBrief.outputFormat],
+                    ['Tiêu đề', activeBrief.headlineText],
+                    ['Mô tả', activeBrief.subheadlineText],
+                    [
+                      'Kích thước',
+                      activeBrief.outputWidthPx && activeBrief.outputHeightPx
+                        ? `${activeBrief.outputWidthPx} × ${activeBrief.outputHeightPx} px`
+                        : null,
+                    ],
+                  ]
+                    .filter(([, value]) => typeof value === 'string' && value.trim())
+                    .map(([label, value]) => (
+                      <div key={label} className="min-w-0">
+                        <dt className="text-slate-500">{label}</dt>
+                        <dd className="break-words font-medium text-slate-800">{value}</dd>
+                      </div>
+                    ))}
+                  {!activeBrief.objective &&
+                    !activeBrief.targetChannel &&
+                    !activeBrief.outputFormat &&
+                    !activeBrief.headlineText &&
+                    !activeBrief.subheadlineText &&
+                    !activeBrief.outputWidthPx && (
+                      <p className="text-slate-500">Chưa có yêu cầu bổ sung cho dự án.</p>
+                    )}
+                </dl>
+              </details>
+
+              <h3 className="mx-3 mt-2 shrink-0 text-[11px] font-extrabold uppercase tracking-wide text-slate-500">
+                Trao đổi với Trợ lý
+              </h3>
 
               {/* Interactive Branch-Filtered Chat Thread + In-Thread Prompt Card (Phương án C) */}
               <StudioChatThread
@@ -6026,8 +6193,8 @@ export function AiDesignWorkspace() {
                 aspectRatio={paramForm.aspectRatio}
                 bannerWidthPx={paramForm.bannerWidthPx}
                 bannerHeightPx={paramForm.bannerHeightPx}
-                consultantModelName={consultantModelName}
                 submitting={submitting}
+                canUseAiService={canUseAiService}
                 preparingPreview={preparingPreview}
                 pendingUserPrompt={pendingUserPrompt}
                 pendingPromptPreview={pendingPromptPreview}
@@ -6053,9 +6220,49 @@ export function AiDesignWorkspace() {
                 }}
                 onSaveFinishedVersion={(ver) => {
                   setSelectedVersionId(ver.id);
-                  handleSaveFinished();
+                  void handleSaveFinished(ver);
                 }}
               />
+
+              <details className="mx-2 shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                <summary className="cursor-pointer text-xs font-bold text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
+                  Thuộc tính phiên bản
+                </summary>
+                <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]">
+                  {currentVersion ? (
+                    <>
+                      <div>
+                        <dt className="text-slate-500">Phiên bản</dt>
+                        <dd className="font-semibold text-slate-800">
+                          Phiên bản thứ {currentVersion.versionNumber}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">Trạng thái</dt>
+                        <dd className="font-semibold text-slate-800">
+                          {currentVersion.isApprovedFinal ? 'Đã duyệt' : 'Bản nháp'}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">Nguồn</dt>
+                        <dd className="font-semibold text-slate-800">
+                          {currentVersion.sourceType === 'DESIGNER_FINAL_UPLOAD'
+                            ? 'Bản hoàn thiện'
+                            : 'Thiết kế được tạo'}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">Tệp</dt>
+                        <dd className="font-semibold text-slate-800">
+                          {currentVersion.fileAvailable === false ? 'Không khả dụng' : 'Sẵn sàng'}
+                        </dd>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="col-span-2 text-slate-500">Chưa có Phiên bản trong dự án.</p>
+                  )}
+                </dl>
+              </details>
 
               {/* PII Security Alert */}
               {piiAlert && (
@@ -6081,6 +6288,7 @@ export function AiDesignWorkspace() {
                 onExecuteChatSubmit={(txt, force) => void executeChatSubmit(txt, force)}
                 onSendFormSubmit={handleSendChatEdit}
                 submitting={submitting}
+                canUseAiService={canUseAiService}
                 preparingPreview={preparingPreview}
                 piiAlert={piiAlert}
                 promptLibraryCount={promptLibrary.length}
@@ -6171,6 +6379,7 @@ export function AiDesignWorkspace() {
           setShowAiConfigModal={setShowAiConfigModal}
           aiModalTab={aiModalTab}
           setAiModalTab={setAiModalTab}
+          canManageAiSettings={canManageAiSettings}
           autoDiscoveredModels={autoDiscoveredModels}
           consultantModelId={consultantModelId}
           setConsultantModelId={setConsultantModelId}
@@ -6209,7 +6418,7 @@ export function AiDesignWorkspace() {
         />
       )}
 
-      {showTokenFinOpsModal && (
+      {canViewAiUsage && showTokenFinOpsModal && (
         <div
           data-testid="m05-token-finops-modal"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-3 sm:p-6"
@@ -6239,14 +6448,13 @@ export function AiDesignWorkspace() {
               user={user}
               defaultModule="05-ai-design"
               showRecentLogs
-              onSummaryLoaded={(res) => setLiveTokenSummary(res.myStats)}
             />
           </div>
         </div>
       )}
 
       <ModelRegistryModal
-        open={showModelRegistryModal}
+        open={showModelRegistryModal && (canUseAiDesign || canManageAiSettings)}
         onClose={() => setShowModelRegistryModal(false)}
         snapshot={providerStatus?.modelRegistry}
         canAdminRefresh={Boolean(user && hasBaPermission(user.roleCode, 'SYSTEM_USER_ADMIN'))}

@@ -28,6 +28,7 @@ export interface StudioPromptComposerProps {
   onExecuteChatSubmit: (rawText: string, forceImageMode?: boolean) => void;
   onSendFormSubmit: (e: React.FormEvent) => void;
   submitting: boolean;
+  canUseAiService: boolean;
   preparingPreview: boolean;
   piiAlert: string | null;
   promptLibraryCount: number;
@@ -57,6 +58,7 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
   onExecuteChatSubmit,
   onSendFormSubmit,
   submitting,
+  canUseAiService,
   preparingPreview,
   piiAlert,
   promptLibraryCount,
@@ -94,7 +96,7 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
             {anchorThumbUrl ? (
               <img
                 src={anchorThumbUrl}
-                alt={isEditingVersion ? `R${currentVersionNumber}` : 'Ảnh gốc'}
+                alt={isEditingVersion ? `Phiên bản thứ ${currentVersionNumber}` : 'Ảnh gốc'}
                 className="h-full w-full object-cover"
               />
             ) : (
@@ -102,7 +104,9 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
             )}
           </div>
           <span className="truncate font-bold text-slate-800 max-w-[125px]">
-            {isEditingVersion ? `Gốc: Ảnh R${currentVersionNumber}` : selectedPhoto?.name || 'Ảnh gốc'}
+            {isEditingVersion
+              ? `Đang dùng Phiên bản thứ ${currentVersionNumber} làm ảnh chỉnh sửa`
+              : selectedPhoto?.name || 'Ảnh gốc'}
           </span>
 
           {isEditingVersion && (
@@ -110,7 +114,7 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
               type="button"
               data-testid="toggle-stateless-branching-btn"
               onClick={onToggleStatelessBranching}
-              title="Phương án 2: Chỉ gửi đúng Ảnh phiên bản đang chọn + Lệnh mới, không cộng dồn lịch sử chat cũ"
+              title="Chọn chỉ dùng ảnh đang chọn hoặc kết hợp thêm trao đổi trước đó."
               className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-bold transition ${
                 statelessBranchingEnabled
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
@@ -118,7 +122,7 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
               }`}
             >
               <GitBranch className="h-2.5 w-2.5" />
-              <span>{statelessBranchingEnabled ? 'Rẽ nhánh sạch' : 'Kèm lịch sử'}</span>
+              <span>{statelessBranchingEnabled ? 'Chỉ dùng bản này' : 'Kèm trao đổi trước'}</span>
             </button>
           )}
 
@@ -129,7 +133,7 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
             title="Đính kèm ảnh sản phẩm Công ty"
           >
             <Plus className="h-2.5 w-2.5" />
-            <span>SP</span>
+            <span>Ảnh SP</span>
           </button>
         </div>
 
@@ -138,7 +142,7 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
             type="button"
             data-testid="toggle-prompt-approval-btn"
             onClick={onTogglePromptApprovalMode}
-            title="Phương án 1: AI chuẩn hóa câu lệnh ở Bước 1 ($0) để duyệt trước khi gọi API tạo ảnh"
+            title="AI xem trước yêu cầu để bạn duyệt trước khi tạo thiết kế"
             className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-bold transition ${
               promptApprovalEnabled
                 ? 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
@@ -274,20 +278,21 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();
               if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+              if (!canUseAiService || submitting || preparingPreview || piiAlert) return;
               void onExecuteChatSubmit(chatPrompt);
             }
           }}
           placeholder={
             hasPendingPreview
-              ? 'Gõ thêm yêu cầu để chỉnh Prompt phía trên ($0), hoặc bấm Duyệt...'
-              : 'Trò chuyện tự nhiên với AI ($0)... Gõ @tao anh / @taoanh / @banner khi muốn tạo ảnh'
+              ? 'Gõ thêm yêu cầu để cập nhật nội dung đang xem trước.'
+              : 'Mô tả ý tưởng của bạn hoặc yêu cầu chỉnh sửa ảnh...'
           }
           className="w-full resize-none bg-transparent px-3 pt-2.5 pb-1 text-[13px] text-slate-900 placeholder-slate-500 focus:outline-none"
         />
         <div className="flex items-center justify-between gap-2 px-2.5 pb-2">
           <button
             type="button"
-            disabled={submitting || preparingPreview}
+            disabled={!canUseAiService || submitting || preparingPreview}
             onClick={() => {
               const pointsNote =
                 touchPoints.length > 0
@@ -302,15 +307,43 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
               );
             }}
             className="rounded-lg px-2 py-1 text-[11px] font-bold text-emerald-700 hover:bg-emerald-50 disabled:opacity-45 transition"
-            title="Hỏi AI phân tích kỹ thuật miễn phí ($0)"
+            title={
+              !canUseAiService
+                ? 'Kết nối AI chưa sẵn sàng. Hãy mở Cài đặt để kiểm tra.'
+                : 'Nhờ Trợ lý phân tích ảnh và gợi ý phương án.'
+            }
           >
-            Tư vấn ($0)
+            Hỏi Trợ lý
           </button>
 
           <button
             type="submit"
             data-testid="ai-chat-submit-btn"
-            disabled={!chatPrompt.trim() || submitting || preparingPreview || Boolean(piiAlert)}
+            disabled={
+              !canUseAiService ||
+              !chatPrompt.trim() ||
+              submitting ||
+              preparingPreview ||
+              Boolean(piiAlert)
+            }
+            title={
+              !canUseAiService
+                ? 'Kết nối AI chưa sẵn sàng. Hãy mở Cài đặt để kiểm tra.'
+                : piiAlert
+                ? 'Hãy xóa thông tin liên hệ khách hàng khỏi yêu cầu.'
+                : !chatPrompt.trim()
+                  ? 'Nhập yêu cầu hoặc câu hỏi trước khi gửi.'
+                  : submitting || preparingPreview
+                    ? 'Yêu cầu đang được xử lý.'
+                    : 'Gửi yêu cầu cho Trợ lý.'
+            }
+            aria-label={
+              looksLikeImageIntent && promptApprovalEnabled
+                ? 'Xem trước yêu cầu'
+                : looksLikeImageIntent
+                  ? 'Tạo thiết kế'
+                  : 'Gửi yêu cầu cho Trợ lý'
+            }
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold text-white shadow-xs transition disabled:opacity-45 ${
               looksLikeImageIntent
                 ? 'bg-gradient-to-r from-[#6D28D9] to-[#7846FF] hover:from-[#5B21B6] hover:to-[#6D28D9]'
@@ -322,12 +355,12 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
             ) : promptApprovalEnabled && looksLikeImageIntent ? (
               <>
                 <Sparkles className="h-3.5 w-3.5" />
-                <span>{hasPendingPreview ? 'Cập nhật Prompt ($0)' : 'Chuẩn hóa Prompt ($0)'}</span>
+                <span>{hasPendingPreview ? 'Cập nhật yêu cầu' : 'Xem trước yêu cầu'}</span>
               </>
             ) : looksLikeImageIntent ? (
               <>
                 <Sparkles className="h-3.5 w-3.5" />
-                <span>Tạo ảnh</span>
+                <span>Tạo thiết kế</span>
               </>
             ) : (
               <>

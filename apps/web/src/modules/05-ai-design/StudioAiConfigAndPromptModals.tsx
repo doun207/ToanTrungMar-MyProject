@@ -18,6 +18,7 @@ export function StudioAiConfigAndPromptModals({
   setShowAiConfigModal,
   aiModalTab,
   setAiModalTab,
+  canManageAiSettings,
   autoDiscoveredModels,
   consultantModelId,
   setConsultantModelId,
@@ -58,6 +59,7 @@ export function StudioAiConfigAndPromptModals({
   setShowAiConfigModal: (v: boolean) => void;
   aiModalTab: 'select_ai' | 'setting_ai';
   setAiModalTab: (v: 'select_ai' | 'setting_ai') => void;
+  canManageAiSettings: boolean;
   autoDiscoveredModels: DiscoveredModelOption[];
   consultantModelId: string;
   setConsultantModelId: (v: string) => void;
@@ -117,20 +119,22 @@ export function StudioAiConfigAndPromptModals({
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  1. Chọn AI
+                  1. Chọn công cụ
                 </button>
-                <button
-                  type="button"
-                  data-testid="ai-config-tab-setting"
-                  onClick={() => setAiModalTab('setting_ai')}
-                  className={`rounded-lg px-3.5 py-1.5 text-xs font-extrabold transition ${
-                    aiModalTab === 'setting_ai'
-                      ? 'bg-white text-[#6D28D9] shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  2. Setting &amp; Thêm AI
-                </button>
+                {canManageAiSettings && (
+                  <button
+                    type="button"
+                    data-testid="ai-config-tab-setting"
+                    onClick={() => setAiModalTab('setting_ai')}
+                    className={`rounded-lg px-3.5 py-1.5 text-xs font-extrabold transition ${
+                      aiModalTab === 'setting_ai'
+                        ? 'bg-white text-[#6D28D9] shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    2. Cài đặt
+                  </button>
+                )}
               </div>
 
               <button
@@ -142,15 +146,15 @@ export function StudioAiConfigAndPromptModals({
               </button>
             </div>
 
-            {aiModalTab === 'select_ai' ? (
+            {aiModalTab !== 'setting_ai' || !canManageAiSettings ? (
               <div className="flex-1 overflow-y-auto bg-white p-4 text-xs text-[#17253F] space-y-3">
                 <div className="flex items-center justify-between px-1">
                   <div>
                     <span className="text-xs font-extrabold uppercase tracking-wide text-[#17253F]">
-                      Model khả dụng từ API đã gắn ({autoDiscoveredModels.length})
+                      Công cụ khả dụng ({autoDiscoveredModels.length})
                     </span>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      Gắn API của hãng nào hệ thống tự động đọc &amp; phân biệt đúng loại Model của API đó.
+                      Chọn công cụ phù hợp với loại thiết kế bạn cần.
                     </p>
                   </div>
                 </div>
@@ -158,7 +162,7 @@ export function StudioAiConfigAndPromptModals({
                 {autoDiscoveredModels.some((m) => m.category === 'image') && (
                   <div className="space-y-1">
                     <div className="px-2 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#6D28D9]">
-                      🎨 Model Tạo Phối Cảnh, Ghép SP &amp; Banner
+                      🎨 Tạo phối cảnh, ghép sản phẩm và Banner
                     </div>
                     {autoDiscoveredModels
                       .filter((m) => m.category === 'image')
@@ -209,7 +213,7 @@ export function StudioAiConfigAndPromptModals({
                 {autoDiscoveredModels.some((m) => m.category === 'chat') && (
                   <div className="space-y-1">
                     <div className="px-2 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#1553A2]">
-                      💬 Model Trò Chuyện &amp; Phân Tích Ảnh
+                      💬 Trò chuyện và phân tích ảnh
                     </div>
                     {autoDiscoveredModels
                       .filter((m) => m.category === 'chat')
@@ -270,19 +274,21 @@ export function StudioAiConfigAndPromptModals({
                   ))}
                 </div>
 
-                <div className="border-t border-slate-200 pt-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setAiModalTab('setting_ai')}
-                    className="flex w-full items-center justify-between rounded-xl border border-blue-200 bg-blue-50/60 px-3.5 py-2.5 text-left text-[13px] font-bold text-[#1553A2] transition hover:bg-blue-100/70"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      <Settings2 className="h-4 w-4 text-[#1553A2]" />
-                      <span>🔑 Gắn API Key mới (Tự nhận diện hãng &amp; đọc đúng Model của Key)</span>
-                    </span>
-                    <span className="text-[#1553A2] font-bold">›</span>
-                  </button>
-                </div>
+                {canManageAiSettings && (
+                  <div className="border-t border-slate-200 pt-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setAiModalTab('setting_ai')}
+                      className="flex w-full items-center justify-between rounded-xl border border-blue-200 bg-blue-50/60 px-3.5 py-2.5 text-left text-[13px] font-bold text-[#1553A2] transition hover:bg-blue-100/70"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Settings2 className="h-4 w-4 text-[#1553A2]" />
+                        <span>Quản lý kết nối AI</span>
+                      </span>
+                      <span className="text-[#1553A2] font-bold">›</span>
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="flex-1 overflow-y-auto bg-white p-5 space-y-4 text-xs">
@@ -457,10 +463,10 @@ export function StudioAiConfigAndPromptModals({
             <div className="flex items-center justify-between border-b border-slate-200 bg-gradient-to-r from-[#17253F] to-[#1E3A8A] px-5 py-3.5 text-white">
               <div>
                 <h3 className="text-base font-extrabold flex items-center gap-2">
-                  <span>📚 Thư viện Lưu trữ Lệnh Prompt (Toàn Trung AI Studio)</span>
+                  <span>📚 Thư viện yêu cầu thiết kế</span>
                 </h3>
                 <p className="text-xs text-blue-100 mt-0.5">
-                  Lưu trữ, phân loại và tái sử dụng nhanh các câu lệnh @TaoAnh, @TaoAnhPoster và Phân tích kỹ thuật ($0)
+                  Lưu, phân loại và tái sử dụng nhanh các yêu cầu phối cảnh, Banner và tư vấn.
                 </p>
               </div>
               <button
@@ -476,8 +482,8 @@ export function StudioAiConfigAndPromptModals({
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-xs font-extrabold uppercase tracking-wide text-slate-700">
                   {editingPromptId
-                    ? '✏️ Chỉnh sửa lệnh Prompt đã lưu'
-                    : '➕ Thêm / Lưu lệnh Prompt mới vào thư viện'}
+                    ? '✏️ Chỉnh sửa yêu cầu đã lưu'
+                    : '➕ Thêm yêu cầu mới vào thư viện'}
                 </span>
                 {editingPromptId && (
                   <button
@@ -508,9 +514,9 @@ export function StudioAiConfigAndPromptModals({
                   }
                   className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 focus:border-[#1553A2] focus:outline-none"
                 >
-                  <option value="tao_anh">🏢 @TaoAnh (Phối cảnh 3D)</option>
-                  <option value="tao_poster">🖼️ @TaoAnhPoster (Banner/Poster)</option>
-                  <option value="tu_van">🔍 Phân tích &amp; Tư vấn ($0)</option>
+                  <option value="tao_anh">🏢 Phối cảnh 3D</option>
+                  <option value="tao_poster">🖼️ Banner / Poster</option>
+                  <option value="tu_van">🔍 Phân tích và tư vấn</option>
                 </select>
               </div>
               <div className="mt-2 flex gap-2">
@@ -518,7 +524,7 @@ export function StudioAiConfigAndPromptModals({
                   rows={2}
                   value={newSavedPromptText}
                   onChange={(e) => setNewSavedPromptText(e.target.value)}
-                  placeholder="Nhập nội dung câu lệnh Prompt (VD: @TaoAnh: Ghép màn hình LED P2.5 4800x2700mm vào 4 điểm chạm...)"
+                  placeholder="Mô tả yêu cầu thiết kế hoặc tư vấn cần lưu..."
                   className="flex-1 resize-none rounded-xl border border-slate-300 bg-white p-2.5 text-xs text-slate-800 focus:border-[#1553A2] focus:outline-none"
                 />
                 <button
@@ -531,7 +537,7 @@ export function StudioAiConfigAndPromptModals({
                       text
                         .replace(/^\s*@(?:taoanhposter|taoposter|tao[j]?anh)\s*:?\s*/i, '')
                         .slice(0, 48) ||
-                      'Lệnh Prompt mới';
+                      'Yêu cầu thiết kế mới';
                     if (editingPromptId) {
                       const updated = promptLibrary.map((item) =>
                         item.id === editingPromptId
@@ -540,7 +546,7 @@ export function StudioAiConfigAndPromptModals({
                       );
                       savePromptLibraryToStorage(updated);
                       setEditingPromptId(null);
-                      setSuccessToast('Đã cập nhật câu lệnh trong Thư viện Prompt!');
+                      setSuccessToast('Đã cập nhật yêu cầu trong thư viện.');
                     } else {
                       const newItem: StudioPromptLibraryEntry = {
                         id: `custom-${Date.now()}`,
@@ -550,7 +556,7 @@ export function StudioAiConfigAndPromptModals({
                         createdAt: new Date().toLocaleDateString('vi-VN'),
                       };
                       savePromptLibraryToStorage([newItem, ...promptLibrary]);
-                      setSuccessToast('Đã thêm lệnh mới vào Thư viện Prompt!');
+                      setSuccessToast('Đã thêm yêu cầu vào thư viện.');
                     }
                     setNewSavedPromptTitle('');
                     setNewSavedPromptText('');
@@ -568,15 +574,15 @@ export function StudioAiConfigAndPromptModals({
                 { id: 'all', label: `Tất cả (${promptLibrary.length})` },
                 {
                   id: 'tao_anh',
-                  label: `🏢 Phối cảnh @TaoAnh (${promptLibrary.filter((p) => p.category === 'tao_anh').length})`,
+                  label: `🏢 Phối cảnh (${promptLibrary.filter((p) => p.category === 'tao_anh').length})`,
                 },
                 {
                   id: 'tao_poster',
-                  label: `🖼️ Banner @TaoAnhPoster (${promptLibrary.filter((p) => p.category === 'tao_poster').length})`,
+                  label: `🖼️ Banner (${promptLibrary.filter((p) => p.category === 'tao_poster').length})`,
                 },
                 {
                   id: 'tu_van',
-                  label: `🔍 Tư vấn $0 (${promptLibrary.filter((p) => p.category === 'tu_van').length})`,
+                  label: `🔍 Tư vấn (${promptLibrary.filter((p) => p.category === 'tu_van').length})`,
                 },
               ].map((tab) => (
                 <button
@@ -622,10 +628,10 @@ export function StudioAiConfigAndPromptModals({
                             }`}
                           >
                             {item.category === 'tao_poster'
-                              ? '@TaoAnhPoster'
+                              ? 'Banner / Poster'
                               : item.category === 'tao_anh'
-                                ? '@TaoAnh 3D'
-                                : 'Tư vấn $0'}
+                                ? 'Phối cảnh'
+                                : 'Trợ lý'}
                           </span>
                           <h4 className="truncate text-xs font-extrabold text-slate-900">
                             {item.title}
@@ -635,7 +641,10 @@ export function StudioAiConfigAndPromptModals({
                           </span>
                         </div>
                         <p className="mt-1.5 text-xs text-slate-600 bg-slate-50 rounded-lg p-2 border border-slate-100 font-medium">
-                          {item.prompt}
+                          {item.prompt.replace(
+                            /^\s*@(?:taoanhposter|taoposter|tao[j]?anh)\s*:?\s*/i,
+                            '',
+                          )}
                         </p>
                       </div>
                     </div>

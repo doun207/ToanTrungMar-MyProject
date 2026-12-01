@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "M05-TASK3-STEP2",
+  "status": "completed",
+  "modules": ["05-ai-design"],
+  "title": "Áp dụng bố cục preview vào Studio thiết kế chính",
+  "goal": "Tích hợp bố cục 4 phần, thuật ngữ thân thiện và Cài đặt có phân quyền vào AiDesignWorkspace.tsx, giữ nguyên các luồng dữ liệu/API hiện có.",
+  "acceptanceCriteria": [
+    "Thanh đầu hiển thị tên dự án, trạng thái lưu và ba hành động Tạo thiết kế, Xuất file, Duyệt bản này bằng các handler hiện có.",
+    "Ảnh hiển thị không méo/cắt theo tỷ lệ gốc, giữ điều khiển Zoom/Vừa khung, so sánh Ảnh gốc/Kết quả và ghim nhận xét.",
+    "Panel phải có Yêu cầu thiết kế, Trợ lý, Thuộc tính phiên bản; dải Phiên bản gọn và mở rộng theo thao tác.",
+    "Registry, API Key, Token và thông số kỹ thuật nằm trong Cài đặt theo quyền; lỗi thật vẫn nổi bật.",
+    "Không hiển thị nhãn dữ liệu test hoặc Chốt Prompt ($0); thuật ngữ phiên bản được Việt hóa và hỗ trợ xem mã kỹ thuật khi cần.",
+    "Giữ nguyên tạo ảnh, duyệt, xuất file, xử lý lỗi và responsive; npm run typecheck thành công."
+  ],
+  "allowedSharedPaths": [],
+  "readWhenNeeded": [
+    "docs/modules/05-ai-design.md",
+    "docs/PERMISSIONS.md",
+    "docs/UI_GUIDELINES.md"
+  ],
+  "notes": "Task tiếp nối M05 Task 3 Bước 1. Không đổi contract, backend, permission BA hoặc dữ liệu thật."
+}

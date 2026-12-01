@@ -32,8 +32,8 @@ export interface StudioChatThreadProps {
   aspectRatio: string;
   bannerWidthPx: number;
   bannerHeightPx: number;
-  consultantModelName: string;
   submitting: boolean;
+  canUseAiService: boolean;
   preparingPreview: boolean;
   pendingUserPrompt: string | null;
   pendingPromptPreview: DesignPromptPreviewDto | null;
@@ -105,8 +105,8 @@ export const StudioChatThread = React.memo(function StudioChatThread({
   aspectRatio,
   bannerWidthPx,
   bannerHeightPx,
-  consultantModelName,
   submitting,
+  canUseAiService,
   preparingPreview,
   pendingUserPrompt,
   pendingPromptPreview,
@@ -204,31 +204,33 @@ export const StudioChatThread = React.memo(function StudioChatThread({
       ref={chatThreadRef}
       className="flex-1 min-h-0 space-y-3 overflow-y-auto px-3.5 py-3 text-[13px] bg-slate-50/50"
     >
-      {/* Branch Scope Filter Pill Bar (Phương án 2 visible inside thread) */}
+      {/* Filter messages by the selected version or show the full conversation. */}
       {versions.length > 0 && (visibleRawMessages.length > 0 || skippedVersionNumbers.length > 0) && (
         <div className="sticky top-0 z-10 -mx-1 flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white/95 px-2.5 py-1.5 text-[11px] shadow-2xs backdrop-blur-sm">
           <div className="inline-flex items-center rounded-lg bg-slate-100 p-0.5 font-bold">
             <button
               type="button"
               onClick={() => setHistoryFilterMode('active_branch')}
-              className={`rounded-md px-2 py-0.5 transition ${
+              className={`rounded-md px-2 py-0.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                 historyFilterMode === 'active_branch'
                   ? 'bg-white text-indigo-700 shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              🌿 {currentVersion && viewMode === 'result' ? `Nhánh R${currentVersion.versionNumber}` : 'Nhánh hiện tại'}
+              {currentVersion && viewMode === 'result'
+                ? `Phiên bản thứ ${currentVersion.versionNumber}`
+                : 'Ảnh gốc'}
             </button>
             <button
               type="button"
               onClick={() => setHistoryFilterMode('all')}
-              className={`rounded-md px-2 py-0.5 transition ${
+              className={`rounded-md px-2 py-0.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                 historyFilterMode === 'all'
                   ? 'bg-white text-slate-900 shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Toàn bộ ({visibleRawMessages.length})
+              Tất cả tin nhắn ({visibleRawMessages.length})
             </button>
           </div>
 
@@ -239,7 +241,7 @@ export const StudioChatThread = React.memo(function StudioChatThread({
               className="truncate text-[10.5px] font-semibold text-emerald-700 hover:underline"
               title="Bấm để xem cả các tin thuộc nhánh đã bỏ qua"
             >
-              Đã ẩn {hiddenVersionNumbers.map((n) => `R${n}`).join(', ')}
+              Đã ẩn các tin nhắn thuộc phiên bản khác
             </button>
           )}
         </div>
@@ -249,10 +251,10 @@ export const StudioChatThread = React.memo(function StudioChatThread({
       {isEmptyThread && (
         <div className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs">
           <div className="text-xs font-extrabold text-slate-900">
-            Bắt đầu nhanh · Luồng 2 bước tiết kiệm token
+            Bắt đầu nhanh · Xem trước yêu cầu trước khi tạo thiết kế
           </div>
           <p className="mt-1 text-[11.5px] text-slate-600 leading-relaxed">
-            Nhập ý tưởng tự nhiên — AI sẽ chuẩn hóa câu lệnh ở Bước 1 ($0) để bạn duyệt trước khi gọi API tạo ảnh:
+            Nhập ý tưởng bằng ngôn ngữ tự nhiên. Trợ lý sẽ gợi ý nội dung để bạn xem lại trước khi tạo thiết kế:
           </p>
           <div className="mt-2.5 grid grid-cols-1 gap-1.5">
             {[
@@ -268,7 +270,7 @@ export const StudioChatThread = React.memo(function StudioChatThread({
                 prompt: `Tạo banner quảng cáo chuyên nghiệp tỷ lệ ${aspectRatio} cho dòng sản phẩm màn hình LED Toàn Trung, bố cục mạnh mẽ hiện đại`,
               },
               {
-                title: 'Phân tích ảnh & Tư vấn kỹ thuật ($0)',
+                title: 'Phân tích ảnh và tư vấn',
                 desc: 'Gợi ý kích thước, góc nhìn & chủng loại module phù hợp',
                 prompt:
                   'Phân tích ảnh hiện trường hiện tại và gợi ý phương án lắp đặt màn hình LED tối ưu nhất giúp mình',
@@ -344,7 +346,7 @@ export const StudioChatThread = React.memo(function StudioChatThread({
                   {thumbUrl ? (
                     <img
                       src={thumbUrl}
-                      alt={`Kết quả R${matchedVer?.versionNumber || msg.versionNumber || 1}`}
+                      alt={`Kết quả thiết kế · Phiên bản thứ ${matchedVer?.versionNumber || msg.versionNumber || 1}`}
                       className="h-full w-full object-cover"
                     />
                   ) : (
@@ -353,23 +355,23 @@ export const StudioChatThread = React.memo(function StudioChatThread({
                     </div>
                   )}
                   <span className="absolute left-1 top-1 rounded bg-slate-900/85 px-1.5 py-0.5 text-[9.5px] font-extrabold text-white">
-                    R{matchedVer?.versionNumber || msg.versionNumber || 1}
+                    Phiên bản thứ {matchedVer?.versionNumber || msg.versionNumber || 1}
                   </span>
                 </div>
 
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-1">
                     <span className="text-xs font-extrabold text-slate-900">
-                      Đã xuất ảnh R{matchedVer?.versionNumber || msg.versionNumber || 1}
+                      Kết quả thiết kế · Phiên bản thứ {matchedVer?.versionNumber || msg.versionNumber || 1}
                     </span>
                     {parentVer && (
                       <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 border border-indigo-200/80">
-                        ↳ từ R{parentVer.versionNumber}
+                        Bản chỉnh sửa tiếp
                       </span>
                     )}
                     {matchedVer?.isApprovedFinal && (
                       <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
-                        ✓ Đã chốt
+                        ✓ Đã duyệt
                       </span>
                     )}
                   </div>
@@ -386,7 +388,7 @@ export const StudioChatThread = React.memo(function StudioChatThread({
                         }`}
                       >
                         <Eye className="h-3 w-3" />
-                        <span>{isCurrent ? 'Đang làm gốc' : `Sửa từ R${matchedVer.versionNumber}`}</span>
+                        <span>{isCurrent ? 'Đang dùng làm ảnh chỉnh sửa' : 'Dùng làm ảnh chỉnh sửa'}</span>
                       </button>
                     )}
                     {matchedVer && !matchedVer.isApprovedFinal && (
@@ -396,7 +398,7 @@ export const StudioChatThread = React.memo(function StudioChatThread({
                         className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10.5px] font-bold text-emerald-700 hover:bg-emerald-100 transition"
                       >
                         <Check className="h-3 w-3" />
-                        <span>Chốt bản này</span>
+                        <span>Duyệt bản này</span>
                       </button>
                     )}
                   </div>
@@ -406,7 +408,7 @@ export const StudioChatThread = React.memo(function StudioChatThread({
           );
         }
 
-        // Conversational AI Reply ($0)
+        // Conversational AI reply
         const suggestedCmd = msg.suggestedTaoAnhPrompt?.trim() || '';
         const { cleanText: cleanSuggested, tag: suggestedTag } = stripRawCommandPrefix(suggestedCmd);
 
@@ -417,7 +419,7 @@ export const StudioChatThread = React.memo(function StudioChatThread({
                 <Cpu className="h-3 w-3" />
               </span>
               <span className="text-[11px] font-bold text-slate-600">
-                {msg.modelUsed || 'Google Gemini 2.5 Flash'} · Tư vấn ($0)
+                Trợ lý thiết kế
               </span>
             </div>
 
@@ -427,17 +429,22 @@ export const StudioChatThread = React.memo(function StudioChatThread({
               {suggestedCmd && (
                 <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-2.5 space-y-2">
                   <div className="text-[11px] font-bold text-indigo-900">
-                    Gợi ý Prompt {suggestedTag === 'banner' ? 'Banner' : 'Phối cảnh'}:
+                    Gợi ý thiết kế {suggestedTag === 'banner' ? 'Banner' : 'Phối cảnh'}:
                   </div>
                   <div className="text-xs text-slate-800">{cleanSuggested}</div>
                   <button
                     type="button"
-                    disabled={submitting}
+                    disabled={submitting || !canUseAiService}
                     onClick={() => onExecuteChatSubmit(suggestedCmd, true)}
+                    title={
+                      !canUseAiService
+                        ? 'Kết nối AI chưa sẵn sàng. Hãy mở Cài đặt để kiểm tra.'
+                        : 'Tạo thiết kế từ gợi ý này.'
+                    }
                     className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#6D28D9] px-3 py-1.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#5B21B6] disabled:opacity-50"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
-                    <span>Đưa vào Bước 2 Duyệt Prompt ($0)</span>
+                    <span>Dùng gợi ý này</span>
                   </button>
                 </div>
               )}
@@ -454,8 +461,8 @@ export const StudioChatThread = React.memo(function StudioChatThread({
             <GitBranch className="h-3 w-3 shrink-0" />
             <span>
               {skippedVersionNumbers.length > 0
-                ? `Rẽ nhánh sạch từ R${currentVersion.versionNumber} (Bỏ qua ${skippedVersionNumbers.map((n) => `R${n}`).join(', ')})`
-                : `Lệnh mới chỉ gửi Ảnh R${currentVersion.versionNumber} + Lệnh mới`}
+                ? `Tạo Phiên bản mới từ Phiên bản thứ ${currentVersion.versionNumber}; bỏ qua ${skippedVersionNumbers.length} phiên bản khác.`
+                : 'Yêu cầu mới sẽ dùng ảnh của Phiên bản đang chọn.'}
             </span>
           </span>
           <div className="h-px flex-1 bg-emerald-200" />
@@ -466,7 +473,7 @@ export const StudioChatThread = React.memo(function StudioChatThread({
       {preparingPreview && (
         <div className="flex items-center gap-2 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs font-bold text-indigo-900">
           <RefreshCw className="h-3.5 w-3.5 animate-spin text-indigo-600" />
-          <span>AI đang chuẩn hóa câu lệnh ngôn ngữ ($0 phí tạo ảnh)...</span>
+          <span>Trợ lý đang chuẩn bị gợi ý nội dung...</span>
         </div>
       )}
 
@@ -486,7 +493,7 @@ export const StudioChatThread = React.memo(function StudioChatThread({
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <div className="flex items-center gap-1.5 text-xs font-extrabold text-indigo-950">
                 <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-                <span>Đề xuất Prompt · Bước 2</span>
+                <span>Xem trước yêu cầu thiết kế</span>
               </div>
               <span
                 className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
@@ -496,8 +503,10 @@ export const StudioChatThread = React.memo(function StudioChatThread({
                     : 'bg-slate-100 text-slate-700 border border-slate-200'
                 }`}
               >
-                Cloud: {pendingPromptPreview.cloudRendersUsedInProject}/
-                {pendingPromptPreview.projectSoftQuotaLimit} lượt
+                {pendingPromptPreview.cloudRendersUsedInProject >=
+                pendingPromptPreview.projectSoftQuotaLimit
+                  ? 'Đã đạt giới hạn lượt tạo thiết kế của dự án'
+                  : 'Trong giới hạn lượt tạo thiết kế của dự án'}
               </span>
             </div>
 
@@ -521,22 +530,18 @@ export const StudioChatThread = React.memo(function StudioChatThread({
                   </span>
                   <span className="rounded bg-white px-1.5 py-0.2 font-semibold text-slate-600 border border-slate-200">
                     {pendingPromptPreview.refinerSource === 'gemini_text'
-                      ? `Ngôn ngữ ~${pendingPromptPreview.estimatedTextTokens} tok`
-                      : 'Local $0'}
+                      ? 'Đã có gợi ý từ Trợ lý'
+                      : 'Gợi ý xử lý nội bộ'}
                   </span>
-                </div>
-                <div className="truncate text-[10.5px] text-slate-600" title={pendingPromptPreview.designSpecsSummary}>
-                  {pendingPromptPreview.designSpecsSummary}
                 </div>
                 {pendingPromptPreview.statelessBranching &&
                   (pendingPromptPreview.omittedHistoryMessagesCount > 0 ||
                     pendingPromptPreview.omittedSiblingVersionsCount > 0) && (
                     <div className="text-[10.5px] font-bold text-emerald-700">
-                      🌿 Cắt {pendingPromptPreview.omittedHistoryMessagesCount} chat cũ
+                      Giảm nội dung trao đổi cũ
                       {pendingPromptPreview.omittedSiblingVersionsCount > 0
-                        ? ` & bỏ qua ${pendingPromptPreview.omittedSiblingVersionsCount} nhánh sau`
+                        ? ` và ${pendingPromptPreview.omittedSiblingVersionsCount} phiên bản khác`
                         : ''}{' '}
-                      (tiết kiệm ~65% token)
                     </div>
                   )}
               </div>
@@ -553,7 +558,7 @@ export const StudioChatThread = React.memo(function StudioChatThread({
                 htmlFor="prompt-approval-textarea"
                 className="mb-1 block text-[11px] font-bold text-slate-700"
               >
-                Prompt đã chuẩn hóa (sửa trực tiếp hoặc gõ thêm ở ô dưới để tinh chỉnh $0):
+                Yêu cầu thiết kế gợi ý (có thể chỉnh sửa trước khi tạo):
               </label>
               <textarea
                 id="prompt-approval-textarea"
@@ -577,7 +582,7 @@ export const StudioChatThread = React.memo(function StudioChatThread({
                   }`}
                 >
                   <Zap className="h-3 w-3" />
-                  <span>Nháp 1K (~$0.02)</span>
+                  <span>Bản nháp</span>
                 </button>
                 <button
                   type="button"
@@ -589,7 +594,7 @@ export const StudioChatThread = React.memo(function StudioChatThread({
                   }`}
                 >
                   <Sparkles className="h-3 w-3" />
-                  <span>Final (~$0.10)</span>
+                  <span>Chất lượng cao</span>
                 </button>
               </div>
 
@@ -604,12 +609,21 @@ export const StudioChatThread = React.memo(function StudioChatThread({
                 <button
                   type="button"
                   data-testid="approve-and-render-btn"
-                  disabled={!editableRefinedPrompt.trim() || submitting}
+                  disabled={!canUseAiService || !editableRefinedPrompt.trim() || submitting}
                   onClick={onApproveAndRender}
+                  title={
+                    !canUseAiService
+                      ? 'Kết nối AI chưa sẵn sàng. Hãy mở Cài đặt để kiểm tra.'
+                      : !editableRefinedPrompt.trim()
+                      ? 'Nhập yêu cầu thiết kế trước khi tạo.'
+                      : submitting
+                        ? 'Yêu cầu đang được xử lý.'
+                        : 'Tạo thiết kế từ nội dung đã xem trước.'
+                  }
                   className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-1.5 text-[11px] font-extrabold text-white shadow-sm hover:from-emerald-700 hover:to-teal-700 transition disabled:opacity-50"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
-                  <span>Duyệt &amp; Gọi API tạo ảnh</span>
+                  <span>Tạo thiết kế</span>
                 </button>
               </div>
             </div>
@@ -627,7 +641,7 @@ export const StudioChatThread = React.memo(function StudioChatThread({
           </div>
           <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs font-bold text-emerald-900">
             <RefreshCw className="h-3.5 w-3.5 animate-spin text-[#0BAF7C]" />
-            <span>AI ({consultantModelName}) đang kết xuất ảnh từ API (~35–45s)...</span>
+            <span>Trợ lý đang tạo thiết kế, thường mất khoảng 35–45 giây...</span>
           </div>
         </>
       )}

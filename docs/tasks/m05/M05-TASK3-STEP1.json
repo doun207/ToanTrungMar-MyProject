@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "M05-TASK3-STEP1",
+  "status": "completed",
+  "modules": ["05-ai-design"],
+  "title": "Tạo màn hình xem trước thiết kế độc lập",
+  "goal": "Tạo route /design/preview và component preview riêng dùng dữ liệu giả được gắn nhãn [DỮ LIỆU TEST], không kết nối API thiết kế hoặc thay đổi AiDesignWorkspace.",
+  "acceptanceCriteria": [
+    "Màn hình có thanh đầu với trạng thái lưu và ba hành động chính bị vô hiệu hóa kèm lý do rõ ràng.",
+    "Vùng trung tâm giữ tỷ lệ ảnh gốc, có điều khiển phóng to/vừa khung, so sánh ảnh và ghim nhận xét mẫu.",
+    "Panel phải có Yêu cầu thiết kế, Trợ lý, Thuộc tính phiên bản; dải Phiên bản thu gọn mặc định và mở rộng theo thao tác.",
+    "Cấu hình kỹ thuật chỉ xuất hiện trong Cài đặt theo quyền; lỗi kết nối AI minh họa được làm nổi bật.",
+    "Bố cục responsive, điều khiển có focus bàn phím rõ ràng; route không sửa giao diện nghiệp vụ hiện hành."
+  ],
+  "allowedSharedPaths": [],
+  "readWhenNeeded": [
+    "docs/modules/05-ai-design.md",
+    "docs/PERMISSIONS.md",
+    "docs/UI_GUIDELINES.md"
+  ],
+  "notes": "Yêu cầu người dùng: Task 3 bước 1. Chỉ xem trước UI; không tạo thiết kế, xuất file, phê duyệt, gọi AI hoặc ghi dữ liệu thật."
+}
