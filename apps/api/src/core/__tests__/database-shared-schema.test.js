@@ -52,7 +52,11 @@ function createDisposableDbUrl(t, prefix) {
     }
   });
   const dbFile = path.join(tmpDir, 'disposable.db').replace(/\\/g, '/');
-  const dbUrl = dbFile.startsWith('/') ? `file://${dbFile}` : `file:${dbFile}`;
+  // Pin connection_limit=1 so per-connection SQLite PRAGMAs (e.g. PRAGMA foreign_keys=OFF
+  // during RedefineTables in migration 0002) and DDL statements always run on the exact same
+  // SQLite connection instead of racing across Prisma's default multi-connection pool on Linux CI.
+  const baseUrl = dbFile.startsWith('/') ? `file://${dbFile}` : `file:${dbFile}`;
+  const dbUrl = `${baseUrl}?connection_limit=1`;
   return { tmpDir, dbFile, dbUrl };
 }
 

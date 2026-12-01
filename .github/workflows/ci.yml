@@ -49,7 +49,7 @@ jobs:
           set -euo pipefail
           for test_file in apps/api/src/core/__tests__/*.test.js; do
             echo "::group::Running $test_file"
-            node --test --test-reporter spec "$test_file" 2>&1 | tee test_out.log
+            node --test --test-concurrency=1 --test-reporter spec "$test_file" 2>&1 | tee test_out.log
             echo "::endgroup::"
             echo "✅ $test_file passed"
           done
