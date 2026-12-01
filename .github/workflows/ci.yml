@@ -2,9 +2,9 @@ name: ToanTrung V2 CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, LONGUPDATE]
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, LONGUPDATE]
 
 jobs:
   verify-core-and-build:
