@@ -525,8 +525,15 @@ export function StudioCanvasStage({
                   alt={`Phiên bản AI v${currentVersion.versionNumber}`}
                   onError={(e) => {
                     const img = e.currentTarget;
-                    if (sitePhotoUrl && img.src !== sitePhotoUrl) {
+                    if (
+                      sitePhotoUrl &&
+                      img.dataset.fallbackTried !== '1' &&
+                      img.getAttribute('src') !== sitePhotoUrl
+                    ) {
+                      img.dataset.fallbackTried = '1';
                       img.src = sitePhotoUrl;
+                    } else {
+                      img.onerror = null;
                     }
                   }}
                   onLoad={(e) => {
@@ -569,12 +576,19 @@ export function StudioCanvasStage({
                 src={sitePhotoUrl}
                 alt={selectedPhoto?.name || 'Ảnh dự án'}
                 onError={(e) => {
+                  const img = e.currentTarget;
                   if (currentVersion && currentVersion.fileAvailable !== false) {
                     const fallbackUrl = `/api/v1/design/asset/${currentVersion.id}`;
-                    if (e.currentTarget.src !== fallbackUrl) {
-                      e.currentTarget.src = fallbackUrl;
+                    if (
+                      img.dataset.fallbackTried !== '1' &&
+                      img.getAttribute('src') !== fallbackUrl
+                    ) {
+                      img.dataset.fallbackTried = '1';
+                      img.src = fallbackUrl;
+                      return;
                     }
                   }
+                  img.onerror = null;
                 }}
                 onLoad={(e) => {
                   const img = e.currentTarget;
@@ -595,8 +609,15 @@ export function StudioCanvasStage({
                 }
                 onError={(e) => {
                   const img = e.currentTarget;
-                  if (sitePhotoUrl && img.src !== sitePhotoUrl) {
+                  if (
+                    sitePhotoUrl &&
+                    img.dataset.fallbackTried !== '1' &&
+                    img.getAttribute('src') !== sitePhotoUrl
+                  ) {
+                    img.dataset.fallbackTried = '1';
                     img.src = sitePhotoUrl;
+                  } else {
+                    img.onerror = null;
                   }
                 }}
                 onLoad={(e) => {

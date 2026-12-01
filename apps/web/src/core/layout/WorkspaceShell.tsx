@@ -229,10 +229,30 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const [incomingHandovers, setIncomingHandovers] = useState<IncomingHandoverLite[]>([]);
   const [handoverPopoverOpen, setHandoverPopoverOpen] = useState(false);
   const [confirmingLeadId, setConfirmingLeadId] = useState<number | null>(null);
-  const [avatarBroken, setAvatarBroken] = useState(false);
+  const [avatarBroken, setAvatarBroken] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || !user?.avatarUrl) return false;
+    try {
+      const raw = window.sessionStorage.getItem('tt_broken_avatar_urls');
+      if (!raw) return false;
+      const list = JSON.parse(raw) as string[];
+      return Array.isArray(list) && list.includes(user.avatarUrl);
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
-    setAvatarBroken(false);
+    if (!user?.avatarUrl) {
+      setAvatarBroken(false);
+      return;
+    }
+    try {
+      const raw = window.sessionStorage.getItem('tt_broken_avatar_urls');
+      const list = raw ? (JSON.parse(raw) as string[]) : [];
+      setAvatarBroken(Array.isArray(list) && list.includes(user.avatarUrl));
+    } catch {
+      setAvatarBroken(false);
+    }
   }, [user?.avatarUrl]);
 
   const currentBreadcrumb = BREADCRUMB_LABELS[pathname] || UI_VOCABULARY.menu.dashboard;
@@ -1067,7 +1087,21 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 <img
                   src={user.avatarUrl}
                   alt=""
-                  onError={() => setAvatarBroken(true)}
+                  onError={() => {
+                    setAvatarBroken(true);
+                    try {
+                      const raw = window.sessionStorage.getItem('tt_broken_avatar_urls');
+                      const list = raw ? (JSON.parse(raw) as string[]) : [];
+                      if (user.avatarUrl && !list.includes(user.avatarUrl)) {
+                        window.sessionStorage.setItem(
+                          'tt_broken_avatar_urls',
+                          JSON.stringify([...list.slice(-10), user.avatarUrl]),
+                        );
+                      }
+                    } catch {
+                      // ignore storage quota errors
+                    }
+                  }}
                   className="w-6 h-6 rounded-full object-cover ring-1 ring-slate-200 shrink-0"
                 />
               ) : (

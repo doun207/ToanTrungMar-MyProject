@@ -71,12 +71,47 @@ export async function acquireDurableJobLease(params: {
       status: 'running',
       checkpointNote: params.checkpointNote ?? null,
     };
+    const nextValue = JSON.stringify(nextLease);
 
-    await prisma.systemSetting.upsert({
-      where: { key: settingKey },
-      update: { value: JSON.stringify(nextLease) },
-      create: { key: settingKey, value: JSON.stringify(nextLease) },
-    });
+    // Atomic Compare-And-Swap (CAS) across processes/containers:
+    // - If no row existed, try create() (unique key prevents dual acquisition across instances).
+    // - If a row existed (expired or completed/failed), updateMany WHERE value = previous row.value.
+    if (!row) {
+      try {
+        await prisma.systemSetting.create({
+          data: { key: settingKey, value: nextValue },
+        });
+      } catch (err) {
+        const code =
+          err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code) : '';
+        if (code === 'P2002') {
+          const winner = await prisma.systemSetting.findUnique({ where: { key: settingKey } });
+          let parsedWinner: DurableJobLeaseState | null = null;
+          try {
+            parsedWinner = winner?.value ? (JSON.parse(winner.value) as DurableJobLeaseState) : null;
+          } catch {
+            parsedWinner = null;
+          }
+          return { acquired: false, ownerId, existingLease: parsedWinner };
+        }
+        throw err;
+      }
+    } else {
+      const updated = await prisma.systemSetting.updateMany({
+        where: { key: settingKey, value: row.value },
+        data: { value: nextValue },
+      });
+      if (updated.count === 0) {
+        const winner = await prisma.systemSetting.findUnique({ where: { key: settingKey } });
+        let parsedWinner: DurableJobLeaseState | null = null;
+        try {
+          parsedWinner = winner?.value ? (JSON.parse(winner.value) as DurableJobLeaseState) : null;
+        } catch {
+          parsedWinner = null;
+        }
+        return { acquired: false, ownerId, existingLease: parsedWinner };
+      }
+    }
 
     return {
       acquired: true,

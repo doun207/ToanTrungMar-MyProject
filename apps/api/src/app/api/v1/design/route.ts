@@ -237,12 +237,11 @@ export async function POST(req: Request) {
       }
       if (
         auth.user.roleCode === 'SALES' &&
-        lead.assignedSalesId !== auth.user.id &&
-        lead.createdByUserId !== auth.user.id
+        lead.assignedSalesId !== auth.user.id
       ) {
         return jsonError(
           'FORBIDDEN_LEAD_SCOPE',
-          'Sales chỉ được gửi Yêu cầu thiết kế cho hồ sơ Lead mình phụ trách.',
+          'Sales chỉ được gửi Yêu cầu thiết kế cho hồ sơ Lead hiện do mình phụ trách.',
           403
         );
       }

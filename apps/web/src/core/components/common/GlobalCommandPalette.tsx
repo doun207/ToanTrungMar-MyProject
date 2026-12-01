@@ -302,6 +302,18 @@ export function GlobalCommandPalette({
     setActiveIndex(0);
   }, [query, results.length, filteredCommands.length]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onWindowKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onWindowKeyDown);
+    return () => window.removeEventListener('keydown', onWindowKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const executeEntryAt = (idx: number) => {

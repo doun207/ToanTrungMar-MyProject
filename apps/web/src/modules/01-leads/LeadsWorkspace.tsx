@@ -1112,7 +1112,7 @@ export function LeadsWorkspace() {
   };
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-3.5 min-w-0 max-w-full overflow-x-hidden">
       <LeadTransferBanners
         pendingTransferredToMeLeads={pendingTransferredToMeLeads}
         pendingTransferredByMeLeads={pendingTransferredByMeLeads}
