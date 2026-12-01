@@ -1162,30 +1162,23 @@ export function ReportsWorkspace() {
 
                   <FunnelAnomalyGuardStrip />
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white border border-slate-200 px-3.5 py-2 text-xs">
-                    <span className="font-semibold text-slate-600">
-                      🔍 Truy vết đối chứng danh sách hồ sơ gốc:
-                    </span>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {(
-                        [
-                          { m: 'received_leads', label: 'Đối chứng Lead tiếp nhận' },
-                          { m: 'valid_leads', label: 'Đối chứng Lead hợp lệ' },
-                          { m: 'ad_attributed_leads', label: 'Đối chứng Lead Ads (CPL)' },
-                          { m: 'won_leads', label: 'Đối chứng Chốt đơn' },
-                          { m: 'spam_leads', label: 'Đối chứng Spam loại trừ' },
-                        ] as const
-                      ).map((item) => (
-                        <button
-                          key={item.m}
-                          type="button"
-                          onClick={() => setAuditLineageMetric(item.m)}
-                          className="h-7 px-2.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-[#0F275C] hover:text-white text-[11px] font-bold text-[#0F275C] transition"
-                        >
-                          {item.label}
-                        </button>
-                      ))}
-                    </div>
+                  <div className="flex items-center justify-end">
+                    <select
+                      aria-label="Đối chứng danh sách hồ sơ gốc KPI"
+                      value=""
+                      onChange={(e) => {
+                        const v = e.target.value as LineageMetricType | '';
+                        if (v) setAuditLineageMetric(v);
+                      }}
+                      className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:border-slate-300 text-[11px] font-semibold text-slate-600 cursor-pointer focus:outline-none focus:border-[#1E3A8A]"
+                    >
+                      <option value="">Đối chứng hồ sơ gốc KPI...</option>
+                      <option value="received_leads">Lead tiếp nhận (L1)</option>
+                      <option value="valid_leads">Lead hợp lệ (L2)</option>
+                      <option value="ad_attributed_leads">Lead Ads (CPL)</option>
+                      <option value="won_leads">Đơn đã chốt</option>
+                      <option value="spam_leads">Spam loại trừ</option>
+                    </select>
                   </div>
 
                   {/* 6 KPI (3 × 2) */}

@@ -93,6 +93,9 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
               <img
                 src={anchorThumbUrl}
                 alt={isEditingVersion ? `R${currentVersionNumber}` : 'Ảnh gốc'}
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                }}
                 className="h-full w-full object-cover"
               />
             ) : (

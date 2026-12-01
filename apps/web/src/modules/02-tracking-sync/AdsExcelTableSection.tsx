@@ -11,6 +11,7 @@ import {
   Columns3,
   ExternalLink,
   Globe,
+  MoreHorizontal,
   RotateCcw,
 } from 'lucide-react';
 import { UI_VOCABULARY, type M02CampaignRowDto } from '@toantrung/contracts';
@@ -206,6 +207,7 @@ export function AdsExcelTableSection({
 
   const [showColMenu, setShowColMenu] = useState(false);
   const [openUrlsCampId, setOpenUrlsCampId] = useState<string | null>(null);
+  const [openActionRowId, setOpenActionRowId] = useState<string | null>(null);
 
   // Tính Nhanh (chọn nhiều ô tính Tổng / TB / Min-Max + phép tính A ÷ B)
   const [calcActive, setCalcActive] = useState(false);
@@ -1003,34 +1005,71 @@ export function AdsExcelTableSection({
                     })}
 
                     {isVisible('actions') && (
-                      <td className="py-2.5 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          {canDirectDesign ? (
-                            <Link
-                              href={`/design?fromBrief=1&taskCode=banner_generate&sourceModule=tracking&websiteId=${encodeURIComponent(c.targetWebsiteDomain || scopeWebsiteId || 'all')}&campaignId=${encodeURIComponent(c.campaignId)}&campaignName=${encodeURIComponent(c.campaignName)}${dateFrom && dateTo ? `&dateFrom=${encodeURIComponent(dateFrom)}&dateTo=${encodeURIComponent(dateTo)}` : ''}`}
-                              className="min-h-7 px-2 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[#1E3A8A] font-semibold inline-flex items-center"
-                              title="Mở Brief thiết kế gắn chiến dịch & phạm vi ngày đang xem"
+                      <td className="py-2 px-2.5 text-center whitespace-nowrap relative">
+                        <button
+                          type="button"
+                          aria-label={`Thao tác cho ${c.campaignName}`}
+                          aria-expanded={openActionRowId === row.rowId}
+                          onClick={() =>
+                            setOpenActionRowId((prev) => (prev === row.rowId ? null : row.rowId))
+                          }
+                          className={`w-7 h-7 rounded-lg border inline-grid place-items-center transition ${
+                            openActionRowId === row.rowId
+                              ? 'border-[#1E3A8A] bg-blue-50 text-[#1E3A8A]'
+                              : 'border-slate-200 bg-white hover:bg-slate-100 text-slate-600'
+                          }`}
+                          title="Thao tác"
+                        >
+                          <MoreHorizontal className="w-4 h-4" />
+                        </button>
+
+                        {openActionRowId === row.rowId && (
+                          <>
+                            <div
+                              className="fixed inset-0 z-30"
+                              onClick={() => setOpenActionRowId(null)}
+                            />
+                            <div
+                              role="menu"
+                              className="absolute right-2 top-full mt-1 z-40 w-40 rounded-xl border border-slate-200 bg-white shadow-lg py-1 text-left text-xs"
                             >
-                              Tạo brief
-                            </Link>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={briefSubmittingId === c.campaignId}
-                              onClick={() => onCreateBrief(c)}
-                              className="min-h-7 px-2 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[#1E3A8A] font-semibold inline-flex items-center disabled:opacity-50"
-                            >
-                              {briefSubmittingId === c.campaignId ? 'Đang gửi...' : 'Tạo brief'}
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => onOpenDrawer(c)}
-                            className="min-h-7 px-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-[#1E3A8A] font-semibold"
-                          >
-                            {UI_VOCABULARY.actions.viewDetails}
-                          </button>
-                        </div>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenActionRowId(null);
+                                  onOpenDrawer(c);
+                                }}
+                                className="w-full px-3 py-1.5 text-left font-medium text-slate-700 hover:bg-slate-50 hover:text-[#1E3A8A] transition"
+                              >
+                                {UI_VOCABULARY.actions.viewDetails}
+                              </button>
+                              {canDirectDesign ? (
+                                <Link
+                                  role="menuitem"
+                                  href={`/design?fromBrief=1&taskCode=banner_generate&sourceModule=tracking&websiteId=${encodeURIComponent(c.targetWebsiteDomain || scopeWebsiteId || 'all')}&campaignId=${encodeURIComponent(c.campaignId)}&campaignName=${encodeURIComponent(c.campaignName)}${dateFrom && dateTo ? `&dateFrom=${encodeURIComponent(dateFrom)}&dateTo=${encodeURIComponent(dateTo)}` : ''}`}
+                                  onClick={() => setOpenActionRowId(null)}
+                                  className="block w-full px-3 py-1.5 text-left font-medium text-[#1E3A8A] hover:bg-blue-50/70 transition"
+                                >
+                                  Tạo brief thiết kế
+                                </Link>
+                              ) : (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  disabled={briefSubmittingId === c.campaignId}
+                                  onClick={() => {
+                                    setOpenActionRowId(null);
+                                    onCreateBrief(c);
+                                  }}
+                                  className="w-full px-3 py-1.5 text-left font-medium text-[#1E3A8A] hover:bg-blue-50/70 disabled:opacity-50 transition"
+                                >
+                                  {briefSubmittingId === c.campaignId ? 'Đang gửi...' : 'Tạo brief thiết kế'}
+                                </button>
+                              )}
+                            </div>
+                          </>
+                        )}
                       </td>
                     )}
                   </tr>

@@ -494,7 +494,7 @@ export function GoogleAdsDateRangePicker({
     );
   }, [allowAll, draftEnd, draftStart, menuKey]);
 
-  const focusYmValue = `${months[1]?.year || viewBaseYm.year}-${String(months[1]?.month || viewBaseYm.month).padStart(2, '0')}`;
+  const focusYmValue = `${months[2]?.year || viewBaseYm.year}-${String(months[2]?.month || viewBaseYm.month).padStart(2, '0')}`;
   const currentStepDays =
     currentInfo.menuKey !== 'ALL_TIME' && currentInfo.startDate && currentInfo.endDate
       ? Math.max(1, countInclusiveDays(currentInfo.startDate, currentInfo.endDate))
@@ -596,12 +596,12 @@ export function GoogleAdsDateRangePicker({
           >
             <div className="flex flex-col sm:flex-row">
               {/* Cột trái: Presets giống Google Ads + N ngày tính đến hôm nay/hôm qua + So sánh */}
-              <div className="w-full sm:w-[235px] shrink-0 border-b sm:border-b-0 sm:border-r border-slate-200 bg-white flex flex-col justify-between py-2">
-                <div className="space-y-0.5 max-h-[310px] overflow-y-auto px-1.5">
+              <div className="w-full sm:w-[232px] shrink-0 border-b sm:border-b-0 sm:border-r border-slate-200 bg-white flex flex-col justify-between py-1.5">
+                <div className="space-y-0.5 px-1.5">
                   <button
                     type="button"
                     onClick={() => setMenuKey('CUSTOM')}
-                    className={`w-full text-left px-3 py-1.5 rounded-lg transition ${
+                    className={`w-full text-left px-2.5 py-1 rounded-lg transition ${
                       menuKey === 'CUSTOM'
                         ? 'bg-blue-50 text-[#1E3A8A] font-semibold'
                         : 'text-slate-700 hover:bg-slate-50'
@@ -616,9 +616,9 @@ export function GoogleAdsDateRangePicker({
                     [
                       { id: 'TODAY', label: 'Hôm nay' },
                       { id: 'YESTERDAY', label: 'Hôm qua' },
-                      { id: 'THIS_WEEK', label: 'Tuần này (Thứ 2 – Hôm nay)', arrow: true },
+                      { id: 'THIS_WEEK', label: 'Tuần này (T2 – Hôm nay)', arrow: true },
                       { id: '7D', label: '7 ngày qua' },
-                      { id: 'LAST_WEEK', label: 'Tuần trước (Thứ 2 – CN)', arrow: true },
+                      { id: 'LAST_WEEK', label: 'Tuần trước (T2 – CN)', arrow: true },
                       { id: '14D', label: '14 ngày qua' },
                       { id: 'THIS_MONTH', label: 'Tháng này' },
                       { id: '30D', label: '30 ngày qua' },
@@ -630,7 +630,7 @@ export function GoogleAdsDateRangePicker({
                       key={opt.id}
                       type="button"
                       onClick={() => selectLeftPreset(opt.id, true)}
-                      className={`w-full text-left px-3 py-1.5 rounded-lg flex items-center justify-between transition ${
+                      className={`w-full text-left px-2.5 py-1 rounded-lg flex items-center justify-between transition ${
                         menuKey === opt.id
                           ? 'bg-blue-50 text-[#1E3A8A] font-semibold'
                           : 'text-slate-700 hover:bg-slate-50'
@@ -642,7 +642,7 @@ export function GoogleAdsDateRangePicker({
                   ))}
 
                   {/* 2 ô nhập nhanh "[N] ngày tính đến hôm nay / hôm qua" */}
-                  <div className="pt-1.5 mt-1.5 border-t border-slate-100 space-y-1.5 px-1.5 pb-1">
+                  <div className="pt-1 mt-1 border-t border-slate-100 space-y-1 px-1 pb-0.5">
                     <div
                       onClick={() => selectLeftPreset('N_TO_TODAY')}
                       className={`flex items-center gap-2 px-1.5 py-1 rounded-lg cursor-pointer ${
@@ -769,7 +769,12 @@ export function GoogleAdsDateRangePicker({
                     value={focusYmValue}
                     onChange={(e) => {
                       const [y, m] = e.target.value.split('-').map(Number);
-                      setViewBaseYm(shiftYearMonth(y, m, -1));
+                      setViewBaseYm(shiftYearMonth(y, m, -2));
+                      requestAnimationFrame(() => {
+                        if (scrollPaneRef.current) {
+                          scrollPaneRef.current.scrollTop = scrollPaneRef.current.scrollHeight;
+                        }
+                      });
                     }}
                     className="text-xs font-bold text-slate-700 bg-transparent border border-transparent hover:border-slate-200 rounded-md px-1.5 py-1 cursor-pointer focus:outline-none"
                   >
@@ -819,7 +824,7 @@ export function GoogleAdsDateRangePicker({
                 {/* Lịch cuộn 3 tháng liền kề — Hỗ trợ bấm kéo (Drag) hoặc chọn 2 đầu ngày */}
                 <div
                   ref={scrollPaneRef}
-                  className="h-[255px] overflow-y-auto px-3 py-2 space-y-3 select-none"
+                  className="flex-1 min-h-[260px] max-h-[310px] overflow-y-auto px-3 py-2 space-y-3 select-none"
                 >
                   {months.map((mg) => {
                     const rows: Array<Array<{ ymd: string; day: number } | null>> = [];

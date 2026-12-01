@@ -229,6 +229,11 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const [incomingHandovers, setIncomingHandovers] = useState<IncomingHandoverLite[]>([]);
   const [handoverPopoverOpen, setHandoverPopoverOpen] = useState(false);
   const [confirmingLeadId, setConfirmingLeadId] = useState<number | null>(null);
+  const [avatarBroken, setAvatarBroken] = useState(false);
+
+  useEffect(() => {
+    setAvatarBroken(false);
+  }, [user?.avatarUrl]);
 
   const currentBreadcrumb = BREADCRUMB_LABELS[pathname] || UI_VOCABULARY.menu.dashboard;
 
@@ -1058,10 +1063,11 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                   : 'hover:bg-slate-100/90 text-slate-700'
               }`}
             >
-              {user.avatarUrl ? (
+              {user.avatarUrl && !avatarBroken ? (
                 <img
                   src={user.avatarUrl}
                   alt=""
+                  onError={() => setAvatarBroken(true)}
                   className="w-6 h-6 rounded-full object-cover ring-1 ring-slate-200 shrink-0"
                 />
               ) : (

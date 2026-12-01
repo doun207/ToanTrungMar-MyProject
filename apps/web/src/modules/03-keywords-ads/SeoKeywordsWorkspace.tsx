@@ -696,14 +696,19 @@ export function SeoKeywordsWorkspace() {
 
         <div className="flex-1 min-w-0 w-full space-y-4">
           {/* Thanh tiêu đề phân mục hiện tại + tìm kiếm nhanh + nút thao tác mục */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
-            <div className="min-w-0">
-              <h2 className="text-base font-bold text-slate-900 leading-tight">
+          <div className="bg-white border border-slate-200/90 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+            <div className="min-w-0 flex items-center gap-2">
+              <h2 className="text-sm font-bold text-slate-900 leading-tight truncate">
                 {SEO_SECTION_META[activeTab].title}
               </h2>
-              <p className="text-[11px] text-slate-500 mt-0.5 truncate">
-                {SEO_SECTION_META[activeTab].subtitle}
-              </p>
+              {SEO_SECTION_META[activeTab].subtitle && (
+                <span
+                  title={SEO_SECTION_META[activeTab].subtitle}
+                  className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold cursor-help shrink-0"
+                >
+                  i
+                </span>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">

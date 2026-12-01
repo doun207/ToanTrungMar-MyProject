@@ -492,12 +492,14 @@ export default function DashboardPage() {
       {/* ===================================================================== */}
       {/* TẦNG 1: EXECUTIVE HERO STRIP (Sạch, sang trọng, không hộp lồng hộp)   */}
       {/* ===================================================================== */}
-      <section className="relative overflow-hidden rounded-2xl bg-white border border-slate-200/75 px-5 py-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+      <section className="relative z-20 rounded-2xl bg-white border border-slate-200/75 px-5 py-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
         {/* Ánh sáng thương hiệu xanh dịu ở góc trên phải */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-20 -right-20 w-72 h-72 rounded-full bg-gradient-to-br from-blue-100/60 via-sky-50/40 to-transparent blur-2xl"
-        />
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl"
+        >
+          <div className="absolute -top-20 -right-20 w-72 h-72 rounded-full bg-gradient-to-br from-blue-100/60 via-sky-50/40 to-transparent blur-2xl" />
+        </div>
 
         <div className="relative flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           <div className="space-y-1 min-w-0">
@@ -634,33 +636,6 @@ export default function DashboardPage() {
       {/* ===================================================================== */}
       <FunnelAnomalyGuardStrip />
 
-      {canViewLeads && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/80 border border-slate-200/80 px-3.5 py-2 text-xs">
-          <span className="font-semibold text-slate-600">
-            🔍 Kiểm toán &amp; Đối chứng gốc từng con số KPI:
-          </span>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { m: 'received_leads', label: 'Tổng Lead (L1)' },
-                { m: 'valid_leads', label: 'Lead hợp lệ (L2)' },
-                { m: 'ad_attributed_leads', label: 'Lead từ Quảng cáo (L3)' },
-                { m: 'won_leads', label: 'Đơn đã chốt' },
-              ] as const
-            ).map((btn) => (
-              <button
-                key={btn.m}
-                type="button"
-                onClick={() => setAuditLineageMetric(btn.m)}
-                className="h-7 px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-[#0F275C] hover:text-white text-[11px] font-semibold text-slate-700 transition"
-              >
-                {btn.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
       <section aria-label="4 chỉ số điều hành chính" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
         {/* KPI 1: Phễu Lead & Chốt đơn */}
         <Link
@@ -676,17 +651,18 @@ export default function DashboardPage() {
             </span>
           </div>
           <div className="flex items-baseline justify-between gap-2">
-            <div className="flex items-baseline gap-2">
-              <span className="text-[28px] leading-none font-extrabold text-slate-900 tabular-nums tracking-tight">
+            <div className="flex items-baseline gap-2 min-w-0">
+              <span className="text-[28px] leading-none font-extrabold text-slate-900 tabular-nums tracking-tight shrink-0">
                 <AnimatedMetricNumber value={report?.overview?.totalLeadsL1 ?? null} />
               </span>
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-slate-500 whitespace-nowrap">
                 hợp lệ <strong className="text-slate-700">{report?.overview?.validLeadsL2 ?? 0}</strong>
               </span>
             </div>
             {periodComp && (
               <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
+                title={periodComp.label}
+                className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums whitespace-nowrap shrink-0 ${
                   periodComp.tone === 'positive'
                     ? 'bg-emerald-50 text-emerald-700'
                     : periodComp.tone === 'negative'
@@ -694,7 +670,10 @@ export default function DashboardPage() {
                       : 'bg-slate-100 text-slate-600'
                 }`}
               >
-                {periodComp.label.replace(/\s*so với kỳ trước.*$/i, '')}
+                {periodComp.label
+                  .replace(/\s*so với kỳ trước.*$/i, '')
+                  .replace(/^Phát sinh mới\s+/i, '')
+                  .replace(/\s*\(kỳ trước\s*=\s*0\)$/i, ' mới')}
               </span>
             )}
           </div>
@@ -703,7 +682,23 @@ export default function DashboardPage() {
               Tỷ lệ chốt <strong className="text-emerald-700">{report?.overview?.winRateText || '—'}</strong> ·{' '}
               <strong className="text-slate-800">{report?.overview?.wonCount ?? 0}</strong> đơn
             </span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#1E3A8A] transition" />
+            <div className="inline-flex items-center gap-1.5">
+              {canViewLeads && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setAuditLineageMetric('received_leads');
+                  }}
+                  title="Đối chứng gốc danh sách Lead KPI"
+                  className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold text-slate-500 hover:bg-slate-100 hover:text-[#0F275C] transition"
+                >
+                  Đối chứng
+                </button>
+              )}
+              <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#1E3A8A] transition" />
+            </div>
           </div>
         </Link>
 
