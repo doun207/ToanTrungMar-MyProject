@@ -4,6 +4,7 @@ import React from 'react';
 import { Layers, Pencil, Search } from 'lucide-react';
 import {
   CONTACT_CHANNEL_LABELS,
+  PIPELINE_STATUS_LABELS,
   formatLeadLocationLabel,
   hasBaPermission,
   type LeadItemDto,
@@ -718,6 +719,32 @@ export function LeadDetailInfoTab({
                   {selectedLead.customProductNote}
                 </p>
               )}
+
+              {/* Tiến độ Pipeline & Lý do thất bại riêng biệt trong chi tiết chỉ đọc (UC02-9a) */}
+              <div className="pt-2 border-t border-slate-100 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500">Tiến độ Pipeline:</span>
+                  <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 font-semibold text-slate-800">
+                    {PIPELINE_STATUS_LABELS[selectedLead.pipelineStatus]}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500">NVKD phụ trách:</span>
+                  <span className="font-semibold text-slate-900">
+                    {selectedLead.assignedSalesName || 'Chưa phân công'}
+                  </span>
+                </div>
+                {(selectedLead.pipelineStatus === 'lost' || selectedLead.lostReason) && (
+                  <div className="p-2.5 rounded-lg bg-rose-50/80 border border-rose-200 text-rose-900">
+                    <span className="block text-[11px] font-bold uppercase tracking-wide text-rose-700">
+                      Lý do thất bại
+                    </span>
+                    <span className="mt-0.5 block font-medium">
+                      {selectedLead.lostReason || 'Chưa ghi nhận lý do thất bại'}
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>

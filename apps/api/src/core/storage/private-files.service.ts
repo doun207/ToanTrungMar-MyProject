@@ -148,6 +148,84 @@ function hasDisguisedExecutableMarkup(buffer: Buffer): boolean {
   );
 }
 
+const ALLOWED_UPLOAD_EXTENSIONS = new Set([
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+  '.gif',
+  '.bmp',
+  '.heic',
+  '.heif',
+  '.pdf',
+  '.doc',
+  '.docx',
+  '.xls',
+  '.xlsx',
+  '.csv',
+  '.ppt',
+  '.pptx',
+  '.txt',
+  '.zip',
+  '.rar',
+  '.7z',
+  '.dwg',
+  '.dxf',
+  '.mp4',
+  '.mov',
+  '.webm',
+]);
+
+function validateFileSignatureForExtension(buffer: Buffer, cleanExt: string): string | null {
+  if (cleanExt === '.png') {
+    const ok =
+      buffer.length >= 8 &&
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47 &&
+      buffer[4] === 0x0d &&
+      buffer[5] === 0x0a &&
+      buffer[6] === 0x1a &&
+      buffer[7] === 0x0a;
+    return ok ? null : 'Nội dung tệp không khớp chữ ký ảnh PNG hợp lệ.';
+  }
+  if (cleanExt === '.jpg' || cleanExt === '.jpeg') {
+    const ok = buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    return ok ? null : 'Nội dung tệp không khớp chữ ký ảnh JPEG hợp lệ.';
+  }
+  if (cleanExt === '.webp') {
+    const ok =
+      buffer.length >= 12 &&
+      buffer.toString('ascii', 0, 4) === 'RIFF' &&
+      buffer.toString('ascii', 8, 12) === 'WEBP';
+    return ok ? null : 'Nội dung tệp không khớp chữ ký ảnh WebP hợp lệ.';
+  }
+  if (cleanExt === '.gif') {
+    const sig = buffer.length >= 6 ? buffer.toString('ascii', 0, 6) : '';
+    const ok = sig === 'GIF87a' || sig === 'GIF89a';
+    return ok ? null : 'Nội dung tệp không khớp chữ ký ảnh GIF hợp lệ.';
+  }
+  if (cleanExt === '.pdf') {
+    const ok =
+      buffer.length >= 4 &&
+      buffer[0] === 0x25 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x44 &&
+      buffer[3] === 0x46;
+    return ok ? null : 'Nội dung tệp không khớp chữ ký tài liệu PDF hợp lệ.';
+  }
+  if (cleanExt === '.zip' || cleanExt === '.docx' || cleanExt === '.xlsx' || cleanExt === '.pptx') {
+    const ok =
+      buffer.length >= 4 &&
+      buffer[0] === 0x50 &&
+      buffer[1] === 0x4b &&
+      (buffer[2] === 0x03 || buffer[2] === 0x05 || buffer[2] === 0x07);
+    return ok ? null : `Nội dung tệp không khớp chữ ký định dạng ${cleanExt.toUpperCase()} hợp lệ.`;
+  }
+  return null;
+}
+
 export function savePrivateBusinessFile(input: SavePrivateFileInput): SavedPrivateFile {
   if (!input.fileBuffer || input.fileBuffer.length === 0) {
     throw new Error('Tệp tải lên không được rỗng.');
@@ -171,6 +249,17 @@ export function savePrivateBusinessFile(input: SavePrivateFileInput): SavedPriva
     throw new Error(
       'Định dạng tệp không được phép tải lên vì lý do bảo mật (chặn SVG/HTML/Script thực thi).',
     );
+  }
+
+  if (!ALLOWED_UPLOAD_EXTENSIONS.has(cleanExt)) {
+    throw new Error(
+      `Định dạng tệp "${cleanExt}" không nằm trong danh sách định dạng nghiệp vụ được phép tải lên.`,
+    );
+  }
+
+  const sigError = validateFileSignatureForExtension(input.fileBuffer, cleanExt);
+  if (sigError) {
+    throw new Error(sigError);
   }
 
   const cleanBase = sanitizeFileName(baseName);

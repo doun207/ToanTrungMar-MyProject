@@ -189,6 +189,15 @@ export async function generateNextLeadCode(): Promise<string> {
   return `TT-${yy}${mm}-${fallbackRand}`;
 }
 
+export function isLeadOwnedBySales(
+  userId: number,
+  lead: { assignedSalesId: number | null; createdByUserId?: number | null },
+): boolean {
+  return lead.assignedSalesId !== null
+    ? lead.assignedSalesId === userId
+    : (lead.createdByUserId ?? null) === userId;
+}
+
 export function assertLeadMutationScope(
   actor: SessionUserDto,
   existing: { assignedSalesId: number | null; createdByUserId: number | null },
@@ -196,11 +205,7 @@ export function assertLeadMutationScope(
   if (hasBaPermission(actor.roleCode, 'LEAD_VIEW_ALL')) {
     return;
   }
-  const isOwner =
-    existing.assignedSalesId !== null
-      ? existing.assignedSalesId === actor.id
-      : existing.createdByUserId === actor.id;
-  if (!isOwner) {
+  if (!isLeadOwnedBySales(actor.id, existing)) {
     throw new Error('Bạn chỉ được phép thao tác trên hồ sơ Lead do chính mình phụ trách.');
   }
 }

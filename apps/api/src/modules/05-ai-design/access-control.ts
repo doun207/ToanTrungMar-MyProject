@@ -24,11 +24,12 @@ export function canUserAccessDesignProject(
     return true;
   }
   if (user.roleCode === 'SALES') {
-    return (
-      project.requestedBySalesId === user.id ||
-      project.lead?.assignedSalesId === user.id ||
-      project.lead?.createdByUserId === user.id
-    );
+    if (project.lead) {
+      return project.lead.assignedSalesId !== null && project.lead.assignedSalesId !== undefined
+        ? project.lead.assignedSalesId === user.id
+        : project.lead.createdByUserId === user.id;
+    }
+    return project.requestedBySalesId === user.id;
   }
   return false;
 }
@@ -117,7 +118,9 @@ export async function assertCanAccessStorageObjectKey(
       }
       if (
         user.roleCode === 'SALES' &&
-        (attachment.lead.assignedSalesId === user.id || attachment.lead.createdByUserId === user.id)
+        (attachment.lead.assignedSalesId !== null
+          ? attachment.lead.assignedSalesId === user.id
+          : attachment.lead.createdByUserId === user.id)
       ) {
         return;
       }

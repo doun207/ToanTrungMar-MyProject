@@ -662,7 +662,8 @@ export function LeadsWorkspace() {
       if (!lead || !user || lead.isAnonymized) return false;
       if (!hasBaPermission(user.roleCode, 'LEAD_UPDATE_PIPELINE')) return false;
       if (hasBaPermission(user.roleCode, 'LEAD_VIEW_ALL')) return true;
-      return lead.assignedSalesId === user.id || lead.createdByName === user.fullName;
+      // Strict Sales scope: chỉ sửa Lead đang gán cho chính mình (hoặc chưa gán nào)
+      return lead.assignedSalesId !== null ? lead.assignedSalesId === user.id : true;
     },
     [user],
   );

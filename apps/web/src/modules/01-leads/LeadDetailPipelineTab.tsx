@@ -283,25 +283,30 @@ export function LeadDetailPipelineTab({
             {targetStatus === 'lost' || selectedLead.pipelineStatus === 'lost' ? (
               <div className="p-3 rounded-xl bg-rose-50/60 border border-rose-200/80 space-y-2 animate-in fade-in duration-150">
                 <label className="block text-xs font-bold text-rose-900">
-                  {targetStatus === 'lost'
-                    ? 'Lý do thất bại *'
-                    : 'Lý do mở lại hồ sơ Lead *'}
+                  {!canEditSelectedLead
+                    ? 'Lý do thất bại (Chỉ đọc)'
+                    : targetStatus === 'lost'
+                      ? 'Lý do thất bại *'
+                      : 'Lý do mở lại hồ sơ Lead *'}
                 </label>
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                  <input
-                    type="text"
-                    required
-                    disabled={!canEditSelectedLead}
-                    value={statusReason}
-                    onChange={(e) => setStatusReason(e.target.value)}
-                    placeholder={
-                      targetStatus === 'lost'
-                        ? 'Nhập lý do thất bại...'
-                        : 'Nhập lý do mở lại hồ sơ Lead...'
-                    }
-                    className="flex-1 h-9 px-3 rounded-xl border border-rose-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-rose-600"
-                  />
-                  {canEditSelectedLead && (
+                {!canEditSelectedLead ? (
+                  <p className="text-xs font-medium text-rose-950 bg-white/90 px-3 py-2 rounded-lg border border-rose-200">
+                    {selectedLead.lostReason || 'Chưa ghi nhận lý do thất bại.'}
+                  </p>
+                ) : (
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <input
+                      type="text"
+                      required
+                      value={statusReason}
+                      onChange={(e) => setStatusReason(e.target.value)}
+                      placeholder={
+                        targetStatus === 'lost'
+                          ? 'Nhập lý do thất bại...'
+                          : 'Nhập lý do mở lại hồ sơ Lead...'
+                      }
+                      className="flex-1 h-9 px-3 rounded-xl border border-rose-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-rose-600"
+                    />
                     <button
                       type="submit"
                       disabled={submitting}
@@ -310,10 +315,10 @@ export function LeadDetailPipelineTab({
                       <RefreshCw className="w-3.5 h-3.5" />
                       <span>Cập nhật Pipeline</span>
                     </button>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
-            ) : (
+            ) : canEditSelectedLead ? (
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
                 <div className="relative flex-1">
                   <Pencil className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -337,7 +342,7 @@ export function LeadDetailPipelineTab({
                   </button>
                 )}
               </div>
-            )}
+            ) : null}
           </form>
 
           {/* 3. Kiểm soát rủi ro (Cảnh báo nghi dò giá + Đánh dấu Spam) */}

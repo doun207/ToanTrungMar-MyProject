@@ -1,4 +1,4 @@
-import { CreateManualLeadSchema } from '@toantrung/contracts';
+import { CreateManualLeadSchema, SetSalesReceivingStatusSchema } from '@toantrung/contracts';
 import { prisma } from '@toantrung/database';
 import { enforceMutationRateLimit, jsonError, jsonSuccess } from '../../../../core/http';
 import { bumpDomainRevisions, getOrComputeScopedCache } from '../../../../core/cache/server-data-cache';
@@ -98,13 +98,18 @@ export async function PATCH(req: Request) {
   if (!auth.ok) return auth.response;
 
   try {
-    const raw = (await req.json()) as Record<string, unknown>;
-    if (raw.action === 'set_receiving_status') {
-      const updated = await setSalesReceivingStatus(auth.user, Boolean(raw.isReceivingLeads));
-      bumpDomainRevisions(['leads', 'reports', 'auth'], 'sales_receiving_status');
-      return jsonSuccess(updated);
+    const raw = await req.json();
+    const parsed = SetSalesReceivingStatusSchema.safeParse(raw);
+    if (!parsed.success) {
+      return jsonError(
+        'VALIDATION_ERROR',
+        parsed.error.issues[0]?.message || 'Thao tác hoặc trạng thái nhận Lead không hợp lệ.',
+        400,
+      );
     }
-    return jsonError('INVALID_ACTION', 'Thao tác không hợp lệ.', 400);
+    const updated = await setSalesReceivingStatus(auth.user, parsed.data.isReceivingLeads);
+    bumpDomainRevisions(['leads', 'reports', 'auth'], 'sales_receiving_status');
+    return jsonSuccess(updated);
   } catch (err) {
     return jsonError(
       'UPDATE_RECEIVING_STATUS_FAILED',

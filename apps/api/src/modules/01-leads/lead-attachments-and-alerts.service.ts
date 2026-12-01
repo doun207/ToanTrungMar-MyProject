@@ -37,20 +37,6 @@ export async function uploadLeadAttachment(params: {
     allowPdfOrDoc: true,
   });
 
-  const attachment = await prisma.leadAttachment.create({
-    data: {
-      leadId: params.leadId,
-      attachmentType: params.attachmentType,
-      folderPath:
-        params.folderPath ||
-        (params.attachmentType === 'quote_doc' ? '/ho-so-bao-gia-kin' : '/ho-so-cong-trinh'),
-      fileName: params.fileName,
-      fileUrl: saved.storageObjectKey,
-      fileSizeKb: Math.max(1, Math.round(saved.fileSizeBytes / 1024)),
-      uploadedById: params.actor.id,
-    },
-  });
-
   const typeLabel =
     params.attachmentType === 'site_photo'
       ? 'Ảnh/Video hiện trạng'
@@ -58,17 +44,118 @@ export async function uploadLeadAttachment(params: {
         ? 'Bản vẽ kỹ thuật'
         : 'Tài liệu dự án';
 
-  await prisma.leadActivity.create({
-    data: {
-      leadId: params.leadId,
-      actionType: 'upload_attachment',
-      actionById: params.actor.id,
-      actorType: 'user',
-      note: `Tải lên tệp đính kèm "${params.fileName}" (${typeLabel})`,
-    },
-  });
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const attachment = await tx.leadAttachment.create({
+        data: {
+          leadId: params.leadId,
+          attachmentType: params.attachmentType,
+          folderPath:
+            params.folderPath ||
+            (params.attachmentType === 'quote_doc' ? '/ho-so-bao-gia-kin' : '/ho-so-cong-trinh'),
+          fileName: params.fileName,
+          fileUrl: saved.storageObjectKey,
+          fileSizeKb: Math.max(1, Math.round(saved.fileSizeBytes / 1024)),
+          uploadedById: params.actor.id,
+        },
+      });
 
-  return attachment;
+      await tx.leadActivity.create({
+        data: {
+          leadId: params.leadId,
+          actionType: 'upload_attachment',
+          actionById: params.actor.id,
+          actorType: 'user',
+          note: `Tải lên tệp đính kèm "${params.fileName}" (${typeLabel})`,
+        },
+      });
+
+      return attachment;
+    });
+  } catch (err) {
+    deletePrivateBusinessFile(saved.storageObjectKey);
+    throw err;
+  }
+}
+
+export async function uploadLeadAttachmentsBatch(params: {
+  actor: SessionUserDto;
+  leadId: number;
+  attachmentType: 'site_photo' | 'customer_drawing_doc' | 'other';
+  folderPath?: string | null;
+  files: Array<{
+    fileName: string;
+    fileBuffer: Buffer;
+    declaredMimeType: string;
+  }>;
+}) {
+  const lead = await prisma.lead.findUnique({ where: { id: params.leadId } });
+  if (!lead) throw new Error('Không tìm thấy hồ sơ Lead.');
+  assertLeadMutationScope(params.actor, lead);
+
+  const savedEntries: Array<{
+    fileName: string;
+    storageObjectKey: string;
+    fileSizeBytes: number;
+  }> = [];
+
+  try {
+    for (const item of params.files) {
+      const saved = savePrivateBusinessFile({
+        bucket: 'leads',
+        prefix: `lead-${params.leadId}-${params.attachmentType}`,
+        fileBuffer: item.fileBuffer,
+        declaredMimeType: item.declaredMimeType,
+        originalFileName: item.fileName,
+        allowPdfOrDoc: true,
+      });
+      savedEntries.push({
+        fileName: item.fileName,
+        storageObjectKey: saved.storageObjectKey,
+        fileSizeBytes: saved.fileSizeBytes,
+      });
+    }
+
+    const typeLabel =
+      params.attachmentType === 'site_photo'
+        ? 'Ảnh/Video hiện trạng'
+        : params.attachmentType === 'customer_drawing_doc'
+          ? 'Bản vẽ kỹ thuật'
+          : 'Tài liệu dự án';
+
+    return await prisma.$transaction(async (tx) => {
+      const createdList = [];
+      for (const entry of savedEntries) {
+        const attachment = await tx.leadAttachment.create({
+          data: {
+            leadId: params.leadId,
+            attachmentType: params.attachmentType,
+            folderPath: params.folderPath || '/ho-so-cong-trinh',
+            fileName: entry.fileName,
+            fileUrl: entry.storageObjectKey,
+            fileSizeKb: Math.max(1, Math.round(entry.fileSizeBytes / 1024)),
+            uploadedById: params.actor.id,
+          },
+        });
+        await tx.leadActivity.create({
+          data: {
+            leadId: params.leadId,
+            actionType: 'upload_attachment',
+            actionById: params.actor.id,
+            actorType: 'user',
+            note: `Tải lên tệp đính kèm "${entry.fileName}" (${typeLabel})`,
+          },
+        });
+        createdList.push(attachment);
+      }
+      return createdList;
+    });
+  } catch (err) {
+    for (const entry of savedEntries) {
+      deletePrivateBusinessFile(entry.storageObjectKey);
+    }
+    throw err;
+  }
 }
 
 export async function updateLeadAttachment(params: {
@@ -91,6 +178,7 @@ export async function updateLeadAttachment(params: {
 
   let nextFileUrl = existing.fileUrl;
   let nextFileSizeKb = existing.fileSizeKb;
+  let newlySavedObjectKey: string | null = null;
 
   if (params.fileBuffer && params.fileBuffer.length > 0) {
     const saved = savePrivateBusinessFile({
@@ -101,35 +189,51 @@ export async function updateLeadAttachment(params: {
       originalFileName: nextFileName,
       allowPdfOrDoc: true,
     });
-    deletePrivateBusinessFile(existing.fileUrl);
+    newlySavedObjectKey = saved.storageObjectKey;
     nextFileUrl = saved.storageObjectKey;
     nextFileSizeKb = Math.max(1, Math.round(saved.fileSizeBytes / 1024));
   }
 
-  const updated = await prisma.leadAttachment.update({
-    where: { id: existing.id },
-    data: {
-      fileName: nextFileName,
-      attachmentType: nextType,
-      fileUrl: nextFileUrl,
-      fileSizeKb: nextFileSizeKb,
-    },
-  });
+  try {
+    const updated = await prisma.$transaction(async (tx) => {
+      const row = await tx.leadAttachment.update({
+        where: { id: existing.id },
+        data: {
+          fileName: nextFileName,
+          attachmentType: nextType,
+          fileUrl: nextFileUrl,
+          fileSizeKb: nextFileSizeKb,
+        },
+      });
 
-  await prisma.leadActivity.create({
-    data: {
-      leadId: existing.leadId,
-      actionType: 'upload_attachment',
-      actionById: params.actor.id,
-      actorType: 'user',
-      note:
-        params.fileBuffer && params.fileBuffer.length > 0
-          ? `Cập nhật & thay thế tệp đính kèm "${nextFileName}"`
-          : `Cập nhật thông tin tệp đính kèm: "${existing.fileName}" → "${nextFileName}"`,
-    },
-  });
+      await tx.leadActivity.create({
+        data: {
+          leadId: existing.leadId,
+          actionType: 'upload_attachment',
+          actionById: params.actor.id,
+          actorType: 'user',
+          note:
+            params.fileBuffer && params.fileBuffer.length > 0
+              ? `Cập nhật & thay thế tệp đính kèm "${nextFileName}"`
+              : `Cập nhật thông tin tệp đính kèm: "${existing.fileName}" → "${nextFileName}"`,
+        },
+      });
 
-  return updated;
+      return row;
+    });
+
+    // Only remove the old physical file AFTER the DB transaction has durably committed
+    if (newlySavedObjectKey && existing.fileUrl !== newlySavedObjectKey) {
+      deletePrivateBusinessFile(existing.fileUrl);
+    }
+
+    return updated;
+  } catch (err) {
+    if (newlySavedObjectKey) {
+      deletePrivateBusinessFile(newlySavedObjectKey);
+    }
+    throw err;
+  }
 }
 
 export async function deleteLeadAttachment(params: {

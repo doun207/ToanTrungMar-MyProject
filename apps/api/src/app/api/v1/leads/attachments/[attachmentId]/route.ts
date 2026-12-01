@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@toantrung/database';
-import { hasBaPermission } from '@toantrung/contracts';
+import { hasBaPermission, UpdateLeadAttachmentSchema } from '@toantrung/contracts';
 import { jsonError, jsonSuccess, enforceMutationRateLimit } from '../../../../../../core/http';
 import { bumpDomainRevisions } from '../../../../../../core/cache/server-data-cache';
 import { requirePermissionSession } from '../../../../../../core/permissions';
 import { readPrivateBusinessFile } from '../../../../../../core/storage/private-files.service';
 import {
   deleteLeadAttachment,
+  isLeadOwnedBySales,
   shouldAnonymizeLeadForRole,
   updateLeadAttachment,
 } from '../../../../../../modules/01-leads/service';
@@ -63,11 +64,7 @@ export async function GET(
         403,
       );
     }
-  } else if (
-    !canViewAll &&
-    attachment.lead.assignedSalesId !== auth.user.id &&
-    attachment.lead.createdByUserId !== auth.user.id
-  ) {
+  } else if (!canViewAll && !isLeadOwnedBySales(auth.user.id, attachment.lead)) {
     return jsonError(
       'FORBIDDEN_LEAD_SCOPE',
       'Bạn chỉ được tải tệp của hồ sơ Lead do mình phụ trách.',
@@ -131,12 +128,16 @@ export async function PATCH(
   }
 
   try {
-    const body = (await req.json()) as {
-      fileName?: string;
-      attachmentType?: 'site_photo' | 'customer_drawing_doc' | 'other';
-      base64Data?: string;
-      mimeType?: string;
-    };
+    const rawBody = await req.json();
+    const parsedBody = UpdateLeadAttachmentSchema.safeParse(rawBody);
+    if (!parsedBody.success) {
+      return jsonError(
+        'VALIDATION_ERROR',
+        parsedBody.error.issues[0]?.message || 'Dữ liệu cập nhật tệp đính kèm không hợp lệ.',
+        400,
+      );
+    }
+    const body = parsedBody.data;
 
     let fileBuffer: Buffer | null = null;
     if (body.base64Data) {

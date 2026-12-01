@@ -540,4 +540,63 @@ export interface BulkLeadActionResultDto {
   }>;
 }
 
+export const DuplicateCheckLeadSchema = z
+  .object({
+    phone: z.string().trim().max(40).optional().default(''),
+    email: z.string().trim().max(160).optional().nullable(),
+    companyName: z.string().trim().max(255).optional().nullable(),
+    projectName: z.string().trim().max(255).optional().nullable(),
+    excludeLeadId: z.number().int().positive().optional(),
+  })
+  .refine(
+    (v) =>
+      Boolean(
+        v.phone.trim() ||
+          v.email?.trim() ||
+          v.companyName?.trim() ||
+          v.projectName?.trim(),
+      ),
+    { message: 'Vui lòng cung cấp ít nhất SĐT, Email, Tên công ty hoặc Tên dự án để kiểm tra trùng.' },
+  );
+
+export const ConfirmReceiveLeadSchema = z.object({
+  action: z.literal('confirm_receive'),
+  expectedVersion: z.coerce.number().int().positive('Phiên bản hồ sơ Lead không hợp lệ.'),
+});
+
+export const ReviewLeadSpamSchema = z.object({
+  action: z.literal('review_spam'),
+  decision: z.enum(['confirm_spam', 'restore_lead']),
+  note: z.string().trim().max(500).optional().nullable(),
+});
+
+export const AddLeadNoteSchema = z.object({
+  action: z.literal('add_note'),
+  noteContent: z.string().trim().min(1, 'Nội dung ghi chú không được để trống.').max(2000),
+});
+
+export const SendLeadReminderNudgeSchema = z.object({
+  action: z.literal('send_reminder_nudge'),
+  reminderLabel: z.string().trim().max(160).optional(),
+  message: z.string().trim().max(1000).optional(),
+});
+
+export const QuickAckLeadReminderSchema = z.object({
+  action: z.literal('quick_ack_reminder'),
+  ackType: z.enum(['followed_up', 'quote_responded']).optional().default('followed_up'),
+  noteContent: z.string().trim().max(1000).optional(),
+});
+
+export const SetSalesReceivingStatusSchema = z.object({
+  action: z.literal('set_receiving_status'),
+  isReceivingLeads: z.boolean(),
+});
+
+export const UpdateLeadAttachmentSchema = z.object({
+  fileName: z.string().trim().min(1).max(255).optional(),
+  attachmentType: z.enum(['site_photo', 'customer_drawing_doc', 'other']).optional(),
+  base64Data: z.string().optional(),
+  mimeType: z.string().trim().max(120).optional(),
+});
+
 export * from './vietnam-address';

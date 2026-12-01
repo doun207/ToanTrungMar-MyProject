@@ -6,8 +6,9 @@ import { bumpDomainRevisions } from '../../../../../../core/cache/server-data-ca
 import { requirePermissionSession } from '../../../../../../core/permissions';
 import { readPrivateBusinessFile } from '../../../../../../core/storage/private-files.service';
 import {
+  isLeadOwnedBySales,
   shouldAnonymizeLeadForRole,
-  uploadLeadAttachment,
+  uploadLeadAttachmentsBatch,
 } from '../../../../../../modules/01-leads/service';
 
 export async function GET(
@@ -89,11 +90,7 @@ export async function GET(
         403,
       );
     }
-  } else if (
-    !canViewAll &&
-    activity.lead.assignedSalesId !== auth.user.id &&
-    activity.lead.createdByUserId !== auth.user.id
-  ) {
+  } else if (!canViewAll && !isLeadOwnedBySales(auth.user.id, activity.lead)) {
     return jsonError(
       'FORBIDDEN_LEAD_SCOPE',
       'Bạn chỉ được tải tệp lịch sử của hồ sơ Lead do mình phụ trách.',
@@ -206,23 +203,25 @@ export async function POST(
         );
       }
 
-      const uploadedList = [];
-      for (const item of incomingFiles) {
+      const batchFiles = incomingFiles.map((item) => {
         const cleanB64 = item.base64Data.includes(',')
           ? item.base64Data.split(',')[1] || ''
           : item.base64Data;
-        const fileBuffer = Buffer.from(cleanB64, 'base64');
-        const created = await uploadLeadAttachment({
-          actor: auth.user,
-          leadId,
-          attachmentType,
-          folderPath,
+        return {
           fileName: item.fileName || 'tai-lieu-du-an.bin',
-          fileBuffer,
+          fileBuffer: Buffer.from(cleanB64, 'base64'),
           declaredMimeType: item.mimeType || 'application/octet-stream',
-        });
-        uploadedList.push({ id: created.id, fileName: created.fileName });
-      }
+        };
+      });
+
+      const createdRows = await uploadLeadAttachmentsBatch({
+        actor: auth.user,
+        leadId,
+        attachmentType,
+        folderPath,
+        files: batchFiles,
+      });
+      const uploadedList = createdRows.map((c) => ({ id: c.id, fileName: c.fileName }));
 
       bumpDomainRevisions(['leads', 'reports'], 'upload_lead_attachment');
       return jsonSuccess(
@@ -266,20 +265,30 @@ export async function POST(
           : 'site_photo';
     const folderPath = String(formData.get('folderPath') || '/ho-so-cong-trinh');
 
-    const uploadedList = [];
-    for (const file of validBlobs) {
-      const arrayBuffer = await file.arrayBuffer();
-      const created = await uploadLeadAttachment({
-        actor: auth.user,
-        leadId,
-        attachmentType,
-        folderPath,
-        fileName: file.name || 'site-photo.png',
-        fileBuffer: Buffer.from(arrayBuffer),
-        declaredMimeType: file.type || 'application/octet-stream',
-      });
-      uploadedList.push({ id: created.id, fileName: created.fileName });
+    if (validBlobs.length > 10) {
+      return jsonError(
+        'TOO_MANY_FILES',
+        'Mỗi lần tải lên tối đa 10 tệp đính kèm để đảm bảo an toàn bộ nhớ máy chủ.',
+        400,
+      );
     }
+
+    const batchFiles = await Promise.all(
+      validBlobs.map(async (file) => ({
+        fileName: file.name || 'site-photo.png',
+        fileBuffer: Buffer.from(await file.arrayBuffer()),
+        declaredMimeType: file.type || 'application/octet-stream',
+      })),
+    );
+
+    const createdRows = await uploadLeadAttachmentsBatch({
+      actor: auth.user,
+      leadId,
+      attachmentType,
+      folderPath,
+      files: batchFiles,
+    });
+    const uploadedList = createdRows.map((c) => ({ id: c.id, fileName: c.fileName }));
 
     bumpDomainRevisions(['leads', 'reports'], 'upload_lead_attachment');
     return jsonSuccess(
@@ -292,11 +301,11 @@ export async function POST(
       201,
     );
   } catch (err) {
-    return jsonError(
-      'ATTACHMENT_UPLOAD_FAILED',
-      err instanceof Error ? err.message : 'Không thể tải lên tệp đính kèm.',
-      400,
-    );
+    const msg = err instanceof Error ? err.message : 'Không thể tải lên tệp đính kèm.';
+    if (/chỉ được phép thao tác|không có quyền|không được phép/i.test(msg)) {
+      return jsonError('FORBIDDEN_PERMISSION', msg, 403);
+    }
+    return jsonError('ATTACHMENT_UPLOAD_FAILED', msg, 400);
   }
 }
 

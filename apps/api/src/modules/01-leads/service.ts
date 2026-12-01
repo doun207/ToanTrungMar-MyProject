@@ -49,6 +49,7 @@ import {
   buildNormalizedLookupKey,
   canViewPrivateQuoteFinancials,
   generateNextLeadCode,
+  isLeadOwnedBySales,
   loadProductGroupLabels,
   mapProductCatalogRow,
   mapProductCategory,
@@ -65,6 +66,7 @@ export {
   canViewPrivateQuoteFinancials,
   createProductCatalogItem,
   generateNextLeadCode,
+  isLeadOwnedBySales,
   listProductCatalogWithGroups,
   maskEmail,
   maskPhone,
@@ -82,6 +84,7 @@ export {
   reviewPendingSpamLead,
   updateLeadAttachment,
   uploadLeadAttachment,
+  uploadLeadAttachmentsBatch,
 } from './lead-attachments-and-alerts.service';
 
 
@@ -95,16 +98,25 @@ export async function inspectDuplicateAndPriceCheck(params: {
   const { normalizedPhone } = normalizeVietnamPhone(params.phone);
   const lookupKey = buildNormalizedLookupKey(params.companyName, params.projectName);
   const companyNorm = normalizeLookupText(params.companyName);
+  const projectNorm = normalizeLookupText(params.projectName);
+  const normalizedEmail = params.email && params.email.trim() ? params.email.trim().toLowerCase() : null;
 
   const orConditions: Array<Record<string, unknown>> = [];
   if (normalizedPhone && normalizedPhone !== 'Chưa có SĐT') {
     orConditions.push({ phone: normalizedPhone });
   }
-  if (params.email && params.email.trim()) {
-    orConditions.push({ email: params.email.trim().toLowerCase() });
+  if (normalizedEmail) {
+    orConditions.push({ email: normalizedEmail });
   }
   if (lookupKey) {
     orConditions.push({ normalizedLookupKey: lookupKey });
+  }
+  // Independent company-only and project-only matching so changing/omitting project does not miss duplicate company
+  if (companyNorm && companyNorm.length >= 3) {
+    orConditions.push({ normalizedLookupKey: { startsWith: `${companyNorm}|` } });
+  }
+  if (projectNorm && projectNorm.length >= 4) {
+    orConditions.push({ normalizedLookupKey: { endsWith: `|${projectNorm}` } });
   }
 
   const candidateLeads =
@@ -123,37 +135,62 @@ export async function inspectDuplicateAndPriceCheck(params: {
             OR: orConditions,
           },
           orderBy: { createdAt: 'desc' },
-          take: 5,
+          take: 10,
         });
 
-    let isDuplicateAlert = false;
-    let duplicateStatus = 'none';
-    let matchedOldLead: (typeof candidateLeads)[number] | null = null;
+  let isDuplicateAlert = false;
+  let duplicateStatus = 'none';
+  let matchedOldLead: (typeof candidateLeads)[number] | null = null;
+  const matchReasons: Array<'phone' | 'email' | 'company' | 'project'> = [];
 
-    if (candidateLeads.length > 0) {
-      // Ưu tiên phát hiện Khách cũ đã từng mua thành công (won) để nhấn mạnh VIP, hoặc Lead cũ đang mở ('new_lead', 'quoting', 'quote_sent')
-      const wonLead = candidateLeads.find((l) => l.pipelineStatus === 'won' && !l.isSpam);
-      const activeOpenLead = candidateLeads.find(
-        (l) => (l.pipelineStatus === 'new_lead' || l.pipelineStatus === 'quoting' || l.pipelineStatus === 'quote_sent') && !l.isSpam,
-      );
-      const activeNewLead = candidateLeads.find((l) => l.pipelineStatus === 'new_lead' && !l.isSpam);
-      const lostLead = candidateLeads.find((l) => l.pipelineStatus === 'lost' && !l.isSpam);
-      matchedOldLead = wonLead || activeNewLead || activeOpenLead || lostLead || candidateLeads[0];
-      isDuplicateAlert = true;
-      duplicateStatus = wonLead
-        ? 'won_returning'
-        : activeNewLead || activeOpenLead
-          ? 'duplicate_red'
+  if (candidateLeads.length > 0) {
+    // UC01 4.3 priority:
+    // 1. Existing 'new_lead' -> duplicate_red (tô đỏ cảnh báo trùng đang chờ xử lý, KHÔNG bị che bởi won cũ)
+    // 2. Existing 'quoting' | 'quote_sent' -> has_old_lead (đã có Lead cũ đang chăm sóc)
+    // 3. Existing 'won' -> won_returning (khách cũ từng chốt thành công quay lại)
+    // 4. Existing 'lost' -> lost_returning (khách cũ từng thất bại quay lại)
+    const activeNewLead = candidateLeads.find((l) => l.pipelineStatus === 'new_lead' && !l.isSpam);
+    const activeProcessingLead = candidateLeads.find(
+      (l) => (l.pipelineStatus === 'quoting' || l.pipelineStatus === 'quote_sent') && !l.isSpam,
+    );
+    const wonLead = candidateLeads.find((l) => l.pipelineStatus === 'won' && !l.isSpam);
+    const lostLead = candidateLeads.find((l) => l.pipelineStatus === 'lost' && !l.isSpam);
+
+    matchedOldLead = activeNewLead || activeProcessingLead || wonLead || lostLead || candidateLeads[0];
+    isDuplicateAlert = true;
+    duplicateStatus = activeNewLead
+      ? 'duplicate_red'
+      : activeProcessingLead
+        ? 'has_old_lead'
+        : wonLead
+          ? 'won_returning'
           : lostLead
             ? 'lost_returning'
             : 'has_old_lead';
+
+    if (matchedOldLead) {
+      if (normalizedPhone && normalizedPhone !== 'Chưa có SĐT' && matchedOldLead.phone === normalizedPhone) {
+        matchReasons.push('phone');
+      }
+      if (normalizedEmail && matchedOldLead.email?.trim().toLowerCase() === normalizedEmail) {
+        matchReasons.push('email');
+      }
+      const oldCompanyNorm = normalizeLookupText(matchedOldLead.companyName);
+      if (companyNorm && companyNorm.length >= 3 && oldCompanyNorm === companyNorm) {
+        matchReasons.push('company');
+      }
+      const oldProjectNorm = normalizeLookupText(matchedOldLead.projectName);
+      if (projectNorm && projectNorm.length >= 4 && oldProjectNorm === projectNorm) {
+        matchReasons.push('project');
+      }
     }
+  }
 
   const priceAlerts = await prisma.priceCheckAlert.findMany({
     where: {
       status: 'active',
       OR: [
-        { phone: normalizedPhone },
+        ...(normalizedPhone && normalizedPhone !== 'Chưa có SĐT' ? [{ phone: normalizedPhone }] : []),
         ...(companyNorm ? [{ normalizedLookupKey: { contains: companyNorm } }] : []),
       ],
     },
@@ -166,6 +203,7 @@ export async function inspectDuplicateAndPriceCheck(params: {
     isDuplicateAlert,
     duplicateStatus,
     matchedOldLead,
+    matchReasons,
     isSuspectedPriceCheck: priceAlerts.length > 0,
   };
 }
@@ -301,6 +339,7 @@ export async function listLeadsForUser(
     pageSize?: number;
     limit?: number;
     cursorId?: number;
+    leadId?: number;
     bypassCache?: boolean;
   },
 ): Promise<{
@@ -325,16 +364,20 @@ export async function listLeadsForUser(
   const whereClause: Record<string, unknown> = {};
   if (!canViewAll) {
     if (user.roleCode === 'DESIGNER') {
-      // Designer chỉ xem Lead có yêu cầu phối cảnh 3D/2D hoặc dòng màn hình LED (PERMISSIONS.md)
-      whereClause.OR = [
-        { designRequests: { some: {} } },
-        { leadProducts: { some: { product: { categoryGroup: 'led_screen' } } } },
-      ];
+      // PERMISSIONS.md: "3D, 2D" chỉ Lead có yêu cầu phối cảnh màn hình LED, không phải Lead báo giá thông thường
+      whereClause.designRequests = { some: {} };
     } else {
-      whereClause.OR = [{ assignedSalesId: user.id }, { createdByUserId: user.id }];
+      // Strict Sales scope: Sales KHÔNG thấy Lead của Sales khác (kể cả Lead mình tạo nhưng đã chuyển cho người khác)
+      whereClause.OR = [
+        { assignedSalesId: user.id },
+        { AND: [{ assignedSalesId: null }, { createdByUserId: user.id }] },
+      ];
     }
   }
 
+  if (filters?.leadId && Number.isInteger(filters.leadId) && filters.leadId > 0) {
+    whereClause.id = filters.leadId;
+  }
   const rawNormStatus = (filters?.status || '').trim().toLowerCase();
   const normalizedStatus = rawNormStatus === 'new_info' ? 'new_lead' : rawNormStatus;
   if (normalizedStatus && normalizedStatus !== 'all') {
@@ -402,9 +445,14 @@ export async function listLeadsForUser(
       {
         OR: [
           { leadCode: { contains: q } },
-          { companyName: { contains: q } },
-          { projectName: { contains: q } },
-          ...(isAnonymized ? [] : [{ phone: { contains: q } }, { contactName: { contains: q } }]),
+          ...(isAnonymized
+            ? [{ sourceWebsite: { contains: q } }]
+            : [
+                { companyName: { contains: q } },
+                { projectName: { contains: q } },
+                { phone: { contains: q } },
+                { contactName: { contains: q } },
+              ]),
         ],
       },
     ];
@@ -704,8 +752,18 @@ export async function listLeadsForUser(
       leadCode: r.leadCode,
       version: r.version,
       contactName: isAnonymized ? 'Khách hàng ẩn danh (UC01)' : r.contactName,
-      companyName: r.companyName ? r.companyName.replace(/\s*\(Dữ liệu tổng hợp\)/gi, '') : null,
-      projectName: sanitizedProject,
+      companyName: isAnonymized
+        ? r.companyName
+          ? 'Đơn vị ẩn danh (UC01)'
+          : null
+        : r.companyName
+          ? r.companyName.replace(/\s*\(Dữ liệu tổng hợp\)/gi, '')
+          : null,
+      projectName: isAnonymized
+        ? sanitizedProject
+          ? 'Dự án ẩn danh (UC01)'
+          : null
+        : sanitizedProject,
       rawProjectName: isAnonymized ? null : rawCleanedProject,
       hasMissingSubjectContent: hasPlaceholderSubj,
       technicalSourceMethod:
@@ -912,6 +970,28 @@ export async function exportAllLeadsForUser(
   }
 
   return { leads: allLeads, totalCount };
+}
+
+export async function getLeadDetailForUser(
+  user: SessionUserDto,
+  leadId: number,
+): Promise<{ status: 'ok'; lead: LeadItemDto } | { status: 'not_found' } | { status: 'forbidden' }> {
+  const exists = await prisma.lead.findUnique({
+    where: { id: leadId },
+    select: { id: true },
+  });
+  if (!exists) return { status: 'not_found' };
+
+  const res = await listLeadsForUser(user, {
+    leadId,
+    includeSpam: true,
+    bypassCache: true,
+    page: 1,
+    pageSize: 1,
+  });
+  const lead = res.leads[0];
+  if (!lead) return { status: 'forbidden' };
+  return { status: 'ok', lead };
 }
 
 export const MONETARY_NOTE_FORBIDDEN_MSG =

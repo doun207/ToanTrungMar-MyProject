@@ -1,9 +1,14 @@
 import { ConcurrencyConflictError, prisma } from '@toantrung/database';
 import {
+  AddLeadNoteSchema,
+  ConfirmReceiveLeadSchema,
   containsMonetaryAmountText,
   CreatePrivateQuoteVersionSchema,
   MarkLeadSpamSchema,
+  QuickAckLeadReminderSchema,
   ReassignLeadSchema,
+  ReviewLeadSpamSchema,
+  SendLeadReminderNudgeSchema,
   TransitionPipelineSchema,
   UpdateLeadDetailsSchema,
 } from '@toantrung/contracts';
@@ -16,12 +21,47 @@ import {
   assertLeadMutationScope,
   confirmReceiveLead,
   createPrivateQuoteVersion,
+  getLeadDetailForUser,
   markLeadSpam,
   reassignLeadSales,
   reviewPendingSpamLead,
   transitionLeadPipeline,
   updateLeadInformation,
 } from '../../../../../modules/01-leads/service';
+
+export async function GET(
+  req: Request,
+  context: { params: { id: string } },
+) {
+  const auth = await requirePermissionSession(req, 'LEAD_VIEW_OWN', { requireCsrf: false });
+  if (!auth.ok) return auth.response;
+
+  const leadId = Number(context.params.id);
+  if (!Number.isInteger(leadId) || leadId <= 0) {
+    return jsonError('INVALID_LEAD_ID', 'Mã hồ sơ Lead không hợp lệ.', 400);
+  }
+
+  try {
+    const result = await getLeadDetailForUser(auth.user, leadId);
+    if (result.status === 'not_found') {
+      return jsonError('NOT_FOUND', 'Không tìm thấy hồ sơ Lead.', 404);
+    }
+    if (result.status === 'forbidden') {
+      return jsonError(
+        'FORBIDDEN_LEAD_SCOPE',
+        'Bạn không có quyền truy cập hồ sơ Lead ngoài phạm vi được phân công.',
+        403,
+      );
+    }
+    return jsonSuccess({ lead: result.lead });
+  } catch (err) {
+    return jsonError(
+      'LEAD_DETAIL_FAILED',
+      err instanceof Error ? err.message : 'Không thể tải chi tiết hồ sơ Lead.',
+      500,
+    );
+  }
+}
 
 export async function PATCH(
   req: Request,
@@ -59,8 +99,15 @@ export async function PATCH(
     if (!auth.ok) return auth.response;
 
     if (action === 'confirm_receive') {
-      const expectedVersion = Number(raw.expectedVersion || 1);
-      const res = await confirmReceiveLead(auth.user, leadId, expectedVersion);
+      const parsed = ConfirmReceiveLeadSchema.safeParse({ ...raw, action: 'confirm_receive' });
+      if (!parsed.success) {
+        return jsonError(
+          'VALIDATION_ERROR',
+          parsed.error.issues[0]?.message || 'Phiên bản hồ sơ Lead không hợp lệ.',
+          400,
+        );
+      }
+      const res = await confirmReceiveLead(auth.user, leadId, parsed.data.expectedVersion);
       bumpDomainRevisions(['leads', 'reports', 'tracking', 'ads', 'notifications'], 'confirm_receive');
       return jsonSuccess({ id: res.lead.id, version: res.lead.version });
     }
@@ -101,12 +148,20 @@ export async function PATCH(
           403,
         );
       }
-      const decision = raw.decision === 'restore_lead' ? 'RESTORE_VALID' : 'CONFIRM_SPAM';
+      const parsed = ReviewLeadSpamSchema.safeParse({ ...raw, action: 'review_spam' });
+      if (!parsed.success) {
+        return jsonError(
+          'VALIDATION_ERROR',
+          parsed.error.issues[0]?.message || 'Quyết định duyệt thẩm tra Spam không hợp lệ.',
+          400,
+        );
+      }
+      const decision = parsed.data.decision === 'restore_lead' ? 'RESTORE_VALID' : 'CONFIRM_SPAM';
       const updated = await reviewPendingSpamLead(
         auth.user,
         leadId,
         decision,
-        typeof raw.note === 'string' ? raw.note : undefined,
+        parsed.data.note || undefined,
       );
       bumpDomainRevisions(['leads', 'reports', 'tracking', 'ads'], 'review_spam');
       return jsonSuccess({ id: updated.id, version: updated.version });
@@ -131,10 +186,15 @@ export async function PATCH(
     }
 
     if (action === 'add_note') {
-      const note = String(raw.noteContent || '').trim();
-      if (!note) {
-        return jsonError('VALIDATION_ERROR', 'Nội dung ghi chú không được để trống.', 400);
+      const parsed = AddLeadNoteSchema.safeParse({ ...raw, action: 'add_note' });
+      if (!parsed.success) {
+        return jsonError(
+          'VALIDATION_ERROR',
+          parsed.error.issues[0]?.message || 'Nội dung ghi chú không hợp lệ.',
+          400,
+        );
       }
+      const note = parsed.data.noteContent;
       if (containsMonetaryAmountText(note)) {
         return jsonError(
           'MONETARY_TEXT_FORBIDDEN',
@@ -161,22 +221,22 @@ export async function PATCH(
     }
 
     if (action === 'send_reminder_nudge') {
+      const parsedNudge = SendLeadReminderNudgeSchema.safeParse({
+        ...raw,
+        action: 'send_reminder_nudge',
+      });
+      if (!parsedNudge.success) {
+        return jsonError(
+          'VALIDATION_ERROR',
+          parsedNudge.error.issues[0]?.message || 'Nội dung nhắc việc không hợp lệ.',
+          400,
+        );
+      }
       const existing = await prisma.lead.findUnique({ where: { id: leadId } });
       if (!existing) {
         return jsonError('NOT_FOUND', 'Không tìm thấy hồ sơ Lead.', 404);
       }
-      // Cho phép cả người phụ trách, người tạo, quản lý VÀ người vừa chuyển giao Lead này gửi nhắc nhẹ
-      const transferredByActor = await prisma.leadActivity.findFirst({
-        where: {
-          leadId,
-          actionType: 'reassign_sales',
-          OR: [{ actionById: auth.user.id }, { fromSalesId: auth.user.id }],
-        },
-        select: { id: true },
-      });
-      if (!transferredByActor) {
-        assertLeadMutationScope(auth.user, existing);
-      }
+      assertLeadMutationScope(auth.user, existing);
 
       // Chống spam nhắc lại quá dày trong 30 phút cho cùng 1 hồ sơ từ cùng 1 người gửi
       const recentNudge = await prisma.leadActivity.findFirst({
@@ -197,8 +257,8 @@ export async function PATCH(
         );
       }
 
-      const reminderLabel = String(raw.reminderLabel || 'Nhắc xử lý hồ sơ Lead').trim().slice(0, 160);
-      const customMessage = String(raw.message || '').trim().slice(0, 1000);
+      const reminderLabel = parsedNudge.data.reminderLabel || 'Nhắc xử lý hồ sơ Lead';
+      const customMessage = parsedNudge.data.message || '';
       if (containsMonetaryAmountText(reminderLabel) || containsMonetaryAmountText(customMessage)) {
         return jsonError(
           'MONETARY_TEXT_FORBIDDEN',
@@ -240,15 +300,25 @@ export async function PATCH(
     }
 
     if (action === 'quick_ack_reminder') {
+      const parsedAck = QuickAckLeadReminderSchema.safeParse({
+        ...raw,
+        action: 'quick_ack_reminder',
+      });
+      if (!parsedAck.success) {
+        return jsonError(
+          'VALIDATION_ERROR',
+          parsedAck.error.issues[0]?.message || 'Dữ liệu xác nhận nhắc việc không hợp lệ.',
+          400,
+        );
+      }
       const existing = await prisma.lead.findUnique({ where: { id: leadId } });
       if (!existing) {
         return jsonError('NOT_FOUND', 'Không tìm thấy hồ sơ Lead.', 404);
       }
       assertLeadMutationScope(auth.user, existing);
-      const ackType = String(raw.ackType || 'followed_up');
-      const noteContent = String(
-        raw.noteContent || 'Đã liên hệ chăm sóc & cập nhật tiến độ theo nhắc việc tự động.',
-      ).trim();
+      const ackType = parsedAck.data.ackType;
+      const noteContent =
+        parsedAck.data.noteContent || 'Đã liên hệ chăm sóc & cập nhật tiến độ theo nhắc việc tự động.';
       if (containsMonetaryAmountText(noteContent)) {
         return jsonError(
           'MONETARY_TEXT_FORBIDDEN',

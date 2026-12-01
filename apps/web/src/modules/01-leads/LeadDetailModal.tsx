@@ -113,19 +113,12 @@ export function LeadDetailModal({
       icon: canEditSelectedLead ? Pencil : Info,
       count: null as number | null,
     },
-    ...(canEditSelectedLead ||
-    canReassign ||
-    (selectedLead.spamStatus !== 'NONE' &&
-      ['SALES_LEAD', 'MKT_LEAD', 'BOD', 'ADMIN'].includes(user?.roleCode || ''))
-      ? [
-          {
-            id: 'pipeline' as const,
-            label: 'Tiến độ & Phối hợp',
-            icon: Activity,
-            count: null as number | null,
-          },
-        ]
-      : []),
+    {
+      id: 'pipeline' as const,
+      label: canEditSelectedLead || canReassign ? 'Tiến độ & Phối hợp' : 'Tiến độ Lead',
+      icon: Activity,
+      count: null as number | null,
+    },
     ...(canUploadAttachment && !selectedLead.isAnonymized
       ? [
           {

@@ -403,3 +403,156 @@ test('M01-15: POST /api/v1/leads/bulk enforces RBAC, CSRF, rate limiting, and we
   assert.ok(apiRouteSrc.includes("enforceMutationRateLimit(req, 'leads_bulk_post'"));
   assert.ok(webRouteSrc.includes("export { POST } from '@api/app/api/v1/leads/bulk/route'"));
 });
+
+test('M01-16: Strict Sales ownership blocks creator Sales after Lead is transferred to another Sales', () => {
+  const { isLeadOwnedBySales } = require(
+    path.join(V2_ROOT, 'apps/api/src/modules/01-leads/lead-catalog-and-helpers.ts'),
+  );
+  // Lead created by Sales 10, reassigned to Sales 20 -> Sales 10 MUST NOT own/see it
+  assert.equal(isLeadOwnedBySales(10, { assignedSalesId: 20, createdByUserId: 10 }), false);
+  assert.equal(isLeadOwnedBySales(20, { assignedSalesId: 20, createdByUserId: 10 }), true);
+  // Unassigned lead created by Sales 10 -> owned by Sales 10 only
+  assert.equal(isLeadOwnedBySales(10, { assignedSalesId: null, createdByUserId: 10 }), true);
+  assert.equal(isLeadOwnedBySales(20, { assignedSalesId: null, createdByUserId: 10 }), false);
+});
+
+test('M01-17: Private file storage enforces extension allowlist and magic-byte signature verification', () => {
+  const {
+    savePrivateBusinessFile,
+    deletePrivateBusinessFile,
+  } = require(path.join(V2_ROOT, 'apps/api/src/core/storage/private-files.service.ts'));
+
+  // Fake PNG containing plain text must be rejected
+  assert.throws(
+    () =>
+      savePrivateBusinessFile({
+        bucket: 'leads',
+        prefix: 'test-fake-png',
+        fileBuffer: Buffer.from('this is plain text disguised as png'),
+        declaredMimeType: 'image/png',
+        originalFileName: 'fake.png',
+      }),
+    /chữ ký ảnh PNG/i,
+  );
+
+  // Fake PDF containing plain text must be rejected
+  assert.throws(
+    () =>
+      savePrivateBusinessFile({
+        bucket: 'leads',
+        prefix: 'test-fake-pdf',
+        fileBuffer: Buffer.from('not a pdf document'),
+        declaredMimeType: 'application/pdf',
+        originalFileName: 'fake.pdf',
+      }),
+    /chữ ký tài liệu PDF/i,
+  );
+
+  // Unlisted extension (.py) must be rejected
+  assert.throws(
+    () =>
+      savePrivateBusinessFile({
+        bucket: 'leads',
+        prefix: 'test-unknown-ext',
+        fileBuffer: Buffer.from('print("hello")'),
+        declaredMimeType: 'text/plain',
+        originalFileName: 'script.py',
+      }),
+    /không nằm trong danh sách định dạng/i,
+  );
+
+  // Genuine PNG magic bytes must be accepted and cleaned up
+  const validPng = Buffer.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+  ]);
+  const saved = savePrivateBusinessFile({
+    bucket: 'leads',
+    prefix: 'test-valid-png',
+    fileBuffer: validPng,
+    declaredMimeType: 'image/png',
+    originalFileName: 'valid.png',
+  });
+  assert.equal(saved.mimeType, 'image/png');
+  deletePrivateBusinessFile(saved.storageObjectKey);
+});
+
+test('M01-18: Runtime Zod schemas validate duplicate-check, lead actions, and attachment updates', () => {
+  const contracts = require(path.join(V2_ROOT, 'packages/contracts/src/01-leads/index.ts'));
+  assert.equal(contracts.DuplicateCheckLeadSchema.safeParse({ phone: '' }).success, false);
+  assert.equal(
+    contracts.DuplicateCheckLeadSchema.safeParse({ companyName: 'Toàn Trung LED' }).success,
+    true,
+  );
+  assert.equal(
+    contracts.ConfirmReceiveLeadSchema.safeParse({ action: 'confirm_receive', expectedVersion: 0 })
+      .success,
+    false,
+  );
+  assert.equal(
+    contracts.ReviewLeadSpamSchema.safeParse({ action: 'review_spam', decision: 'invalid' })
+      .success,
+    false,
+  );
+  assert.equal(
+    contracts.SetSalesReceivingStatusSchema.safeParse({
+      action: 'set_receiving_status',
+      isReceivingLeads: 'yes',
+    }).success,
+    false,
+  );
+  assert.equal(
+    contracts.UpdateLeadAttachmentSchema.safeParse({ attachmentType: 'quote_doc' }).success,
+    false,
+  );
+  assert.equal(
+    contracts.UpdateLeadAttachmentSchema.safeParse({
+      fileName: 'ban-ve.pdf',
+      attachmentType: 'customer_drawing_doc',
+    }).success,
+    true,
+  );
+});
+
+test('M01-19: GET /api/v1/leads/[id] and POST /api/v1/leads/duplicate-check exist with web re-exports', () => {
+  const idApiSrc = fs.readFileSync(
+    path.join(V2_ROOT, 'apps/api/src/app/api/v1/leads/[id]/route.ts'),
+    'utf8',
+  );
+  const idWebSrc = fs.readFileSync(
+    path.join(V2_ROOT, 'apps/web/src/app/api/v1/leads/[id]/route.ts'),
+    'utf8',
+  );
+  const dupApiSrc = fs.readFileSync(
+    path.join(V2_ROOT, 'apps/api/src/app/api/v1/leads/duplicate-check/route.ts'),
+    'utf8',
+  );
+  const dupWebSrc = fs.readFileSync(
+    path.join(V2_ROOT, 'apps/web/src/app/api/v1/leads/duplicate-check/route.ts'),
+    'utf8',
+  );
+  assert.ok(idApiSrc.includes('export async function GET('));
+  assert.ok(idWebSrc.includes('export { GET, PATCH }'));
+  assert.ok(dupApiSrc.includes('DuplicateCheckLeadSchema'));
+  assert.ok(dupWebSrc.includes("export { POST } from '@api/app/api/v1/leads/duplicate-check/route'"));
+});
+
+test('M01-20: Duplicate priority, anonymized masking, and read-only progress/lostReason UI are enforced', () => {
+  const svcSrc = fs.readFileSync(
+    path.join(V2_ROOT, 'apps/api/src/modules/01-leads/service.ts'),
+    'utf8',
+  );
+  const modalSrc = fs.readFileSync(
+    path.join(V2_ROOT, 'apps/web/src/modules/01-leads/LeadDetailModal.tsx'),
+    'utf8',
+  );
+  const infoTabSrc = fs.readFileSync(
+    path.join(V2_ROOT, 'apps/web/src/modules/01-leads/LeadDetailInfoTab.tsx'),
+    'utf8',
+  );
+  assert.ok(svcSrc.includes('matchedOldLead = activeNewLead || activeProcessingLead || wonLead'));
+  assert.ok(svcSrc.includes("Đơn vị ẩn danh (UC01)"));
+  assert.ok(svcSrc.includes("Dự án ẩn danh (UC01)"));
+  assert.ok(svcSrc.includes('whereClause.designRequests = { some: {} };'));
+  assert.ok(modalSrc.includes("id: 'pipeline' as const"));
+  assert.ok(infoTabSrc.includes('Lý do thất bại'));
+});
