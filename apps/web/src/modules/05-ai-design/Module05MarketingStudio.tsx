@@ -423,6 +423,27 @@ export default function App() {
 
   // Ghim nhận xét trực tiếp trên ảnh
   const [pinModeActive, setPinModeActive] = useState(false);
+  const handleToggleResolvePin = (pinId: string) => {
+    setProjectsData((prev) => ({
+      ...prev,
+      [workspaceMode]: {
+        ...prev[workspaceMode],
+        pins: prev[workspaceMode].pins.map((p) =>
+          p.id === pinId ? { ...p, resolved: !p.resolved } : p
+        ),
+      },
+    }));
+  };
+
+  const handleDeletePin = (pinId: string) => {
+    setProjectsData((prev) => ({
+      ...prev,
+      [workspaceMode]: {
+        ...prev[workspaceMode],
+        pins: prev[workspaceMode].pins.filter((p) => p.id !== pinId),
+      },
+    }));
+  };
   const [draftPinCoords, setDraftPinCoords] = useState(null);
   const [draftPinNote, setDraftPinNote] = useState('');
   const [showPinsOnImage, setShowPinsOnImage] = useState(true);
@@ -704,13 +725,6 @@ export default function App() {
     setDraftPinNote('');
     setPinModeActive(false);
     showToast('Đã ghim nhận xét lên vị trí đã chọn.');
-  };
-
-  const handleToggleResolvePin = (pinId) => {
-    updateCurrentProject((proj) => ({
-      ...proj,
-      pins: proj.pins.map((p) => (p.id === pinId ? { ...p, resolved: !p.resolved } : p)),
-    }));
   };
 
   // Xuất file kèm tiến trình thật (Mục 3.3)
@@ -1277,13 +1291,24 @@ export default function App() {
                           <p className="mt-0.5 leading-snug">{pin.note}</p>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleResolvePin(pin.id)}
-                        className="shrink-0 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10.5px] font-bold text-slate-700 hover:bg-slate-100"
-                      >
-                        {pin.resolved ? 'Mở lại' : 'Xong'}
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleResolvePin(pin.id)}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                        >
+                          {pin.resolved ? 'Mở lại' : 'Xong'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePin(pin.id)}
+                          className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-100"
+                          title="Xóa nhận xét này"
+                        >
+                          Xóa
+                        </button>
+                      </div>
+
                     </div>
                   ))}
                 </div>
