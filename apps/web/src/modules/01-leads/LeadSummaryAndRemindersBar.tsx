@@ -6,6 +6,7 @@ import {
   Bell,
   Calendar,
   Clock,
+  Columns2,
   Download,
   FolderUp,
   Kanban,
@@ -30,7 +31,7 @@ import {
   type StandardDatePreset,
 } from '@/components/common/StandardDateRangeDropdown';
 
-export type LeadViewMode = 'table' | 'kanban' | 'reminders';
+export type LeadViewMode = 'table' | 'split' | 'kanban' | 'reminders';
 export type LeadSpecialAlertFilter =
   | 'none'
   | 'all_alerts'
@@ -427,7 +428,7 @@ export function LeadSummaryAndRemindersBar({
             size="sm"
           />
 
-          {/* Danh sách / Kanban */}
+          {/* Danh sách / Duyệt nhanh / Kanban */}
           <div className="inline-flex rounded-[10px] border border-slate-200 bg-slate-100 p-0.5 shrink-0">
             <button
               type="button"
@@ -435,6 +436,11 @@ export function LeadSummaryAndRemindersBar({
               onClick={() => {
                 setViewMode('table');
                 setReminderFilter('none');
+                try {
+                  window.localStorage.setItem('toantrung_leads_view_mode', 'table');
+                } catch {
+                  // ignore storage errors
+                }
               }}
               className={`min-h-7 px-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition ${
                 viewMode === 'table' && reminderFilter === 'none'
@@ -447,10 +453,37 @@ export function LeadSummaryAndRemindersBar({
             </button>
             <button
               type="button"
+              aria-pressed={viewMode === 'split'}
+              onClick={() => {
+                setViewMode('split');
+                setReminderFilter('none');
+                try {
+                  window.localStorage.setItem('toantrung_leads_view_mode', 'split');
+                } catch {
+                  // ignore storage errors
+                }
+              }}
+              title="Duyệt nhanh 2 cột (Hỗ trợ phím mũi tên ↑/↓)"
+              className={`hidden lg:inline-flex min-h-7 px-2 rounded-lg text-xs font-semibold items-center gap-1 transition ${
+                viewMode === 'split'
+                  ? 'bg-white text-[#0F275C] shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Columns2 aria-hidden="true" className="w-3.5 h-3.5" />
+              <span>Duyệt nhanh</span>
+            </button>
+            <button
+              type="button"
               aria-pressed={viewMode === 'kanban'}
               onClick={() => {
                 setViewMode('kanban');
                 setReminderFilter('none');
+                try {
+                  window.localStorage.setItem('toantrung_leads_view_mode', 'kanban');
+                } catch {
+                  // ignore storage errors
+                }
               }}
               className={`min-h-7 px-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition ${
                 viewMode === 'kanban'

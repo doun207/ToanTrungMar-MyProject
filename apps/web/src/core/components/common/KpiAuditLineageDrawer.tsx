@@ -293,7 +293,7 @@ export function KpiAuditLineageDrawer({
           <div className="px-5 py-2 bg-blue-50/70 border-b border-blue-100 text-[11px] text-[#0F275C] flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
             <span>
-              Đang hiển thị chế độ <strong>Ẩn danh PII chuẩn BA (UC01)</strong> cho vai trò {roleName} — đầy đủ mã hồ sơ &amp; nguồn đối chứng, tự động che SĐT/Email.
+              Đang hiển thị ở <strong>Chế độ bảo mật thông tin khách hàng</strong> cho vai trò {roleName} — đầy đủ mã hồ sơ &amp; nguồn đối chứng, tự động che SĐT/Email.
             </span>
           </div>
         )}

@@ -99,10 +99,8 @@ import { LeadListAndKanbanView } from './LeadListAndKanbanView';
 import { LeadTransferBanners } from './LeadTransferBanners';
 import { useLeadsDerivedAnalytics } from './hooks/useLeadsDerivedAnalytics';
 import { useLeadsSecondaryActions } from './hooks/useLeadsSecondaryActions';
-const LeadDetailModal = dynamic(
-  () => import('./LeadDetailModal').then((m) => m.LeadDetailModal),
-  { ssr: false },
-);
+const LeadDetailModal = dynamic(() => import('./LeadDetailModal').then((m) => m.LeadDetailModal), { ssr: false });
+const LeadSplitTriageView = dynamic(() => import('./LeadSplitTriageView').then((m) => m.LeadSplitTriageView), { ssr: false });
 
 import {
   B2B_HORIZON_OPTIONS,
@@ -1021,7 +1019,7 @@ export function LeadsWorkspace() {
         csrfToken: user.csrfToken,
         body: { alertId, dismissReason: reason.trim() },
       });
-      setFeedbackMsg('Đã gỡ cảnh báo dò giá và tự động bỏ cờ "Nghi dò giá" trên các Lead liên quan (UC01 5.3).');
+      setFeedbackMsg('Đã gỡ cảnh báo dò giá và tự động bỏ cờ "Nghi dò giá" trên các Lead liên quan.');
       await fetchLeads();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Không thể gỡ cảnh báo dò giá.');
@@ -1045,7 +1043,7 @@ export function LeadsWorkspace() {
         },
       });
       setFeedbackMsg(
-        `Đã gỡ cảnh báo dò giá cho ${dismissingAlert.companyName || dismissingAlert.phone} và tự động bỏ cờ "Nghi dò giá" trên các Lead liên quan (UC01 5.3).`,
+        `Đã gỡ cảnh báo dò giá cho ${dismissingAlert.companyName || dismissingAlert.phone} và tự động bỏ cờ "Nghi dò giá" trên các Lead liên quan.`,
       );
       setDismissingAlert(null);
       setDismissAlertReason('');
@@ -1234,6 +1232,18 @@ export function LeadsWorkspace() {
             <div key={idx} className="h-14 bg-slate-50 rounded-xl w-full border border-slate-100" />
           ))}
         </div>
+      ) : viewMode === 'split' ? (
+        <LeadSplitTriageView
+          leads={displayedLeads}
+          allScopedLeads={leads}
+          user={user}
+          canEditLead={canEditLead}
+          onOpenFullModal={(id) => openLeadDetail(id, 'info')}
+          onOpenLedSpec={(lead) => openLeadDetail(lead.id, 'info')}
+          onRefreshLeads={async () => { await fetchLeads(true); }}
+          onFeedback={setFeedbackMsg}
+          onError={setErrorMsg}
+        />
       ) : (
         <LeadListAndKanbanView
           mode={viewMode === 'kanban' ? 'kanban' : 'table'}

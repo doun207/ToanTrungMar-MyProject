@@ -3,6 +3,7 @@
 import React from 'react';
 import dynamic from 'next/dynamic';
 import {
+  ChevronDown,
   Download,
   Edit2,
   Expand,
@@ -10,6 +11,7 @@ import {
   Minus,
   Pin,
   Plus,
+  SlidersHorizontal,
   Sparkles,
   Upload,
 } from 'lucide-react';
@@ -135,6 +137,7 @@ export function StudioCanvasStage({
   setShowVersionDetails,
 }: StudioCanvasStageProps) {
   const [exporting4k, setExporting4k] = React.useState(false);
+  const [showToolsMenu, setShowToolsMenu] = React.useState(false);
 
   const activeImageSrc =
     showHandles || viewMode === 'original' || !currentVersion ? sitePhotoUrl : versionImageUrl;
@@ -190,9 +193,9 @@ export function StudioCanvasStage({
 
   return (
     <>
-      {/* SINGLE-ROW COMPACT CANVAS TOOLBAR */}
-      <div className="mb-2.5 flex items-center justify-between gap-2 shrink-0 flex-nowrap overflow-x-auto custom-scrollbar pb-0.5">
-        {/* Left: 3-Segment View Switcher + Quick Spec Pill */}
+      {/* SINGLE-ROW CLEAN CANVAS TOOLBAR (3 Primary Controls + Compact Options Popover) */}
+      <div className="mb-2.5 flex items-center justify-between gap-2 shrink-0 relative z-20">
+        {/* Left: 3-Segment View Switcher */}
         <div className="flex items-center gap-2 shrink-0">
           <div className="inline-flex items-center rounded-xl border border-slate-200/90 bg-slate-100/90 p-0.5 text-[11px] font-bold shrink-0">
             <button
@@ -243,83 +246,10 @@ export function StudioCanvasStage({
               </button>
             )}
           </div>
-
-          {currentProject && (
-            <span className="hidden md:inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[10.5px] font-semibold text-slate-600 border border-slate-200/70">
-              <span>{paramForm.pixelPitch}</span>
-              <span>·</span>
-              <span>{paramForm.aspectRatio}</span>
-            </span>
-          )}
         </div>
 
-        {/* Right: Frame Mode + Zoom + Download (HD & 4K $0) + Point Marking */}
+        {/* Right: Chấm điểm + Zoom + Tải ảnh + Tùy chọn ▾ */}
         <div className="flex items-center gap-1.5 shrink-0">
-          {viewMode !== 'bom' && setCanvasRatioMode && setImageFitMode && (
-            <div
-              className="hidden xl:inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-bold"
-              title="Chuyển đổi khung hiển thị ảnh: Khớp ảnh gốc (không bị cắt mép) hoặc Khung 16:9"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  setCanvasRatioMode('fit_image');
-                  setImageFitMode('contain');
-                }}
-                className={`rounded-lg px-2 py-0.5 transition ${
-                  canvasRatioMode === 'fit_image'
-                    ? 'bg-white text-[#0B1D48] shadow-2xs ring-1 ring-slate-200'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Khớp ảnh
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setCanvasRatioMode('16:9');
-                  setImageFitMode('contain');
-                }}
-                className={`rounded-lg px-2 py-0.5 transition ${
-                  canvasRatioMode === '16:9'
-                    ? 'bg-white text-[#0B1D48] shadow-2xs ring-1 ring-slate-200'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                16:9
-              </button>
-            </div>
-          )}
-
-          {viewMode !== 'bom' && (
-            <div className="hidden lg:inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 px-1 py-0.5 text-[11px] font-bold text-slate-700 shadow-2xs">
-              <button
-                type="button"
-                onClick={() => setZoomLevel((z) => Math.max(60, z - 15))}
-                className="rounded px-1.5 py-0.5 hover:bg-white text-slate-600"
-                title="Thu nhỏ"
-              >
-                <Minus className="h-3 w-3" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setZoomLevel(100)}
-                className="px-1 text-[10px] font-extrabold text-slate-600 hover:text-[#1553A2]"
-                title="Bấm để đưa tỷ lệ thu phóng về 100%"
-              >
-                {zoomLevel}%
-              </button>
-              <button
-                type="button"
-                onClick={() => setZoomLevel((z) => Math.min(200, z + 15))}
-                className="rounded px-1.5 py-0.5 hover:bg-white text-slate-600"
-                title="Phóng to"
-              >
-                <Plus className="h-3 w-3" />
-              </button>
-            </div>
-          )}
-
           {showHandles && (
             <div className="inline-flex items-center gap-1">
               <button
@@ -337,50 +267,22 @@ export function StudioCanvasStage({
                   className="rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-bold text-red-600 hover:bg-red-100"
                   title="Xoá tất cả các điểm đã chấm"
                 >
-                  Xoá điểm ({touchPoints.length})
+                  Xoá ({touchPoints.length})
                 </button>
               )}
             </div>
           )}
 
-          {(selectedPhoto || currentVersion) && viewMode !== 'bom' && (
-            !showHandles && viewMode !== 'original' && currentVersion && currentVersion.fileAvailable === false ? (
-              <button
-                type="button"
-                disabled
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-400 cursor-not-allowed"
-                title="Chưa có tệp trên kho lưu trữ"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Chưa có tệp</span>
-              </button>
-            ) : (
-              <div className="inline-flex items-center gap-1">
-                <a
-                  href={activeImageSrc}
-                  download={`ToanTrung-AI-v${currentVersion?.versionNumber || 1}-${paramForm.pixelPitch}.jpg`}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-700 shadow-2xs transition"
-                  title="Tải ảnh gốc đang xem về máy"
-                >
-                  <Download className="h-3.5 w-3.5 text-slate-600" />
-                  <span className="hidden sm:inline">Tải ảnh</span>
-                </a>
-                <button
-                  type="button"
-                  disabled={exporting4k}
-                  onClick={() => void handleDownload4kUpscaled()}
-                  className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 text-xs font-extrabold text-emerald-800 shadow-2xs transition disabled:opacity-50"
-                  title="Phóng nét 4K cục bộ trên trình duyệt — hoàn toàn miễn phí ($0 token AI)"
-                >
-                  {exporting4k ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
-                  )}
-                  <span className="hidden md:inline">Tải 4K ($0)</span>
-                </button>
-              </div>
-            )
+          {pinModeActive && (
+            <button
+              type="button"
+              onClick={() => setPinModeActive(false)}
+              className="inline-flex items-center gap-1 rounded-xl bg-amber-500 text-white px-2.5 py-1 text-xs font-bold shadow-2xs hover:bg-amber-600 transition"
+              title="Tắt chế độ ghim nhận xét"
+            >
+              <Pin className="h-3.5 w-3.5" />
+              <span>Đang ghim ×</span>
+            </button>
           )}
 
           <button
@@ -396,38 +298,189 @@ export function StudioCanvasStage({
               const next = !showHandles;
               setShowHandles(next);
               if (next) {
+                setPinModeActive(false);
                 setViewMode('original');
               }
             }}
-            className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-extrabold transition shadow-2xs ${
+            className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-bold transition shadow-2xs ${
               showHandles
                 ? 'bg-[#06B6D4] text-white ring-2 ring-cyan-300'
                 : 'border border-cyan-300 bg-cyan-50 text-cyan-900 hover:bg-cyan-100'
             }`}
-            title="Bấm trực tiếp lên ảnh để chấm các điểm chạm A, B, C, D... tại vị trí cần lắp LED"
+            title="Bấm trực tiếp lên ảnh để chấm 4 điểm góc A, B, C, D tại vị trí lắp LED"
           >
             <Edit2 className="h-3.5 w-3.5" />
             <span>{showHandles ? `Đang chấm (${touchPoints.length})` : 'Chấm điểm'}</span>
           </button>
 
-          {currentProject && viewMode !== 'bom' && (
-            <button
-              type="button"
-              onClick={() => {
-                const next = !pinModeActive;
-                setPinModeActive(next);
-                if (next) setShowHandles(false);
-              }}
-              className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-extrabold transition shadow-2xs ${
-                pinModeActive
-                  ? 'bg-amber-500 text-white ring-2 ring-amber-300'
-                  : 'border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
-              }`}
-              title="Bấm trực tiếp lên ảnh để ghim ghi chú chỉnh sửa cho Designer"
-            >
-              <Pin className="h-3.5 w-3.5" />
-              <span>{pinModeActive ? 'Đang ghim' : 'Ghim nhận xét'}</span>
-            </button>
+          {viewMode !== 'bom' && (
+            <div className="hidden md:inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 px-1 py-0.5 text-[11px] font-bold text-slate-700 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setZoomLevel((z) => Math.max(60, z - 15))}
+                className="rounded px-1.5 py-0.5 hover:bg-white text-slate-600"
+                title="Thu nhỏ"
+              >
+                <Minus className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoomLevel(100)}
+                className="px-1 text-[10px] font-extrabold text-slate-600 hover:text-[#1553A2] tabular-nums"
+                title="Đưa tỷ lệ thu phóng về 100%"
+              >
+                {zoomLevel}%
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoomLevel((z) => Math.min(200, z + 15))}
+                className="rounded px-1.5 py-0.5 hover:bg-white text-slate-600"
+                title="Phóng to"
+              >
+                <Plus className="h-3 w-3" />
+              </button>
+            </div>
+          )}
+
+          {(selectedPhoto || currentVersion) && viewMode !== 'bom' && (
+            !showHandles && viewMode !== 'original' && currentVersion && currentVersion.fileAvailable === false ? (
+              <button
+                type="button"
+                disabled
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-400 cursor-not-allowed"
+                title="Chưa có tệp trên kho lưu trữ"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Chưa có tệp</span>
+              </button>
+            ) : (
+              <a
+                href={activeImageSrc}
+                download={`ToanTrung-AI-v${currentVersion?.versionNumber || 1}-${paramForm.pixelPitch}.jpg`}
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-700 shadow-2xs transition"
+                title="Tải ảnh đang xem về máy"
+              >
+                <Download className="h-3.5 w-3.5 text-slate-600" />
+                <span className="hidden sm:inline">Tải ảnh</span>
+              </a>
+            )
+          )}
+
+          {/* Compact Options Popover: Specs, Frame Ratio, Pin Comment, 4K Export */}
+          {viewMode !== 'bom' && (
+            <div className="relative">
+              <button
+                type="button"
+                aria-expanded={showToolsMenu}
+                onClick={() => setShowToolsMenu((prev) => !prev)}
+                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-semibold transition shadow-2xs ${
+                  showToolsMenu
+                    ? 'border-[#1E3A8A] bg-blue-50 text-[#0F275C]'
+                    : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                }`}
+                title="Thông số khung hình, ghim nhận xét và tải 4K"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Thông số</span>
+                <ChevronDown className="h-3 w-3 opacity-70" />
+              </button>
+
+              {showToolsMenu && (
+                <div className="absolute right-0 top-full mt-1.5 w-60 rounded-xl border border-slate-200 bg-white p-2.5 shadow-xl space-y-2 text-xs z-40">
+                  {currentProject && (
+                    <div className="flex items-center justify-between px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-100 text-[11px]">
+                      <span className="text-slate-500">Cấu hình LED</span>
+                      <span className="font-bold text-slate-800">
+                        {paramForm.pixelPitch} · {paramForm.aspectRatio}
+                      </span>
+                    </div>
+                  )}
+
+                  {setCanvasRatioMode && setImageFitMode && (
+                    <div className="space-y-1">
+                      <div className="px-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                        Khung hiển thị
+                      </div>
+                      <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCanvasRatioMode('fit_image');
+                            setImageFitMode('contain');
+                          }}
+                          className={`rounded-md py-1 text-[11px] font-bold transition ${
+                            canvasRatioMode === 'fit_image'
+                              ? 'bg-white text-[#0B1D48] shadow-2xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          Khớp ảnh
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCanvasRatioMode('16:9');
+                            setImageFitMode('contain');
+                          }}
+                          className={`rounded-md py-1 text-[11px] font-bold transition ${
+                            canvasRatioMode === '16:9'
+                              ? 'bg-white text-[#0B1D48] shadow-2xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          Khung 16:9
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="pt-1 border-t border-slate-100 space-y-1">
+                    {currentProject && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !pinModeActive;
+                          setPinModeActive(next);
+                          if (next) setShowHandles(false);
+                          setShowToolsMenu(false);
+                        }}
+                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left font-semibold transition ${
+                          pinModeActive
+                            ? 'bg-amber-50 text-amber-900 border border-amber-200'
+                            : 'hover:bg-slate-50 text-slate-700'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          <Pin className="h-3.5 w-3.5 text-amber-600" />
+                          <span>{pinModeActive ? 'Tắt ghim nhận xét' : 'Ghim nhận xét lên ảnh'}</span>
+                        </span>
+                      </button>
+                    )}
+
+                    {(selectedPhoto || currentVersion) && (
+                      <button
+                        type="button"
+                        disabled={exporting4k}
+                        onClick={() => {
+                          setShowToolsMenu(false);
+                          void handleDownload4kUpscaled();
+                        }}
+                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 text-emerald-800 font-semibold transition disabled:opacity-50"
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          {exporting4k ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+                          )}
+                          <span>Tải 4K ($0)</span>
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -449,24 +502,57 @@ export function StudioCanvasStage({
             onExportCadBlueprintVersion={onExportCadBlueprintVersion}
           />
         ) : !selectedPhoto && !currentVersion ? (
-          <div className="flex max-w-lg flex-col items-center justify-center p-8 text-center text-white rounded-2xl bg-slate-900 shadow-md">
-            <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-500/20 border border-blue-400/30 text-cyan-300">
-              <Upload className="h-7 w-7" />
+          <div className="w-full max-w-xl rounded-2xl border-2 border-dashed border-slate-300 bg-white/95 p-6 sm:p-7 text-center shadow-sm">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 border border-blue-200 text-[#1553A2]">
+              <Upload className="h-6 w-6" />
             </div>
-            <h3 className="text-base font-extrabold text-white">
-              Dự án &ldquo;{currentProject?.projectName}&rdquo; chưa có ảnh khảo sát
+            <h3 className="text-base font-bold text-slate-900">
+              {currentProject?.projectName
+                ? `Bắt đầu thiết kế cho "${currentProject.projectName}"`
+                : 'Bắt đầu thiết kế phối cảnh LED AI'}
             </h3>
-            <p className="mt-1.5 text-xs text-slate-300 leading-relaxed">
-              Mỗi dự án sử dụng ảnh công trình riêng của khách hàng. Hãy tải ảnh trước khảo sát của dự án này lên để chấm điểm lắp đặt &amp; ghép phối cảnh 3D LED, hoặc bấm tạo Poster quảng cáo độc lập bên dưới.
+            <p className="mt-1 text-xs text-slate-500">
+              Hoàn thiện ảnh phối cảnh chân thực chỉ với 3 bước nhanh:
             </p>
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2 text-left">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-2.5">
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#0F275C] text-[11px] font-bold text-white">
+                  1
+                </span>
+                <div className="mt-1.5 text-xs font-bold text-slate-800">Tải ảnh hiện trạng</div>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Mặt tiền, hội trường hoặc sảnh thực tế
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-2.5">
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#06B6D4] text-[11px] font-bold text-white">
+                  2
+                </span>
+                <div className="mt-1.5 text-xs font-bold text-slate-800">Chấm 4 góc lắp LED</div>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Định vị chính xác khung A-B-C-D
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-2.5">
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#7846FF] text-[11px] font-bold text-white">
+                  3
+                </span>
+                <div className="mt-1.5 text-xs font-bold text-slate-800">Gõ @TaoAnh / @Banner</div>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  AI ghép phối cảnh &amp; ánh sáng thật
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
               <button
                 type="button"
                 onClick={() => uploadPhotoInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1553A2] px-4 py-2.5 text-xs font-extrabold text-white shadow-md hover:bg-[#1E3A8A] transition"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F275C] px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#1E3A8A] transition"
               >
                 <Upload className="h-4 w-4" />
-                <span>Tải ảnh công trình khảo sát lên</span>
+                <span>Tải ảnh công trình lên</span>
               </button>
               <button
                 type="button"
@@ -475,10 +561,10 @@ export function StudioCanvasStage({
                     `@TaoAnhPoster: Thiết kế Poster quảng cáo tỷ lệ ${paramForm.aspectRatio} (${computedLiveSpecs.resW}×${computedLiveSpecs.resH}px)`,
                   );
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-pink-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-md hover:bg-pink-700 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
               >
-                <Sparkles className="h-4 w-4" />
-                <span>Tạo Banner / Poster (@TaoAnhPoster)</span>
+                <Sparkles className="h-4 w-4 text-pink-600" />
+                <span>Tạo Poster độc lập</span>
               </button>
             </div>
           </div>

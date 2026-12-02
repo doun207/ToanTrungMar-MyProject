@@ -94,7 +94,7 @@ export function LeadRiskAndFraudModals({
                 {evalResult.duplicateScenario === 'SCENARIO_1_ACTIVE_DUP' && (
                   <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-950 space-y-2">
                     <strong className="font-bold block text-sm">
-                      Kịch bản 1 (UC01 1.5): [CẢNH BÁO TRÙNG LEAD] — Trùng khách khi Lead cũ đang mở
+                      Cảnh báo trùng Lead — Trùng khách khi hồ sơ cũ đang mở
                     </strong>
                     <p className="text-xs leading-relaxed">
                       Khách hàng gửi thông tin qua nhiều kênh cùng lúc. Hồ sơ gốc đang mở:{' '}
@@ -150,7 +150,7 @@ export function LeadRiskAndFraudModals({
                                     expectedVersion: investigativeLead.version,
                                     toStatus: 'lost',
                                     reason: 'Trùng Lead',
-                                    noteContent: `Đóng nhanh theo Kịch bản 1 (UC01 1.5) do trùng với ${
+                                    noteContent: `Đóng nhanh do trùng với hồ sơ đang mở ${
                                       evalResult.matchedCustomerLead?.leadCode ||
                                       investigativeLead.duplicateOfLeadCode ||
                                       'Lead đang mở'
@@ -160,7 +160,7 @@ export function LeadRiskAndFraudModals({
                                   },
                                 });
                                 onFeedback(
-                                  `Đã đóng hồ sơ ${investigativeLead.leadCode} với lý do "Trùng Lead" (Kịch bản 1 UC01 1.5).`,
+                                  `Đã đóng hồ sơ ${investigativeLead.leadCode} với lý do "Trùng Lead".`,
                                 );
                                 onCloseInvestigative();
                                 await onRefreshLeads();
@@ -258,7 +258,7 @@ export function LeadRiskAndFraudModals({
                 {evalResult.duplicateScenario === 'SCENARIO_3_MULTI_CONTRACTOR' && (
                   <div className="p-4 rounded-xl bg-purple-50 border border-purple-200 text-purple-950 space-y-2">
                     <strong className="font-bold block text-sm">
-                      Kịch bản 3 (UC01 1.5): [DỰ ÁN NHIỀU BÊN HỎI GIÁ] — Cùng dự án, khác nhà thầu
+                      Dự án nhiều bên hỏi giá — Cùng dự án, khác nhà thầu
                     </strong>
                     <p className="text-xs leading-relaxed">
                       Có <strong>{evalResult.projectContractors.length + 1} nhà thầu</strong> đang cùng hỏi báo giá cho dự án/địa chỉ lắp đặt này.{' '}
@@ -423,7 +423,7 @@ export function LeadRiskAndFraudModals({
               <div className="flex items-center gap-2">
                 <ShieldAlert className="w-5 h-5 text-orange-600 shrink-0" />
                 <h3 className="font-display font-bold text-orange-950 text-base">
-                  Đăng Cảnh báo Dò giá Nội bộ? (UC01 4.6f)
+                  Đăng cảnh báo dò giá nội bộ?
                 </h3>
               </div>
               <button
@@ -497,7 +497,7 @@ export function LeadRiskAndFraudModals({
                 </div>
                 <div>
                   <h2 className="font-display font-bold text-slate-900 text-base sm:text-lg">
-                    Danh sách Cảnh báo Dò giá Nội bộ (UC01 5.2 &amp; 5.3)
+                    Danh sách cảnh báo dò giá nội bộ
                   </h2>
                   <p className="text-xs text-slate-500">
                     Tra cứu SĐT, công ty nghi đối thủ khảo giá để tránh bị khai thác thông tin giá B2B Toàn Trung

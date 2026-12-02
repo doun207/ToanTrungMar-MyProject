@@ -595,7 +595,7 @@ export function LeadDetailInfoTab({
           <div className="p-4 rounded-xl border border-indigo-200 bg-indigo-50/40 space-y-2.5">
             <div className="flex items-center justify-between border-b border-indigo-100 pb-2">
               <span className="font-bold text-[#1E3A8A] text-sm">
-                1. Thông tin Nguồn, Chiến dịch, Thiết bị &amp; Địa chỉ (UC01 3.2)
+                1. Thông tin Nguồn, Chiến dịch, Thiết bị &amp; Địa chỉ
               </span>
               <span className="px-2 py-0.5 rounded bg-white border border-emerald-200 text-[11px] font-semibold text-emerald-800">
                 Website: {selectedLead.sourceWebsite || 'Chưa xác định website'}

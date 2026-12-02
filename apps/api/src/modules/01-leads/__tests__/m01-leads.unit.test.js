@@ -550,8 +550,8 @@ test('M01-20: Duplicate priority, anonymized masking, and read-only progress/los
     'utf8',
   );
   assert.ok(svcSrc.includes('matchedOldLead = activeNewLead || activeProcessingLead || wonLead'));
-  assert.ok(svcSrc.includes("Đơn vị ẩn danh (UC01)"));
-  assert.ok(svcSrc.includes("Dự án ẩn danh (UC01)"));
+  assert.ok(svcSrc.includes("Đơn vị ẩn danh"));
+  assert.ok(svcSrc.includes("Dự án ẩn danh"));
   assert.ok(svcSrc.includes('whereClause.designRequests = { some: {} };'));
   assert.ok(modalSrc.includes("id: 'pipeline' as const"));
   assert.ok(infoTabSrc.includes('Lý do thất bại'));

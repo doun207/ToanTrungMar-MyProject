@@ -19,6 +19,21 @@ const DEFAULT_SCOPE: DashboardScopeState = {
   to: '',
 };
 
+const VALID_PRESETS = new Set([
+  'TODAY',
+  'YESTERDAY',
+  'THIS_WEEK',
+  'LAST_WEEK',
+  '7D',
+  '14D',
+  '30D',
+  '90D',
+  'THIS_MONTH',
+  'LAST_MONTH',
+  'ALL',
+  'CUSTOM',
+]);
+
 function readInitialScope(): DashboardScopeState {
   if (typeof window === 'undefined') return DEFAULT_SCOPE;
   const params = new URLSearchParams(window.location.search);
@@ -38,9 +53,9 @@ function readInitialScope(): DashboardScopeState {
   return {
     websiteId: urlWeb || saved.websiteId || DEFAULT_SCOPE.websiteId,
     preset:
-      urlPreset && ['TODAY', 'YESTERDAY', '7D', '30D', 'CUSTOM'].includes(urlPreset)
+      urlPreset && VALID_PRESETS.has(urlPreset)
         ? urlPreset
-        : saved.preset && ['TODAY', 'YESTERDAY', '7D', '30D', 'CUSTOM'].includes(saved.preset)
+        : saved.preset && VALID_PRESETS.has(saved.preset)
           ? saved.preset
           : '7D',
     from: urlFrom || saved.from || '',

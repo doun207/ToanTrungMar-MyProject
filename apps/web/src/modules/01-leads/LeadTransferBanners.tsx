@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { ArrowRightLeft, Bell, CheckCircle2, Send, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowRightLeft, Bell, CheckCircle2, ChevronDown, ChevronUp, Send, X } from 'lucide-react';
 import type { LeadItemDto } from '@toantrung/contracts';
 import { formatCompactLeadCode } from './leads-helpers';
 
@@ -39,31 +39,71 @@ export function LeadTransferBanners({
   onCopyTransferZaloText,
   onDismissTransferShare,
 }: LeadTransferBannersProps) {
+  const [expandedToMe, setExpandedToMe] = useState(false);
+  const [expandedByMe, setExpandedByMe] = useState(false);
+
   return (
     <>
       {(pendingTransferredToMeLeads.length > 0 || pendingTransferredByMeLeads.length > 0) && (
         <div
           role="region"
           aria-label="Theo dõi chuyển giao Lead 2 chiều"
-          className={`grid grid-cols-1 ${
-            pendingTransferredToMeLeads.length > 0 && pendingTransferredByMeLeads.length > 0
-              ? 'xl:grid-cols-2'
-              : ''
-          } gap-3`}
+          className="space-y-2"
         >
           {pendingTransferredToMeLeads.length > 0 && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50/85 px-4 py-3 shadow-2xs space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-extrabold text-amber-950">
+            <div className="rounded-xl border border-amber-300 bg-amber-50/90 px-3.5 py-2 shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setExpandedToMe((prev) => !prev)}
+                  className="flex items-center gap-2 text-xs font-bold text-amber-950 hover:text-amber-800 text-left min-w-0 flex-1"
+                >
                   <Bell className="w-4 h-4 text-amber-700 shrink-0" />
-                  <span>Chờ bạn tiếp nhận ({pendingTransferredToMeLeads.length} Lead):</span>
+                  <span className="shrink-0">
+                    Chờ bạn tiếp nhận ({pendingTransferredToMeLeads.length} Lead)
+                  </span>
+                  {!expandedToMe && pendingTransferredToMeLeads[0] && (
+                    <span className="hidden sm:inline text-[11px] font-medium text-amber-800/90 truncate">
+                      · {formatCompactLeadCode(pendingTransferredToMeLeads[0].leadCode)}{' '}
+                      {pendingTransferredToMeLeads[0].projectName ||
+                        pendingTransferredToMeLeads[0].companyName ||
+                        pendingTransferredToMeLeads[0].phone}
+                      {pendingTransferredToMeLeads.length > 1
+                        ? ` và ${pendingTransferredToMeLeads.length - 1} hồ sơ khác`
+                        : ''}
+                    </span>
+                  )}
+                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {!expandedToMe && pendingTransferredToMeLeads.length === 1 && (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => onConfirmReceive(pendingTransferredToMeLeads[0])}
+                      className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1 disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Xác nhận nhận</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setExpandedToMe((prev) => !prev)}
+                    aria-expanded={expandedToMe}
+                    className="h-7 px-2.5 rounded-lg border border-amber-300 bg-white/90 hover:bg-white text-amber-900 text-xs font-semibold inline-flex items-center gap-1"
+                  >
+                    <span>{expandedToMe ? 'Thu gọn' : 'Xem danh sách'}</span>
+                    {expandedToMe ? (
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    )}
+                  </button>
                 </div>
-                <span className="text-[11px] text-amber-800 font-medium">
-                  Bấm xác nhận để bắt đầu chăm sóc
-                </span>
               </div>
-              <div className="flex flex-col gap-1.5">
-                {pendingTransferredToMeLeads.slice(0, 3).map((tLead) => {
+              {expandedToMe && (
+              <div className="flex flex-col gap-1.5 mt-2 pt-2 border-t border-amber-200/80">
+                {pendingTransferredToMeLeads.slice(0, 6).map((tLead) => {
                   const transferAct = (tLead.activities || []).find(
                     (a) => a.actionType === 'reassign_sales' || a.actionType === 'auto_reassign',
                   );
@@ -133,22 +173,40 @@ export function LeadTransferBanners({
                   );
                 })}
               </div>
+              )}
             </div>
           )}
 
           {pendingTransferredByMeLeads.length > 0 && (
-            <div className="rounded-xl border border-blue-200 bg-blue-50/60 px-4 py-3 shadow-2xs space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-extrabold text-[#0F275C]">
+            <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2 shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setExpandedByMe((prev) => !prev)}
+                  className="flex items-center gap-2 text-xs font-bold text-[#0F275C] hover:text-[#1E3A8A] text-left min-w-0 flex-1"
+                >
                   <ArrowRightLeft className="w-4 h-4 text-[#1E3A8A] shrink-0" />
-                  <span>
-                    Bạn đã chuyển — Đang chờ nhận ({pendingTransferredByMeLeads.length} Lead):
+                  <span className="shrink-0">
+                    Bạn đã chuyển — Đang chờ nhận ({pendingTransferredByMeLeads.length} Lead)
                   </span>
-                </div>
-                <span className="text-[11px] text-slate-500">Theo dõi 2 chiều</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExpandedByMe((prev) => !prev)}
+                  aria-expanded={expandedByMe}
+                  className="h-7 px-2.5 rounded-lg border border-blue-200 bg-white/90 hover:bg-white text-[#1E3A8A] text-xs font-semibold inline-flex items-center gap-1 shrink-0"
+                >
+                  <span>{expandedByMe ? 'Thu gọn' : 'Theo dõi'}</span>
+                  {expandedByMe ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </button>
               </div>
-              <div className="flex flex-col gap-1.5">
-                {pendingTransferredByMeLeads.slice(0, 3).map((oLead) => {
+              {expandedByMe && (
+              <div className="flex flex-col gap-1.5 mt-2 pt-2 border-t border-blue-200/70">
+                {pendingTransferredByMeLeads.slice(0, 6).map((oLead) => {
                   const transferAct = (oLead.activities || []).find(
                     (a) => a.actionType === 'reassign_sales',
                   );
@@ -217,6 +275,7 @@ export function LeadTransferBanners({
                   );
                 })}
               </div>
+              )}
             </div>
           )}
         </div>

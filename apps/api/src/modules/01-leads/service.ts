@@ -751,17 +751,17 @@ export async function listLeadsForUser(
       id: r.id,
       leadCode: r.leadCode,
       version: r.version,
-      contactName: isAnonymized ? 'Khách hàng ẩn danh (UC01)' : r.contactName,
+      contactName: isAnonymized ? 'Khách hàng ẩn danh' : r.contactName,
       companyName: isAnonymized
         ? r.companyName
-          ? 'Đơn vị ẩn danh (UC01)'
+          ? 'Đơn vị ẩn danh'
           : null
         : r.companyName
           ? r.companyName.replace(/\s*\(Dữ liệu tổng hợp\)/gi, '')
           : null,
       projectName: isAnonymized
         ? sanitizedProject
-          ? 'Dự án ẩn danh (UC01)'
+          ? 'Dự án ẩn danh'
           : null
         : sanitizedProject,
       rawProjectName: isAnonymized ? null : rawCleanedProject,
@@ -781,7 +781,7 @@ export async function listLeadsForUser(
       areaType: r.areaType === 'tphcm' ? 'hcm' : r.areaType === 'other_province' ? 'other_province' : null,
       hcmDistrict: r.district,
       province: r.province,
-      installationAddress: isAnonymized ? 'Ẩn địa chỉ chi tiết (UC01)' : r.installationAddress,
+      installationAddress: isAnonymized ? 'Ẩn địa chỉ chi tiết' : r.installationAddress,
       customProductNote: customNotes || null,
       assignedSalesId: r.assignedSalesId,
       assignedSalesName: r.assignedSales?.fullName || null,
@@ -1254,7 +1254,7 @@ export async function confirmReceiveLead(
       actionType: 'confirm_receive',
       actionById: actor.id,
       actorType: 'user',
-      note: `${actor.fullName} đã xác nhận tiếp nhận hồ sơ Lead (UC01 4.4).`,
+      note: `${actor.fullName} đã xác nhận tiếp nhận hồ sơ Lead.`,
     },
   });
 }

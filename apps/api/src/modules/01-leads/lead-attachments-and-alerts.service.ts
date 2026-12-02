@@ -463,7 +463,7 @@ export async function dismissCompetitorPriceCheckAlert(params: {
         actionType: 'price_check_alert',
         actionById: params.actor.id,
         actorType: 'user',
-        note: `Đã gỡ cảnh báo dò giá #${alert.id} (UC01 5.3) · Lý do: ${reasonTrimmed}`,
+        note: `Đã gỡ cảnh báo dò giá #${alert.id} · Lý do: ${reasonTrimmed}`,
       },
     });
 

@@ -201,7 +201,7 @@ export async function GET(req: Request) {
               topKw.cachedAvgPosition ? ` (Vị trí TB: #${topKw.cachedAvgPosition.toFixed(1)})` : ''
             }.`,
             recommendedAction: 'Kiểm định lại bài viết bằng Bộ chấm điểm kỹ thuật SEO ngành LED',
-            actionHref: '/ads',
+            actionHref: '/ads?tab=queries&filter=outside_top10',
           });
         }
 

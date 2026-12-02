@@ -47,7 +47,7 @@ export interface UseLeadsDerivedAnalyticsParams {
   currentPage: number;
   setCurrentPage: (p: number) => void;
   urlFiltersHydrated: boolean;
-  viewMode: 'table' | 'kanban' | 'reminders';
+  viewMode: 'table' | 'split' | 'kanban' | 'reminders';
   scope?: unknown;
 }
 

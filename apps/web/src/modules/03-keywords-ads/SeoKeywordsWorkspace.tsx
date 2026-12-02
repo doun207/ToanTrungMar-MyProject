@@ -177,6 +177,10 @@ export function SeoKeywordsWorkspace() {
   const [compareEnabled, setCompareEnabled] = useState(false);
   const [crossFilterPage, setCrossFilterPage] = useState<string | null>(null);
   const [crossFilterQuery, setCrossFilterQuery] = useState<string | null>(null);
+  const [outsideTop10Only, setOutsideTop10Only] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('filter') === 'outside_top10';
+  });
   const [showAiPanel, setShowAiPanel] = useState(false);
   const [showUrlInspect, setShowUrlInspect] = useState(false);
   const [showCreateContentForm, setShowCreateContentForm] = useState(false);
@@ -465,10 +469,13 @@ export function SeoKeywordsWorkspace() {
     if (crossMatchedQueriesSet) {
       list = list.filter((r) => crossMatchedQueriesSet.has(r.key.toLowerCase()));
     }
+    if (outsideTop10Only) {
+      list = list.filter((r) => r.averagePosition !== null && r.averagePosition > 10);
+    }
     if (!searchTerm.trim()) return list;
     const kw = searchTerm.trim().toLowerCase();
     return list.filter((r) => r.key.toLowerCase().includes(kw));
-  }, [seo?.tables.queries.rows, crossMatchedQueriesSet, searchTerm]);
+  }, [seo?.tables.queries.rows, crossMatchedQueriesSet, outsideTop10Only, searchTerm]);
 
   const queryVirtualGrid = useVirtualRows({
     totalCount: queryRowsFiltered.length,
@@ -1153,6 +1160,21 @@ export function SeoKeywordsWorkspace() {
 
         {activeTab === 'queries' && (
           <div className="space-y-0">
+            {outsideTop10Only && (
+              <div className="px-4 py-2 bg-amber-50/90 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
+                <span className="font-semibold">
+                  Đang lọc từ khóa ngoài Top 10 Google (Vị trí trung bình &gt; #10) · {queryRowsFiltered.length} từ khóa
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setOutsideTop10Only(false)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-amber-300 hover:bg-amber-100 text-[11px] font-semibold text-amber-900 shrink-0"
+                >
+                  <X className="w-3 h-3" />
+                  <span>Hiển thị tất cả</span>
+                </button>
+              </div>
+            )}
             {crossFilterPage && (
               <div className="px-4 py-2.5 bg-blue-50/80 border-b border-blue-200 flex flex-wrap items-center justify-between gap-2 text-xs text-blue-900">
                 <div className="flex items-center gap-2 min-w-0">
