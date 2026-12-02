@@ -219,7 +219,7 @@ export async function getM02TrafficInteractionSpec(params?: {
       take: 15,
     }),
     getGa4RealtimeSnapshotNonBlocking(propIds),
-    getGa4LiveSnapshotsForProperties(propIds, scope.startDateStr, scope.endDateStr, false),
+    getGa4LiveSnapshotsForProperties(propIds, scope.startDateStr, scope.endDateStr, Boolean(params?.bypassCache), 4500),
     params?.compare
       ? getGa4LiveSnapshotsForProperties(propIds, scope.prevStartDateStr, scope.prevEndDateStr, false)
       : Promise.resolve([]),

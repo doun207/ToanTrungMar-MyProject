@@ -615,6 +615,7 @@ export async function getGa4LivePropertySnapshot(
   startDate: string,
   endDate: string,
   forceBlocking = false,
+  maxWaitMs = 0,
 ): Promise<Ga4PropertyPeriodSnapshot | null> {
   ensureM02M04BackgroundWarmerStarted();
   await hydrateFromDbIfNeeded();
@@ -639,16 +640,41 @@ export async function getGa4LivePropertySnapshot(
     return cached.data;
   }
 
-  // Non-blocking on page load: return exact-scope cached snapshot if available;
-  // NEVER return a different date window's snapshot and NEVER block UI waiting for external GA4 HTTP calls.
-  if (!forceBlocking) {
-    if (!process.env.NODE_TEST_CONTEXT) {
-      void triggerPropertyRefreshSingleflight(propertyId, startDate, endDate);
-    }
+  if (process.env.NODE_TEST_CONTEXT) {
     return cached?.data || null;
   }
 
-  return triggerPropertyRefreshSingleflight(propertyId, startDate, endDate);
+  const refreshPromise = triggerPropertyRefreshSingleflight(propertyId, startDate, endDate);
+
+  // If we already have a cached snapshot and caller didn't force blocking, return stale immediately while refreshing.
+  if (!forceBlocking && cached?.data) {
+    void refreshPromise;
+    return cached.data;
+  }
+
+  // Cold miss (e.g. newly selected custom/GA4 date range like 25/11–01/12) or manual Refresh:
+  // wait up to maxWaitMs so the UI gets real GA4 data immediately instead of showing "Chưa đủ dữ liệu".
+  if (maxWaitMs > 0) {
+    let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+    try {
+      const result = await Promise.race([
+        refreshPromise,
+        new Promise<null>((resolve) => {
+          timeoutHandle = setTimeout(() => resolve(null), maxWaitMs);
+        }),
+      ]);
+      return result || cached?.data || null;
+    } finally {
+      if (timeoutHandle) clearTimeout(timeoutHandle);
+    }
+  }
+
+  if (!forceBlocking) {
+    void refreshPromise;
+    return cached?.data || null;
+  }
+
+  return refreshPromise;
 }
 
 export async function getGa4LiveSnapshotsForProperties(
@@ -656,10 +682,13 @@ export async function getGa4LiveSnapshotsForProperties(
   startDate: string,
   endDate: string,
   forceBlocking = false,
+  maxWaitMs = 0,
 ): Promise<Ga4PropertyPeriodSnapshot[]> {
   if (propertyIds.length === 0) return [];
   const results = await Promise.all(
-    propertyIds.map((pid) => getGa4LivePropertySnapshot(pid, startDate, endDate, forceBlocking)),
+    propertyIds.map((pid) =>
+      getGa4LivePropertySnapshot(pid, startDate, endDate, forceBlocking, maxWaitMs),
+    ),
   );
   return results.filter((r): r is Ga4PropertyPeriodSnapshot => r !== null);
 }
@@ -1085,9 +1114,13 @@ export async function warmAllDashboardDataInBackground(): Promise<void> {
     );
 
     const presets: DashboardDatePreset[] = ['TODAY', 'YESTERDAY', '7D', '30D'];
-    const presetScopes = await Promise.all(
-      presets.map((preset) => resolveDashboardScope({ websiteId: 'all', preset })),
-    );
+    const completedPresets: DashboardDatePreset[] = ['7D', '30D'];
+    const presetScopes = await Promise.all([
+      ...presets.map((preset) => resolveDashboardScope({ websiteId: 'all', preset })),
+      ...completedPresets.map((preset) =>
+        resolveDashboardScope({ websiteId: 'all', preset, completedDaysOnly: true }),
+      ),
+    ]);
 
     const periodTargets: Array<{ pid: string; startDate: string; endDate: string; key: string }> = [];
     for (const sc of presetScopes) {
