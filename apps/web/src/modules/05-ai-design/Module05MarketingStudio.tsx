@@ -44,7 +44,7 @@ const INITIAL_PROJECTS = {
   preview: {
     id: 'TEST-M05-001',
     isTestPreview: true,
-    name: '[Dữ liệu mẫu] Phối cảnh LED Hội trường Trung tâm Hội nghị Quốc gia',
+    name: 'Phối cảnh LED Hội trường Trung tâm Hội nghị Quốc gia',
     brief: {
       objective:
         'Ghép màn hình LED P2.5 cong mềm mại vào sân khấu chính, làm nổi bật nhận diện thương hiệu sự kiện ra mắt sản phẩm cuối năm.',
@@ -797,22 +797,15 @@ export default function App() {
          ===================================================================== */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white px-3 py-2.5 shadow-2xs lg:px-5">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3">
-          {/* Trái: Nhận diện Module + Chuyển đổi Bản xem trước dữ liệu mẫu / Dự án thực tế + Tên dự án */}
+          {/* Trái: Tên dự án tự động xuống dòng + Chuyển đổi Bản xem trước / Dự án thực tế */}
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-2">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-950 text-white font-black text-xs shadow-xs">
-                M05
-              </div>
-              <div className="hidden sm:block">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
-                  Không gian thiết kế Marketing
-                </div>
-                <h1 className="max-w-[320px] lg:max-w-[430px] truncate text-sm font-extrabold text-slate-900" title={activeProject.name}>
-                  {activeProject.name}
-                </h1>
-              </div>
-            </div>
-
+            <h1
+              className="max-w-[260px] sm:max-w-[340px] lg:max-w-[420px] text-sm sm:text-base font-extrabold text-slate-900 leading-snug break-words"
+              title={activeProject.name}
+            >
+              {activeProject.name}
+            </h1>
+       
             {/* Bộ chuyển đổi Mục 3.1: Bản xem trước dữ liệu test gắn nhãn vs Giao diện chính */}
             <div
               role="group"
@@ -845,26 +838,7 @@ export default function App() {
 
             {/* Trạng thái lưu dữ liệu rõ ràng (Mục 2.1 & 3.3) */}
             <div className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11.5px] font-semibold">
-              {saveStatus === 'saving' ? (
-                <>
-                  <RefreshCw className="h-3.5 w-3.5 animate-spin text-indigo-600" />
-                  <span className="text-indigo-700">Đang lưu thay đổi...</span>
-                </>
-              ) : saveStatus === 'error' || !connectionHealthy ? (
-                <button
-                  type="button"
-                  onClick={triggerAutoSave}
-                  className="inline-flex items-center gap-1 text-red-600 hover:underline"
-                >
-                  <ShieldAlert className="h-3.5 w-3.5" />
-                  <span>Chưa lưu được · Bấm thử lại</span>
-                </button>
-              ) : (
-                <>
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                  <span className="text-slate-700">Đã lưu ({lastSavedTime})</span>
-                </>
-              )}
+
             </div>
           </div>
 
