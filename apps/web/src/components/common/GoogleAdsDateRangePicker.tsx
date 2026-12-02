@@ -33,7 +33,7 @@ type PresetMenuKey =
   | 'THIS_WEEK'
   | '7D'
   | 'LAST_WEEK'
-  | '14D'
+  | '28D'
   | 'THIS_MONTH'
   | '30D'
   | 'LAST_MONTH'
@@ -71,11 +71,10 @@ function addDaysYmd(ymd: string, deltaDays: number): string {
   return formatVnYmd(noon);
 }
 
-function getMondayOfWeekYmd(ymd: string): string {
+function getSundayOfWeekYmd(ymd: string): string {
   const noon = new Date(`${ymd}T12:00:00+07:00`);
   const dow = noon.getDay(); // 0=Sun, 1=Mon...
-  const diffToMon = dow === 0 ? -6 : 1 - dow;
-  noon.setDate(noon.getDate() + diffToMon);
+  noon.setDate(noon.getDate() - dow);
   return formatVnYmd(noon);
 }
 
@@ -196,23 +195,23 @@ export function GoogleAdsDateRangePicker({
         case 'YESTERDAY':
           return { from: yesterdayStr, to: yesterdayStr, outPreset: 'YESTERDAY' };
         case 'THIS_WEEK':
-          return { from: getMondayOfWeekYmd(todayStr), to: todayStr, outPreset: 'CUSTOM' };
+          return { from: getSundayOfWeekYmd(todayStr), to: todayStr, outPreset: 'CUSTOM' };
         case '7D':
-          return { from: addDaysYmd(todayStr, -6), to: todayStr, outPreset: '7D' };
+          return { from: addDaysYmd(yesterdayStr, -6), to: yesterdayStr, outPreset: '7D' };
         case 'LAST_WEEK': {
-          const thisMon = getMondayOfWeekYmd(todayStr);
+          const thisSun = getSundayOfWeekYmd(todayStr);
           return {
-            from: addDaysYmd(thisMon, -7),
-            to: addDaysYmd(thisMon, -1),
+            from: addDaysYmd(thisSun, -7),
+            to: addDaysYmd(thisSun, -1),
             outPreset: 'CUSTOM',
           };
         }
-        case '14D':
-          return { from: addDaysYmd(todayStr, -13), to: todayStr, outPreset: 'CUSTOM' };
+        case '28D':
+          return { from: addDaysYmd(yesterdayStr, -27), to: yesterdayStr, outPreset: 'CUSTOM' };
         case 'THIS_MONTH':
           return { from: `${todayStr.slice(0, 7)}-01`, to: todayStr, outPreset: 'THIS_MONTH' };
         case '30D':
-          return { from: addDaysYmd(todayStr, -29), to: todayStr, outPreset: '30D' };
+          return { from: addDaysYmd(yesterdayStr, -29), to: yesterdayStr, outPreset: '30D' };
         case 'LAST_MONTH': {
           const lm = getLastMonthRange(todayStr);
           return { ...lm, outPreset: 'CUSTOM' };
@@ -251,9 +250,9 @@ export function GoogleAdsDateRangePicker({
     if (p === 'ALL') return { menuKey: 'ALL_TIME', startDate: '', endDate: '' };
     if (p === 'TODAY') return { menuKey: 'TODAY', startDate: todayStr, endDate: todayStr };
     if (p === 'YESTERDAY') return { menuKey: 'YESTERDAY', startDate: yesterdayStr, endDate: yesterdayStr };
-    if (p === '7D') return { menuKey: '7D', startDate: addDaysYmd(todayStr, -6), endDate: todayStr };
-    if (p === '30D') return { menuKey: '30D', startDate: addDaysYmd(todayStr, -29), endDate: todayStr };
-    if (p === '90D') return { menuKey: 'CUSTOM', startDate: addDaysYmd(todayStr, -89), endDate: todayStr };
+    if (p === '7D') return { menuKey: '7D', startDate: addDaysYmd(yesterdayStr, -6), endDate: yesterdayStr };
+    if (p === '30D') return { menuKey: '30D', startDate: addDaysYmd(yesterdayStr, -29), endDate: yesterdayStr };
+    if (p === '90D') return { menuKey: 'CUSTOM', startDate: addDaysYmd(yesterdayStr, -89), endDate: yesterdayStr };
     if (p === 'THIS_MONTH') return { menuKey: 'THIS_MONTH', startDate: `${todayStr.slice(0, 7)}-01`, endDate: todayStr };
     if (from || to) {
       const s = from || to;
@@ -262,7 +261,7 @@ export function GoogleAdsDateRangePicker({
         ? { menuKey: 'CUSTOM', startDate: s, endDate: e }
         : { menuKey: 'CUSTOM', startDate: e, endDate: s };
     }
-    return { menuKey: '7D', startDate: addDaysYmd(todayStr, -6), endDate: todayStr };
+    return { menuKey: '7D', startDate: addDaysYmd(yesterdayStr, -6), endDate: yesterdayStr };
   }, [allowAll, from, preset, to, todayStr, yesterdayStr]);
 
   const [open, setOpen] = useState(false);
@@ -475,8 +474,8 @@ export function GoogleAdsDateRangePicker({
     if (currentInfo.menuKey === 'ALL_TIME') return 'Từ trước đến nay';
     if (currentInfo.menuKey === 'TODAY') return `Hôm nay (${formatDisplayDate(todayStr)})`;
     if (currentInfo.menuKey === 'YESTERDAY') return `Hôm qua (${formatDisplayDate(yesterdayStr)})`;
-    if (currentInfo.menuKey === '7D') return '7 ngày qua';
-    if (currentInfo.menuKey === '30D') return '30 ngày qua';
+    if (currentInfo.menuKey === '7D') return '7 ngày trước';
+    if (currentInfo.menuKey === '30D') return '30 ngày trước';
     if (currentInfo.menuKey === 'THIS_MONTH') return 'Tháng này';
     if (currentInfo.startDate && currentInfo.endDate) {
       const days = countInclusiveDays(currentInfo.startDate, currentInfo.endDate);
@@ -616,14 +615,14 @@ export function GoogleAdsDateRangePicker({
                     [
                       { id: 'TODAY', label: 'Hôm nay' },
                       { id: 'YESTERDAY', label: 'Hôm qua' },
-                      { id: 'THIS_WEEK', label: 'Tuần này (T2 – Hôm nay)', arrow: true },
-                      { id: '7D', label: '7 ngày qua' },
-                      { id: 'LAST_WEEK', label: 'Tuần trước (T2 – CN)', arrow: true },
-                      { id: '14D', label: '14 ngày qua' },
+                      { id: 'THIS_WEEK', label: 'Tuần này (Chủ Nhật - Hôm nay)', arrow: true },
+                      { id: '7D', label: '7 ngày trước' },
+                      { id: 'LAST_WEEK', label: 'Tuần trước (Chủ Nhật - Thứ Bảy)', arrow: true },
+                      { id: '28D', label: '28 ngày trước' },
+                      { id: '30D', label: '30 ngày trước' },
                       { id: 'THIS_MONTH', label: 'Tháng này' },
-                      { id: '30D', label: '30 ngày qua' },
                       { id: 'LAST_MONTH', label: 'Tháng trước' },
-                      { id: 'ALL_TIME', label: 'Từ trước đến nay' },
+                      ...(allowAll ? [{ id: 'ALL_TIME' as PresetMenuKey, label: 'Từ trước đến nay' }] : []),
                     ] as Array<{ id: PresetMenuKey; label: string; arrow?: boolean }>
                   ).map((opt) => (
                     <button

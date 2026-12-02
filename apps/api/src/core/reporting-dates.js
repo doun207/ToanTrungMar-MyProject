@@ -147,6 +147,33 @@ function getThisMonthCanonicalDateRange(referenceDate = new Date(), timezone = '
   return getCustomCanonicalDateRange(startDateStr, todayStr, timezone);
 }
 
+/**
+ * Google Analytics 4 / Google Ads / Search Console standard completed-days range:
+ * Ends on Yesterday (T-1) and spans exact `periodDays` full calendar days
+ * (e.g. 7D on 2026-12-02 => 2026-11-25 .. 2026-12-01, matching GA4 "7 ngày trước" 100%).
+ */
+function getCompletedDaysDateRange(periodDays, referenceDate = new Date(), timezone = 'Asia/Ho_Chi_Minh') {
+  const safeDays = Math.max(1, Math.round(periodDays));
+  const { dateStr: todayStr } = getVietnamDateParts(referenceDate);
+  const todayNoon = new Date(`${todayStr}T12:00:00+07:00`);
+  const endD = new Date(todayNoon.getTime() - 24 * 60 * 60 * 1000);
+  const { dateStr: endDateStr } = getVietnamDateParts(endD);
+
+  const startD = new Date(endD.getTime() - (safeDays - 1) * 24 * 60 * 60 * 1000);
+  const { dateStr: startDateStr } = getVietnamDateParts(startD);
+
+  return {
+    startDateStr,
+    endDateStr,
+    startDateTime: new Date(`${startDateStr}T00:00:00.000+07:00`),
+    endDateTime: new Date(`${endDateStr}T23:59:59.999+07:00`),
+    totalCalendarDays: safeDays,
+    timezone,
+    isTodayIncluded: false,
+    isPartialDay: false,
+  };
+}
+
 function resolveDatePresetRange(
   preset = '30D',
   fromStr,
@@ -165,15 +192,21 @@ function resolveDatePresetRange(
     return getYesterdayCanonicalDateRange(referenceDate, timezone);
   }
   if (norm === '7D') {
-    return getCanonicalDateRange(7, referenceDate, timezone);
+    return getCompletedDaysDateRange(7, referenceDate, timezone);
+  }
+  if (norm === '14D') {
+    return getCompletedDaysDateRange(14, referenceDate, timezone);
+  }
+  if (norm === '28D') {
+    return getCompletedDaysDateRange(28, referenceDate, timezone);
   }
   if (norm === '90D') {
-    return getCanonicalDateRange(90, referenceDate, timezone);
+    return getCompletedDaysDateRange(90, referenceDate, timezone);
   }
   if (norm === 'THIS_MONTH') {
     return getThisMonthCanonicalDateRange(referenceDate, timezone);
   }
-  return getCanonicalDateRange(30, referenceDate, timezone);
+  return getCompletedDaysDateRange(30, referenceDate, timezone);
 }
 
 module.exports = {
