@@ -72,11 +72,63 @@ const ACTIVITY_META: Record<string, ActivityMeta> = {
 
 const FALLBACK_META: ActivityMeta = { label: 'Hoạt động', icon: Info, dot: 'bg-violet-600 text-white' };
 
-/** Bỏ mã nghiệp vụ nội bộ (UC01 4.4, E5...) khỏi nội dung hiển thị cho nhân viên. */
+/** Hiển thị tên tác nhân thân thiện với người dùng (ẩn chuỗi kỹ thuật gmail_sync:..., website_webhook:...). */
+function formatHumanActorName(actorName: string | null | undefined): string {
+  const raw = (actorName || '').trim();
+  if (!raw) return 'Hệ thống';
+  if (/^gmail_sync:/i.test(raw)) return 'Đồng bộ Gmail';
+  if (/^website_webhook:/i.test(raw)) return 'Form Website';
+  if (/^google_lead_form:/i.test(raw)) return 'Google Lead Form';
+  return raw;
+}
+
+/** Chuẩn hóa nội dung lịch sử sang tiếng Việt dễ hiểu cho nhân viên, loại bỏ log kỹ thuật/dev. */
 function cleanNote(text: string | null): string | null {
   if (!text) return null;
-  const cleaned = text
-    .replace(/\s*\((UC|BR|E)\d+[^)]*\)/g, '')
+  let cleaned = text.replace(/\s*\((UC|BR|E)\d+[^)]*\)/g, '').trim();
+
+  // 1. Làm gọn log tiếp nhận từ gmail_sync / webhook
+  if (/^Tiếp nhận Lead từ gmail_sync:/i.test(cleaned)) {
+    return 'Hệ thống tự động tiếp nhận khách hàng từ email gửi về.';
+  }
+  if (/^Tiếp nhận Lead từ website_webhook:/i.test(cleaned)) {
+    const site = cleaned.replace(/^Tiếp nhận Lead từ website_webhook:/i, '').trim();
+    return site ? `Hệ thống tự động tiếp nhận từ form website ${site}.` : 'Hệ thống tự động tiếp nhận từ form website.';
+  }
+
+  // 2. Làm gọn ghi chú đồng bộ Gmail mang nhiều thông số dev (VALID_FORM, STRUCTURED_WEBSITE_FORM, structured_field...)
+  if (/^\[Đồng bộ tự động từ Gmail:/i.test(cleaned)) {
+    const siteMatch = cleaned.match(/Website nguồn:\s*([^\s(]+)/i);
+    const summaryMatch = cleaned.match(/Nội dung tóm tắt:\s*([\s\S]+)$/i);
+    const summaryText = summaryMatch
+      ? summaryMatch[1]
+          .replace(/\s*--\s*Thông báo biểu mẫu liên hệ đã được gửi.*$/i, '')
+          .trim()
+      : '';
+    if (summaryText) {
+      return siteMatch
+        ? `Khách gửi yêu cầu qua ${siteMatch[1]}: ${summaryText}`
+        : `Khách gửi yêu cầu qua email: ${summaryText}`;
+    }
+    return siteMatch
+      ? `Khách gửi yêu cầu tự động từ biểu mẫu website ${siteMatch[1]}.`
+      : 'Khách gửi yêu cầu tự động qua hộp thư Gmail.';
+  }
+
+  // 3. Chuyển mã trạng thái kỹ thuật (new_lead, quoting...) sang tên tiếng Việt dễ đọc
+  for (const [code, label] of Object.entries(PIPELINE_STATUS_LABELS)) {
+    cleaned = cleaned.replace(new RegExp(`\\b${code}\\b`, 'g'), label);
+  }
+
+  // 4. Rút gọn trường hợp chuyển từ trạng thái X sang chính trạng thái X
+  const sameStatusMatch = cleaned.match(/^Chuyển trạng thái Pipeline từ (.+) sang (.+)$/i);
+  if (sameStatusMatch && sameStatusMatch[1].trim() === sameStatusMatch[2].trim()) {
+    return `Cập nhật tiến độ tại bước "${sameStatusMatch[1].trim()}".`;
+  }
+
+  cleaned = cleaned
+    .replace(/\b(VALID_FORM|STRUCTURED_WEBSITE_FORM|UNSTRUCTURED_EMAIL|MANUAL_REVIEW)\b/g, '')
+    .replace(/\(phương thức kỹ thuật:[^)]+\)/gi, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
   return cleaned || null;
@@ -253,10 +305,10 @@ export function LeadActivityTimeline({ activities }: { activities: LeadActivityD
               setActorFilter('ALL');
               setTimeFilter('ALL');
             }}
-            className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-[#1E3A8A] inline-flex items-center justify-center gap-1 transition"
+            className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-[#1E3A8A] inline-flex items-center justify-center gap-1 whitespace-nowrap transition"
             title="Đặt lại bộ lọc lịch sử"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-3.5 h-3.5 shrink-0" />
             <span className="sm:hidden lg:inline">Đặt lại</span>
           </button>
         </div>
@@ -312,7 +364,7 @@ export function LeadActivityTimeline({ activities }: { activities: LeadActivityD
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                     <p className="text-xs sm:text-sm text-slate-900">
                       <span className="font-bold">{meta.label}</span>
-                      <span className="text-slate-500 font-medium"> · {act.actorName}</span>
+                      <span className="text-slate-500 font-medium"> · {formatHumanActorName(act.actorName)}</span>
                     </p>
                     <time
                       dateTime={act.createdAt}

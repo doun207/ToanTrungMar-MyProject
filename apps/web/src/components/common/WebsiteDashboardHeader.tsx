@@ -138,18 +138,12 @@ export function WebsiteDashboardHeader({
     return (
       <section
         aria-label="Thanh ngữ cảnh website và thời gian"
-        className="w-full rounded-2xl bg-white border border-slate-200/90 px-4 py-2.5 shadow-2xs"
+        className="w-full rounded-xl bg-white border border-slate-200/90 px-3.5 py-2 shadow-2xs"
       >
-        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5">
-          <div className="min-w-0 flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1
-                tabIndex={-1}
-                className="text-base sm:text-lg font-bold text-slate-900 tracking-tight focus:outline-none"
-              >
-                {title || 'Phân tích website'}
-              </h1>
-
+        <h1 className="sr-only">{title || 'Phân tích website'}</h1>
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2">
+          <div className="min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-slate-50/80 hover:bg-slate-100/80 px-2.5 h-8 transition">
                 <Globe aria-hidden="true" className="w-3.5 h-3.5 shrink-0 text-[#1A73E8]" />
                 <select

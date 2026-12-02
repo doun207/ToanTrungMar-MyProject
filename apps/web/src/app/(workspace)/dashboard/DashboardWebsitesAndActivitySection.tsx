@@ -232,13 +232,13 @@ export function DashboardWebsitesAndActivitySection({
         </div>
 
         {rightCardTab === 'activity' ? (
-          <div className="relative flex-1 min-h-0 space-y-2 max-h-[380px] overflow-y-auto [scrollbar-width:thin] pr-1 before:content-[''] before:absolute before:left-[11px] before:top-3 before:bottom-3 before:w-px before:bg-slate-100">
+          <div className="relative flex-1 min-h-0 space-y-1.5 before:content-[''] before:absolute before:left-[11px] before:top-3 before:bottom-3 before:w-px before:bg-slate-100">
             {recentActivities.length === 0 ? (
               <p className="text-xs text-slate-400 py-8 text-center">
                 Chưa có hoạt động gần đây.
               </p>
             ) : (
-              recentActivities.slice(0, 8).map((act) => {
+              recentActivities.slice(0, 6).map((act) => {
                 const hasDistinctCustomer =
                   Boolean(act.customerLabel) &&
                   act.customerLabel.trim() !== act.leadCode.trim() &&

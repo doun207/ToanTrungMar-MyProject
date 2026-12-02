@@ -754,9 +754,6 @@ export function ManualLeadModal({
               <span className="font-bold text-slate-900 text-sm">
                 1. Thông tin Khách hàng &amp; Địa điểm Công trình
               </span>
-              <span className="text-xs font-semibold text-[#1E3A8A]">
-                Nguồn: {selectedSource}
-              </span>
             </div>
 
             {/* Phát cảnh báo lập tức khi nhập SĐT hoặc Công ty bị trùng */}
@@ -1027,18 +1024,15 @@ export function ManualLeadModal({
 
               <div>
                 <label className="block text-xs font-medium text-slate-600 mb-1">
-                  Tên công trình / Dự án cụ thể
+                  Tên công trình / Dự án
                 </label>
                 <input
                   name="projectName"
                   type="text"
                   defaultValue=""
-                  placeholder="VD: Hội trường UBND Q.1, Showroom Toyota Thủ Đức..."
+                  placeholder="VD: Hội trường UBND Q.1, Showroom..."
                   className="w-full h-9 px-3 rounded-lg border border-slate-200 font-medium text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
                 />
-                <span className="block text-[10.5px] text-slate-400 mt-0.5">
-                  Ghi tên công trình/địa điểm để kiểm tra trùng dự án; chủng loại SP chọn ở mục bên dưới.
-                </span>
               </div>
 
               <div>

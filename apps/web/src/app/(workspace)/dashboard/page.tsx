@@ -488,111 +488,69 @@ export default function DashboardPage() {
   const maxSalesLeads = Math.max(1, ...salesRows.map((s) => s.totalLeads));
 
   return (
-    <div className="max-w-[1600px] mx-auto space-y-5">
+    <div className="max-w-[1600px] mx-auto space-y-4">
       {/* ===================================================================== */}
-      {/* TẦNG 1: EXECUTIVE HERO STRIP (Sạch, sang trọng, không hộp lồng hộp)   */}
+      {/* THANH CÔNG CỤ GỌN (Lọc ngày + Thao tác nhanh, bỏ khung chào thừa)     */}
       {/* ===================================================================== */}
-      <section className="relative z-20 rounded-2xl bg-white border border-slate-200/75 px-5 py-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
-        {/* Ánh sáng thương hiệu xanh dịu ở góc trên phải */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl"
-        >
-          <div className="absolute -top-20 -right-20 w-72 h-72 rounded-full bg-gradient-to-br from-blue-100/60 via-sky-50/40 to-transparent blur-2xl" />
+      <section className="relative z-20 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <GoogleAdsDateRangePicker
+            preset={scope.preset}
+            from={scope.from}
+            to={scope.to}
+            allowAll={false}
+            align="left"
+            size="sm"
+            showStepButtons={true}
+            onApply={(next) => {
+              updateScope({
+                preset: mapToDashboardPreset(next.preset),
+                from: next.from,
+                to: next.to,
+              });
+            }}
+          />
         </div>
 
-        <div className="relative flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-          <div className="space-y-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">
-                {greetingLabel}, {user?.fullName || 'Thành viên'}
-              </h1>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100/90 text-slate-600 text-[11px] font-semibold">
-                <span className={`w-1.5 h-1.5 rounded-full ${fetchError ? 'bg-rose-500' : isRefreshing ? 'bg-blue-500 animate-pulse' : 'bg-emerald-500'}`} />
-                <span>{user?.roleName}</span>
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <span className="capitalize">{todayFormattedVi}</span>
-              <span className="text-slate-300">•</span>
-              <span>
-                Lead mới hôm nay:{' '}
-                <strong className="text-slate-800 tabular-nums">
-                  {personal?.todayStats?.newLeadsToday ?? 0}
-                </strong>
-              </span>
-              {report?.lastSyncedAt && (
-                <>
-                  <span className="text-slate-300">•</span>
-                  <span>
-                    Đồng bộ lúc{' '}
-                    {formatVnTime(report.lastSyncedAt)}
-                  </span>
-                </>
-              )}
-            </p>
-          </div>
-
-          {/* Bộ chọn kỳ ngày + 3 nút hành động sắc nét */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <GoogleAdsDateRangePicker
-              preset={scope.preset}
-              from={scope.from}
-              to={scope.to}
-              allowAll={false}
-              align="right"
-              size="sm"
-              showStepButtons={true}
-              onApply={(next) => {
-                updateScope({
-                  preset: mapToDashboardPreset(next.preset),
-                  from: next.from,
-                  to: next.to,
-                });
-              }}
-            />
-
-            <span className="hidden sm:block h-5 w-px bg-slate-200/80 mx-0.5" aria-hidden="true" />
-
-            {canCreateLead && (
-              <Link
-                href="/leads?create=1"
-                className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-xl bg-[#0F275C] hover:bg-[#1E3A8A] text-white text-xs font-semibold shadow-xs transition"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Tạo Lead</span>
-              </Link>
-            )}
-            {canViewDesign && (
-              <Link
-                href="/design"
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl bg-slate-100/80 hover:bg-violet-50 text-slate-700 hover:text-violet-800 text-xs font-semibold transition"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-violet-600" />
-                <span>Brief AI</span>
-              </Link>
-            )}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {canCreateLead && (
             <Link
-              href={`/reports?tab=shared_files&${scopeQueryForLinks}`}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl bg-slate-100/80 hover:bg-blue-50 text-slate-700 hover:text-[#1E3A8A] text-xs font-semibold transition"
+              href="/leads?create=1"
+              className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-xl bg-[#0F275C] hover:bg-[#1E3A8A] text-white text-xs font-semibold shadow-xs transition"
             >
-              <FolderOpen className="w-3.5 h-3.5 text-[#1E3A8A]" />
-              <span className="hidden sm:inline">Kho dữ liệu</span>
+              <Plus className="w-3.5 h-3.5" />
+              <span>Tạo Lead</span>
             </Link>
-            <button
-              type="button"
-              onClick={() => {
-                void fetchDashboard({ manual: true });
-                void fetchPersonal({ skipCache: true });
-              }}
-              disabled={isRefreshing}
-              aria-label="Làm mới dữ liệu"
-              title="Làm mới dữ liệu"
-              className="w-8 h-8 rounded-xl bg-slate-100/80 hover:bg-slate-200/70 text-slate-600 grid place-items-center transition disabled:opacity-50"
+          )}
+          {canViewDesign && (
+            <Link
+              href="/design"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl bg-white border border-slate-200/90 hover:bg-violet-50 text-slate-700 hover:text-violet-800 text-xs font-semibold transition"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-[#1E3A8A]' : ''}`} />
-            </button>
-          </div>
+              <Sparkles className="w-3.5 h-3.5 text-violet-600" />
+              <span>Brief AI</span>
+            </Link>
+          )}
+          <Link
+            href={`/reports?tab=shared_files&${scopeQueryForLinks}`}
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl bg-white border border-slate-200/90 hover:bg-blue-50 text-slate-700 hover:text-[#1E3A8A] text-xs font-semibold transition"
+          >
+            <FolderOpen className="w-3.5 h-3.5 text-[#1E3A8A]" />
+            <span className="hidden sm:inline">Kho dữ liệu</span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              void fetchDashboard({ manual: true });
+              void fetchPersonal({ skipCache: true });
+            }}
+            disabled={isRefreshing}
+            aria-label="Làm mới dữ liệu"
+            title="Làm mới dữ liệu"
+            className="w-8 h-8 rounded-xl bg-white border border-slate-200/90 hover:bg-slate-100 text-slate-600 grid place-items-center transition disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-[#1E3A8A]' : ''}`} />
+          </button>
         </div>
       </section>
 

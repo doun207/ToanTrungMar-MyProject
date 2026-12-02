@@ -53,11 +53,11 @@ export function VietnamAddressFields({
   );
 
   return (
-    <div className="sm:col-span-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1 border-t border-slate-100">
-      {/* 1. Tỉnh / Thành phố (Hỗ trợ gõ tên cũ & mới) */}
+    <div className="sm:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
+      {/* 1. Tỉnh / Thành phố */}
       <div className="relative">
-        <label className="block text-xs font-medium text-slate-600 mb-1">
-          Tỉnh / Thành phố <span className="text-[10px] text-slate-400">(cũ &amp; mới)</span>
+        <label className="block text-xs font-medium text-slate-600 mb-1 whitespace-nowrap">
+          Tỉnh / Thành phố
         </label>
         <div className="relative">
           <input
@@ -126,10 +126,10 @@ export function VietnamAddressFields({
         )}
       </div>
 
-      {/* 2. Quận / Huyện / Thị xã */}
+      {/* 2. Quận / Huyện */}
       <div className="relative">
-        <label className="block text-xs font-medium text-slate-600 mb-1">
-          Quận / Huyện / Thị xã
+        <label className="block text-xs font-medium text-slate-600 mb-1 whitespace-nowrap">
+          Quận / Huyện
         </label>
         <div className="relative">
           <input
@@ -178,10 +178,10 @@ export function VietnamAddressFields({
         )}
       </div>
 
-      {/* 3. Phường / Xã / Thị trấn */}
+      {/* 3. Phường / Xã */}
       <div className="relative">
-        <label className="block text-xs font-medium text-slate-600 mb-1">
-          Phường / Xã / Thị trấn
+        <label className="block text-xs font-medium text-slate-600 mb-1 whitespace-nowrap">
+          Phường / Xã
         </label>
         <div className="relative">
           <input
@@ -232,18 +232,18 @@ export function VietnamAddressFields({
         )}
       </div>
 
-      {/* 4. Thôn / Ấp / Số nhà, Đường chi tiết */}
-      <div>
-        <label className="block text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
-          <MapPin className="w-3 h-3 text-slate-400" />
-          <span>Thôn / Ấp / Số nhà, Đường</span>
+      {/* 4. Địa chỉ chi tiết (full-width thẳng hàng, không bị rớt dòng tiêu đề) */}
+      <div className="sm:col-span-3">
+        <label className="text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
+          <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <span>Địa chỉ chi tiết (Số nhà, đường, thôn/ấp, KCN)</span>
         </label>
         <input
           name={installationAddressName}
           type="text"
           value={installationAddress}
           onChange={(e) => onInstallationAddressChange(e.target.value)}
-          placeholder="Thôn, ấp, số nhà, đường, KCN..."
+          placeholder="VD: 123 Nguyễn Văn Linh, KCN Tân Tạo..."
           className="w-full h-9 px-3 rounded-lg border border-slate-200 text-slate-800 text-xs sm:text-sm focus:outline-none focus:border-[#1E3A8A]"
         />
       </div>
