@@ -361,9 +361,16 @@ export function SeoKeywordsWorkspace() {
       },
     );
 
+    const pollTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void fetchDashboard({ forceFresh: true, silent: true });
+      }
+    }, 5 * 60 * 1000);
+
     return () => {
       controller.abort();
       unsubscribe();
+      window.clearInterval(pollTimer);
     };
   }, [hydrated, apiPath, scope.preset, scope.from, scope.to, fetchDashboard]);
 
@@ -801,7 +808,9 @@ export function SeoKeywordsWorkspace() {
                     <div className="text-[11px] text-slate-500 mt-1">
                       {seo?.metrics.organicLeadVerificationState === 'VERIFIED'
                         ? 'Đối soát theo phiên truy cập'
-                        : 'Lead có nguồn tìm kiếm tự nhiên'}
+                        : (seo?.metrics.organicValidLeadCount ?? 0) === 0
+                          ? 'Chưa đủ dữ liệu đối soát (Lead chưa gắn nguồn tìm kiếm tự nhiên từ form web)'
+                          : 'Lead có nguồn tìm kiếm tự nhiên'}
                     </div>
                   </div>
                 </div>
@@ -823,7 +832,7 @@ export function SeoKeywordsWorkspace() {
                       {(seo?.charts.pagesDeltaSummary?.risingPages.length || 0) === 0 &&
                       (seo?.charts.pagesDeltaSummary?.decliningPages.length || 0) === 0 ? (
                         <div className="py-8 text-center text-xs text-slate-400">
-                          Chưa có biến động lớn giữa hai kỳ đối chiếu trong phạm vi đang chọn.
+                          Chưa đủ dữ liệu so sánh kỳ trước cho phạm vi đang chọn (Search Console cần đủ dữ liệu cả 2 kỳ đối chiếu).
                         </div>
                       ) : (
                         <>
@@ -1228,8 +1237,8 @@ export function SeoKeywordsWorkspace() {
                 <tbody className="divide-y divide-slate-100">
                   {queryRowsFiltered.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-10 text-center text-slate-400">
-                        Không có truy vấn tìm kiếm trong phạm vi đang chọn.
+                      <td colSpan={7} className="py-10 text-center text-slate-500">
+                        Chưa đủ dữ liệu từ khóa SEO trong phạm vi đang chọn (Search Console trễ chuẩn 1–2 ngày hoặc website đang chọn chưa được cấp quyền GSC).
                       </td>
                     </tr>
                   ) : (

@@ -74,7 +74,7 @@ export function AdsBreakdownsSection({
                     <div role="status" aria-live="polite" className="max-w-xl mx-auto space-y-2">
                       <p>
                         {ads?.breakdowns.adGroupAvailabilityNote ||
-                          'Chưa có dữ liệu nhóm quảng cáo chi tiết trong phạm vi đang chọn.'}
+                          'Chưa đủ dữ liệu nhóm quảng cáo chi tiết trong phạm vi đang chọn (hệ thống tự động kéo liên tục mỗi 15 phút).'}
                       </p>
                       {ads?.breakdowns.dataState === 'SYNCING' && (
                         <button
@@ -264,7 +264,7 @@ export function AdsBreakdownsSection({
                 {(ads?.breakdowns.devices || []).length === 0 ? (
                   <tr>
                     <td colSpan={4} className="px-4 py-8 text-center text-slate-500">
-                      Chưa có dữ liệu thiết bị Google Ads.
+                      Chưa đủ dữ liệu thiết bị Google Ads trong khoảng ngày đang chọn.
                     </td>
                   </tr>
                 ) : (
@@ -320,7 +320,7 @@ export function AdsBreakdownsSection({
                 {(ads?.breakdowns.timeSchedule || []).length === 0 ? (
                   <tr>
                     <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                      Chưa có dữ liệu khung giờ Google Ads.
+                      Chưa đủ dữ liệu khung giờ Google Ads trong khoảng ngày đang chọn.
                     </td>
                   </tr>
                 ) : (

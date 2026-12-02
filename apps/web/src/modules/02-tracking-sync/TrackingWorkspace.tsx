@@ -364,9 +364,16 @@ export function TrackingWorkspace() {
       },
     );
 
+    const pollTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void loadData({ silent: true });
+      }
+    }, 5 * 60 * 1000);
+
     return () => {
       controller.abort();
       unsubscribe();
+      window.clearInterval(pollTimer);
     };
   }, [hydrated, apiPath, scope.preset, scope.from, scope.to, loadData]);
 

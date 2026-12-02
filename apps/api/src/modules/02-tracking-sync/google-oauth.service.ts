@@ -1034,8 +1034,8 @@ export async function getValidAccessToken(): Promise<string | null> {
 
 /**
  * Proactive OAuth Keep-Alive (independent of browser):
- * Checks every 30 minutes and preemptively refreshes the Google access token
- * when it is missing an expiry or within 20 minutes of expiring.
+ * Checks every 15 minutes and preemptively refreshes the Google access token
+ * when it is missing an expiry or within 25 minutes of expiring so continuous sync never drops.
  */
 export function ensureGoogleOAuthKeepAliveStarted(): void {
   if (process.env.NODE_TEST_CONTEXT) return;
@@ -1049,7 +1049,7 @@ export function ensureGoogleOAuthKeepAliveStarted(): void {
         return;
       }
       const exp = conn.expiresAt ? new Date(conn.expiresAt).getTime() : 0;
-      if (!exp || exp - Date.now() <= 20 * 60_000) {
+      if (!exp || exp - Date.now() <= 25 * 60_000) {
         await getValidAccessToken();
       }
     } catch {
@@ -1066,7 +1066,7 @@ export function ensureGoogleOAuthKeepAliveStarted(): void {
 
   const interval = setInterval(() => {
     void runKeepAliveTick();
-  }, 30 * 60 * 1000);
+  }, 15 * 60 * 1000);
   if (typeof interval.unref === 'function') {
     interval.unref();
   }

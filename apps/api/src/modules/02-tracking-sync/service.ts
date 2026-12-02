@@ -547,23 +547,25 @@ export function ensureTrackingBackgroundSchedulerStarted(): void {
           where: { runType: { in: [slot, expectedRunType] } },
           orderBy: { completedAt: 'desc' },
         });
-        if (lastSlotSync?.completedAt && Date.now() - lastSlotSync.completedAt.getTime() < 2 * 60 * 60 * 1000) {
+        const minWindowMs = slot === 'FULL_0200' ? 2 * 60 * 60 * 1000 : 14 * 60 * 1000;
+        if (lastSlotSync?.completedAt && Date.now() - lastSlotSync.completedAt.getTime() < minWindowMs) {
           return;
         }
       } else {
-        // Automatic catch-up when server missed a scheduled window (e.g. PC was turned off)
+        // Continuous rolling sync: keep M02/M03/M04 fresh every 15 minutes (light sync)
+        // and run a full backfill once per day or after >= 12h downtime.
         const latestSync = await prisma.platformSyncLog.findFirst({
           where: { status: { in: ['completed', 'success'] } },
           orderBy: { completedAt: 'desc' },
         });
         const completedAt = latestSync?.completedAt ?? null;
         const ageMs = completedAt ? Date.now() - completedAt.getTime() : Number.POSITIVE_INFINITY;
-        if (ageMs < 2 * 60 * 60 * 1000) return;
+        if (ageMs < 14 * 60 * 1000) return;
 
         const lastSyncVnDay = completedAt ? getVietnamDateKey(completedAt) : '';
-        if (!completedAt || ageMs >= 20 * 60 * 60 * 1000 || (lastSyncVnDay && lastSyncVnDay !== currentVnDay)) {
+        if (!completedAt || ageMs >= 12 * 60 * 60 * 1000 || (lastSyncVnDay && lastSyncVnDay !== currentVnDay)) {
           slot = 'FULL_0200';
-        } else if (ageMs >= 6 * 60 * 60 * 1000) {
+        } else {
           slot = 'LIGHT_1100';
         }
       }

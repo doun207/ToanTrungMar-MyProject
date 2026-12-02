@@ -76,7 +76,7 @@ export function TrackingChannelsSection({
                       {channelRows.length === 0 ? (
                         <tr>
                           <td colSpan={7} className="py-8 text-center text-slate-500">
-                            Chưa có dữ liệu kênh trong kỳ đang chọn.
+                            Chưa đủ dữ liệu kênh GA4 trong khoảng ngày đang chọn (hệ thống tự động đồng bộ liên tục mỗi 15 phút).
                           </td>
                         </tr>
                       ) : (

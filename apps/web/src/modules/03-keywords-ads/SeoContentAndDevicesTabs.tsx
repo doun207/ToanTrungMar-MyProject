@@ -191,13 +191,13 @@ export function SeoDevicesCountriesSection({ rows }: SeoDevicesCountriesSectionP
         `Theo Thiết bị (${deviceRows.length})`,
         'Tìm kiếm theo Desktop, Mobile, Tablet',
         deviceRows,
-        'Chưa có dữ liệu thiết bị trong kỳ đang chọn.',
+        'Chưa đủ dữ liệu thiết bị (Search Console trễ chuẩn 1–2 ngày hoặc website đang chọn chưa có quyền GSC).',
       )}
       {renderDimTable(
         `Theo Quốc gia (${countryRows.length})`,
         'Quốc gia phát sinh lượt tìm kiếm',
         countryRows,
-        'Chưa có dữ liệu quốc gia trong kỳ đang chọn.',
+        'Chưa đủ dữ liệu quốc gia (Search Console trễ chuẩn 1–2 ngày hoặc website đang chọn chưa có quyền GSC).',
       )}
     </div>
   );
