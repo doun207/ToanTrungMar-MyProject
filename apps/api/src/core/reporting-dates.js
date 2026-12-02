@@ -192,6 +192,46 @@ function resolveDatePresetRange(
     return getYesterdayCanonicalDateRange(referenceDate, timezone);
   }
   if (norm === '7D') {
+    return getCanonicalDateRange(7, referenceDate, timezone);
+  }
+  if (norm === '14D') {
+    return getCanonicalDateRange(14, referenceDate, timezone);
+  }
+  if (norm === '28D') {
+    return getCanonicalDateRange(28, referenceDate, timezone);
+  }
+  if (norm === '90D') {
+    return getCanonicalDateRange(90, referenceDate, timezone);
+  }
+  if (norm === 'THIS_MONTH') {
+    return getThisMonthCanonicalDateRange(referenceDate, timezone);
+  }
+  return getCanonicalDateRange(30, referenceDate, timezone);
+}
+
+/**
+ * GA4 / Search Console / Google Ads preset resolver:
+ * Rolling presets (7D, 14D, 28D, 30D, 90D) end on Yesterday (T-1) so numbers
+ * match Google Analytics 4 ("7 ngày trước", "28 ngày trước", "30 ngày trước") 100%.
+ */
+function resolveCompletedDatePresetRange(
+  preset = '7D',
+  fromStr,
+  toStr,
+  referenceDate = new Date(),
+  timezone = 'Asia/Ho_Chi_Minh',
+) {
+  const norm = String(preset || '7D').toUpperCase();
+  if (norm === 'CUSTOM' && fromStr && toStr) {
+    return getCustomCanonicalDateRange(fromStr, toStr, timezone);
+  }
+  if (norm === 'TODAY' || norm === '1D') {
+    return getCanonicalDateRange(1, referenceDate, timezone);
+  }
+  if (norm === 'YESTERDAY') {
+    return getYesterdayCanonicalDateRange(referenceDate, timezone);
+  }
+  if (norm === '7D') {
     return getCompletedDaysDateRange(7, referenceDate, timezone);
   }
   if (norm === '14D') {
@@ -215,9 +255,11 @@ module.exports = {
   formatVietnamDate,
   formatVietnamDateTime,
   getCanonicalDateRange,
+  getCompletedDaysDateRange,
   getCustomCanonicalDateRange,
   getYesterdayCanonicalDateRange,
   getThisMonthCanonicalDateRange,
   resolveDatePresetRange,
+  resolveCompletedDatePresetRange,
   countInclusiveCalendarDays,
 };

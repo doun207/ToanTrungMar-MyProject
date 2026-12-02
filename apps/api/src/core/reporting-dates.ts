@@ -52,6 +52,14 @@ export const resolveDatePresetRange: (
   timezone?: string,
 ) => CanonicalDateRange = impl.resolveDatePresetRange;
 
+export const resolveCompletedDatePresetRange: (
+  preset?: string,
+  fromStr?: string,
+  toStr?: string,
+  referenceDate?: Date,
+  timezone?: string,
+) => CanonicalDateRange = impl.resolveCompletedDatePresetRange;
+
 export const countInclusiveCalendarDays: (
   startDateStr: string,
   endDateStr: string,

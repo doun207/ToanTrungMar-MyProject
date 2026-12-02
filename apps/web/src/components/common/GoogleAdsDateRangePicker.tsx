@@ -197,7 +197,7 @@ export function GoogleAdsDateRangePicker({
         case 'THIS_WEEK':
           return { from: getSundayOfWeekYmd(todayStr), to: todayStr, outPreset: 'CUSTOM' };
         case '7D':
-          return { from: addDaysYmd(yesterdayStr, -6), to: yesterdayStr, outPreset: '7D' };
+          return { from: addDaysYmd(yesterdayStr, -6), to: yesterdayStr, outPreset: 'CUSTOM' };
         case 'LAST_WEEK': {
           const thisSun = getSundayOfWeekYmd(todayStr);
           return {
@@ -211,7 +211,7 @@ export function GoogleAdsDateRangePicker({
         case 'THIS_MONTH':
           return { from: `${todayStr.slice(0, 7)}-01`, to: todayStr, outPreset: 'THIS_MONTH' };
         case '30D':
-          return { from: addDaysYmd(yesterdayStr, -29), to: yesterdayStr, outPreset: '30D' };
+          return { from: addDaysYmd(yesterdayStr, -29), to: yesterdayStr, outPreset: 'CUSTOM' };
         case 'LAST_MONTH': {
           const lm = getLastMonthRange(todayStr);
           return { ...lm, outPreset: 'CUSTOM' };
@@ -250,18 +250,26 @@ export function GoogleAdsDateRangePicker({
     if (p === 'ALL') return { menuKey: 'ALL_TIME', startDate: '', endDate: '' };
     if (p === 'TODAY') return { menuKey: 'TODAY', startDate: todayStr, endDate: todayStr };
     if (p === 'YESTERDAY') return { menuKey: 'YESTERDAY', startDate: yesterdayStr, endDate: yesterdayStr };
-    if (p === '7D') return { menuKey: '7D', startDate: addDaysYmd(yesterdayStr, -6), endDate: yesterdayStr };
-    if (p === '30D') return { menuKey: '30D', startDate: addDaysYmd(yesterdayStr, -29), endDate: yesterdayStr };
-    if (p === '90D') return { menuKey: 'CUSTOM', startDate: addDaysYmd(yesterdayStr, -89), endDate: yesterdayStr };
+    if (p === '7D') return { menuKey: '7D', startDate: addDaysYmd(todayStr, -6), endDate: todayStr };
+    if (p === '30D') return { menuKey: '30D', startDate: addDaysYmd(todayStr, -29), endDate: todayStr };
+    if (p === '90D') return { menuKey: 'CUSTOM', startDate: addDaysYmd(todayStr, -89), endDate: todayStr };
     if (p === 'THIS_MONTH') return { menuKey: 'THIS_MONTH', startDate: `${todayStr.slice(0, 7)}-01`, endDate: todayStr };
     if (from || to) {
       const s = from || to;
       const e = to || from;
-      return s <= e
-        ? { menuKey: 'CUSTOM', startDate: s, endDate: e }
-        : { menuKey: 'CUSTOM', startDate: e, endDate: s };
+      const [minS, maxE] = s <= e ? [s, e] : [e, s];
+      if (maxE === yesterdayStr && minS === addDaysYmd(yesterdayStr, -6)) {
+        return { menuKey: '7D', startDate: minS, endDate: maxE };
+      }
+      if (maxE === yesterdayStr && minS === addDaysYmd(yesterdayStr, -27)) {
+        return { menuKey: '28D', startDate: minS, endDate: maxE };
+      }
+      if (maxE === yesterdayStr && minS === addDaysYmd(yesterdayStr, -29)) {
+        return { menuKey: '30D', startDate: minS, endDate: maxE };
+      }
+      return { menuKey: 'CUSTOM', startDate: minS, endDate: maxE };
     }
-    return { menuKey: '7D', startDate: addDaysYmd(yesterdayStr, -6), endDate: yesterdayStr };
+    return { menuKey: '7D', startDate: addDaysYmd(todayStr, -6), endDate: todayStr };
   }, [allowAll, from, preset, to, todayStr, yesterdayStr]);
 
   const [open, setOpen] = useState(false);
@@ -474,8 +482,9 @@ export function GoogleAdsDateRangePicker({
     if (currentInfo.menuKey === 'ALL_TIME') return 'Từ trước đến nay';
     if (currentInfo.menuKey === 'TODAY') return `Hôm nay (${formatDisplayDate(todayStr)})`;
     if (currentInfo.menuKey === 'YESTERDAY') return `Hôm qua (${formatDisplayDate(yesterdayStr)})`;
-    if (currentInfo.menuKey === '7D') return '7 ngày trước';
-    if (currentInfo.menuKey === '30D') return '30 ngày trước';
+    if (currentInfo.menuKey === '7D') return `7 ngày trước (${formatDisplayDate(currentInfo.startDate)} – ${formatDisplayDate(currentInfo.endDate)})`;
+    if (currentInfo.menuKey === '28D') return `28 ngày trước (${formatDisplayDate(currentInfo.startDate)} – ${formatDisplayDate(currentInfo.endDate)})`;
+    if (currentInfo.menuKey === '30D') return `30 ngày trước (${formatDisplayDate(currentInfo.startDate)} – ${formatDisplayDate(currentInfo.endDate)})`;
     if (currentInfo.menuKey === 'THIS_MONTH') return 'Tháng này';
     if (currentInfo.startDate && currentInfo.endDate) {
       const days = countInclusiveDays(currentInfo.startDate, currentInfo.endDate);

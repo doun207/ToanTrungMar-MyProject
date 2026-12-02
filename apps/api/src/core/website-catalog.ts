@@ -7,6 +7,7 @@ import {
   countInclusiveCalendarDays,
   getCustomCanonicalDateRange,
   getVietnamDateParts,
+  resolveCompletedDatePresetRange,
   resolveDatePresetRange,
 } from './reporting-dates';
 import { bumpDomainRevisions } from './cache/server-data-cache';
@@ -205,6 +206,7 @@ export async function resolveDashboardScope(params?: {
   preset?: string | null;
   from?: string | null;
   to?: string | null;
+  completedDaysOnly?: boolean;
 }): Promise<ResolvedDashboardScope> {
   const availableWebsites = await getConfiguredWebsites();
   const reqWebsite = (params?.websiteId || 'all').trim().toLowerCase();
@@ -234,7 +236,9 @@ export async function resolveDashboardScope(params?: {
   const range =
     preset === 'CUSTOM' && params?.from && params?.to
       ? getCustomCanonicalDateRange(params.from, params.to)
-      : resolveDatePresetRange(preset, params?.from || undefined, params?.to || undefined);
+      : params?.completedDaysOnly
+        ? resolveCompletedDatePresetRange(preset, params?.from || undefined, params?.to || undefined)
+        : resolveDatePresetRange(preset, params?.from || undefined, params?.to || undefined);
 
   const days = Math.max(1, countInclusiveCalendarDays(range.startDateStr, range.endDateStr));
   const curStartNoon = new Date(`${range.startDateStr}T12:00:00+07:00`);
