@@ -396,11 +396,22 @@ function SceneArtwork({ mode, version, isTestPreview }) {
       </g>
 
       {/* Watermark gắn nhãn dữ liệu thử nghiệm nếu đang ở Bản xem trước */}
+      {/* Watermark gắn nhãn dữ liệu thử nghiệm nếu đang ở Bản xem trước */}
       {isTestPreview && (
         <g transform="translate(24, 24)">
-          <rect width="232" height="30" rx="8" fill="rgba(245, 158, 11, 0.92)" />
-          <text x="116" y="19" textAnchor="middle" fill="#1E1B4B" fontSize="12" fontWeight="800" fontFamily="sans-serif">
-            BẢN XEM TRƯỚC · DỮ LIỆU MẪU
+          <rect width="246" height="30" rx="8" fill="#FBBF24" />
+          <text
+            x="123"
+            y="15"
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill="#0F172A"
+            fontSize="12"
+            fontWeight="800"
+            letterSpacing="0.5"
+            fontFamily="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+          >
+            BẢN XEM TRƯỚC • DỮ LIỆU MẪU
           </text>
         </g>
       )}
