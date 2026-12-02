@@ -6053,7 +6053,7 @@ export function AiDesignWorkspace() {
                 mobilePane === 'assistant' || tabletDrawerOpen
                   ? 'flex w-full md:w-[390px]'
                   : 'hidden xl:flex'
-              } my-2 mr-1 shrink-0 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs transition-[width] ${
+              } my-2 mr-1 min-h-0 min-w-0 shrink-0 flex-col overflow-y-auto rounded-2xl border border-slate-200/90 bg-white shadow-2xs transition-[width] ${
                 isResizingChat ? 'transition-none select-none' : 'duration-75'
               }`}
             >
@@ -6169,66 +6169,68 @@ export function AiDesignWorkspace() {
               </details>
 
               <h3 className="mx-3 mt-2 shrink-0 text-[11px] font-extrabold uppercase tracking-wide text-slate-500">
-                Trao đổi với Trợ lý
+              Trao đổi với Trợ lý
               </h3>
 
               {/* Interactive Branch-Filtered Chat Thread + In-Thread Prompt Card (Phương án C) */}
-              <StudioChatThread
-                chatThreadRef={chatThreadRef}
-                chatMessages={currentProject?.chatMessages || []}
-                versions={currentProject?.assetVersions || []}
-                currentVersion={currentVersion}
-                versionImageUrl={versionImageUrl || null}
-                sitePhotoUrl={sitePhotoUrl || null}
-                selectedPhotoName={selectedPhoto?.name ?? null}
-                viewMode={viewMode}
-                statelessBranchingEnabled={statelessBranchingEnabled}
-                skippedVersionNumbers={
-                  currentVersion && currentProject
-                    ? currentProject.assetVersions
-                        .filter((v) => v.versionNumber > currentVersion.versionNumber)
-                        .map((v) => v.versionNumber)
-                    : []
-                }
-                aspectRatio={paramForm.aspectRatio}
-                bannerWidthPx={paramForm.bannerWidthPx}
-                bannerHeightPx={paramForm.bannerHeightPx}
-                submitting={submitting}
-                canUseAiService={canUseAiService}
-                preparingPreview={preparingPreview}
-                pendingUserPrompt={pendingUserPrompt}
-                pendingPromptPreview={pendingPromptPreview}
-                editableRefinedPrompt={editableRefinedPrompt}
-                onChangeEditableRefinedPrompt={setEditableRefinedPrompt}
-                previewQuality={previewQuality}
-                onChangePreviewQuality={setPreviewQuality}
-                onCancelPromptPreview={() => setPendingPromptPreview(null)}
-                onApproveAndRender={() => {
-                  setChatQuality(previewQuality);
-                  void executeChatSubmit(editableRefinedPrompt, true, {
-                    bypassPromptPreview: true,
-                    overrideQuality: previewQuality,
-                    promptApproved: true,
-                  });
-                }}
-                onPromptChange={handlePromptChange}
-                onExecuteChatSubmit={(txt, force) => void executeChatSubmit(txt, force)}
-                onSelectVersion={(ver) => {
-                  setSelectedVersionId(ver.id);
-                  setShowHandles(false);
-                  setViewMode('result');
-                }}
-                onSaveFinishedVersion={(ver) => {
-                  setSelectedVersionId(ver.id);
-                  void handleSaveFinished(ver);
-                }}
-              />
+              <div className="flex flex-col">
+                <StudioChatThread
+                  chatThreadRef={chatThreadRef}
+                  chatMessages={currentProject?.chatMessages || []}
+                  versions={currentProject?.assetVersions || []}
+                  currentVersion={currentVersion}
+                  versionImageUrl={versionImageUrl || null}
+                  sitePhotoUrl={sitePhotoUrl || null}
+                  selectedPhotoName={selectedPhoto?.name ?? null}
+                  viewMode={viewMode}
+                  statelessBranchingEnabled={statelessBranchingEnabled}
+                  skippedVersionNumbers={
+                    currentVersion && currentProject
+                      ? currentProject.assetVersions
+                          .filter((v) => v.versionNumber > currentVersion.versionNumber)
+                          .map((v) => v.versionNumber)
+                      : []
+                  }
+                  aspectRatio={paramForm.aspectRatio}
+                  bannerWidthPx={paramForm.bannerWidthPx}
+                  bannerHeightPx={paramForm.bannerHeightPx}
+                  submitting={submitting}
+                  canUseAiService={canUseAiService}
+                  preparingPreview={preparingPreview}
+                  pendingUserPrompt={pendingUserPrompt}
+                  pendingPromptPreview={pendingPromptPreview}
+                  editableRefinedPrompt={editableRefinedPrompt}
+                  onChangeEditableRefinedPrompt={setEditableRefinedPrompt}
+                  previewQuality={previewQuality}
+                  onChangePreviewQuality={setPreviewQuality}
+                  onCancelPromptPreview={() => setPendingPromptPreview(null)}
+                  onApproveAndRender={() => {
+                    setChatQuality(previewQuality);
+                    void executeChatSubmit(editableRefinedPrompt, true, {
+                      bypassPromptPreview: true,
+                      overrideQuality: previewQuality,
+                      promptApproved: true,
+                    });
+                  }}
+                  onPromptChange={handlePromptChange}
+                  onExecuteChatSubmit={(txt, force) => void executeChatSubmit(txt, force)}
+                  onSelectVersion={(ver) => {
+                    setSelectedVersionId(ver.id);
+                    setShowHandles(false);
+                    setViewMode('result');
+                  }}
+                  onSaveFinishedVersion={(ver) => {
+                    setSelectedVersionId(ver.id);
+                    void handleSaveFinished(ver);
+                  }}
+                />
+              </div>
 
-              <details className="mx-2 shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+              <details className="mx-2 my-1 shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5">
                 <summary className="cursor-pointer text-xs font-bold text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
                   Thuộc tính phiên bản
                 </summary>
-                <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]">
+                <dl className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
                   {currentVersion ? (
                     <>
                       <div>

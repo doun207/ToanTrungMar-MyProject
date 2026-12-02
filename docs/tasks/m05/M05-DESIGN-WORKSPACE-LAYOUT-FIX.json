@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "M05-DESIGN-WORKSPACE-LAYOUT-FIX",
+  "status": "blocked",
+  "modules": ["05-ai-design"],
+  "title": "Sửa tràn và cắt chữ trong Studio M05",
+  "goal": "Điều chỉnh flex/overflow của panel Trợ lý và bố cục ngữ cảnh nhập chat; rà soát bố cục /design ở các breakpoint desktop và mobile.",
+  "acceptanceCriteria": [
+    "Vùng hội thoại trong panel phải có chiều cao flex được giới hạn, cuộn độc lập và không bị Thuộc tính phiên bản hoặc ô nhập chat che nội dung.",
+    "Nhãn Phiên bản đang chỉnh sửa và nút Chỉ dùng bản này hiển thị rõ, không cắt chữ hoặc rớt dòng ở desktop 1366px/1440px và màn hình nhỏ.",
+    "Các vùng chính của /design giữ được bố cục responsive, không tràn hoặc chồng lấp theo kiểm tra trực quan khả dụng.",
+    "npm run typecheck thành công."
+  ],
+  "allowedSharedPaths": [],
+  "readWhenNeeded": [
+    "docs/modules/05-ai-design.md",
+    "docs/UI_GUIDELINES.md"
+  ],
+  "notes": "Đã sửa code và typecheck; kiểm tra trực quan bị chặn vì /design chuyển hướng đến đăng nhập. Task chỉ sửa bố cục UI Module 05, không đổi API, dữ liệu, quyền hoặc luồng nghiệp vụ."
+}

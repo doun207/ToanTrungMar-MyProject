@@ -67,10 +67,6 @@ function stripRawCommandPrefix(text: string): {
   return { tag: null, cleanText: text.trim() };
 }
 
-/**
- * Walks parentVersionId / sourceVersionId from activeVer back to root so we know
- * the exact version lineage belonging to the currently selected branch (e.g., R4 ← R2 ← R1, skipping R3).
- */
 function computeActiveLineageVersionNumbers(
   versions: DesignAssetVersionItemDto[],
   activeVer: DesignAssetVersionItemDto | null
@@ -143,8 +139,7 @@ export const StudioChatThread = React.memo(function StudioChatThread({
     [versions, currentVersion, viewMode]
   );
 
-  // Pair abandoned sibling-branch messages (e.g. R3 + its user prompt) so active_branch hides them cleanly
-  const { displayedMessages, hiddenBranchCount, hiddenVersionNumbers } = useMemo(() => {
+  const { displayedMessages, hiddenBranchCount } = useMemo(() => {
     if (
       historyFilterMode === 'all' ||
       !activeLineageSet ||
@@ -154,12 +149,10 @@ export const StudioChatThread = React.memo(function StudioChatThread({
       return {
         displayedMessages: visibleRawMessages,
         hiddenBranchCount: 0,
-        hiddenVersionNumbers: [] as number[],
       };
     }
 
     const hiddenIndices = new Set<number>();
-    const hiddenVers = new Set<number>();
 
     for (let i = 0; i < visibleRawMessages.length; i++) {
       const m = visibleRawMessages[i];
@@ -174,7 +167,6 @@ export const StudioChatThread = React.memo(function StudioChatThread({
       const verNum = matched?.versionNumber ?? m.versionNumber ?? null;
       if (verNum !== null && !activeLineageSet.has(verNum)) {
         hiddenIndices.add(i);
-        hiddenVers.add(verNum);
         if (i > 0 && visibleRawMessages[i - 1].role === 'user') {
           hiddenIndices.add(i - 1);
         }
@@ -184,7 +176,6 @@ export const StudioChatThread = React.memo(function StudioChatThread({
     return {
       displayedMessages: visibleRawMessages.filter((_, idx) => !hiddenIndices.has(idx)),
       hiddenBranchCount: hiddenIndices.size,
-      hiddenVersionNumbers: [...hiddenVers].sort((a, b) => a - b),
     };
   }, [visibleRawMessages, historyFilterMode, activeLineageSet, versions]);
 
@@ -202,16 +193,15 @@ export const StudioChatThread = React.memo(function StudioChatThread({
   return (
     <div
       ref={chatThreadRef}
-      className="flex-1 min-h-0 space-y-3 overflow-y-auto px-3.5 py-3 text-[13px] bg-slate-50/50"
+    className="space-y-3 px-3.5 py-3 text-[13px] bg-slate-50/50"
     >
-      {/* Filter messages by the selected version or show the full conversation. */}
       {versions.length > 0 && (visibleRawMessages.length > 0 || skippedVersionNumbers.length > 0) && (
-        <div className="sticky top-0 z-10 -mx-1 flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white/95 px-2.5 py-1.5 text-[11px] shadow-2xs backdrop-blur-sm">
-          <div className="inline-flex items-center rounded-lg bg-slate-100 p-0.5 font-bold">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-100 bg-white p-1.5 rounded-xl">
+          <div className="inline-flex max-w-full flex-wrap items-center rounded-lg bg-slate-100 p-0.5 font-bold">
             <button
               type="button"
               onClick={() => setHistoryFilterMode('active_branch')}
-              className={`rounded-md px-2 py-0.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+              className={`shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                 historyFilterMode === 'active_branch'
                   ? 'bg-white text-indigo-700 shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -224,7 +214,7 @@ export const StudioChatThread = React.memo(function StudioChatThread({
             <button
               type="button"
               onClick={() => setHistoryFilterMode('all')}
-              className={`rounded-md px-2 py-0.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+              className={`shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                 historyFilterMode === 'all'
                   ? 'bg-white text-slate-900 shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -238,7 +228,7 @@ export const StudioChatThread = React.memo(function StudioChatThread({
             <button
               type="button"
               onClick={() => setHistoryFilterMode('all')}
-              className="truncate text-[10.5px] font-semibold text-emerald-700 hover:underline"
+              className="max-w-full break-words text-[10.5px] font-semibold text-emerald-700 hover:underline"
               title="Bấm để xem cả các tin thuộc nhánh đã bỏ qua"
             >
               Đã ẩn các tin nhắn thuộc phiên bản khác
@@ -247,7 +237,6 @@ export const StudioChatThread = React.memo(function StudioChatThread({
         </div>
       )}
 
-      {/* Quick Starters when empty */}
       {isEmptyThread && (
         <div className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs">
           <div className="text-xs font-extrabold text-slate-900">
@@ -292,7 +281,6 @@ export const StudioChatThread = React.memo(function StudioChatThread({
         </div>
       )}
 
-      {/* Clean Message Bubbles */}
       {displayedMessages.map((msg) => {
         const isUser = msg.role === 'user';
         const isImageReply =
@@ -408,7 +396,6 @@ export const StudioChatThread = React.memo(function StudioChatThread({
           );
         }
 
-        // Conversational AI reply
         const suggestedCmd = msg.suggestedTaoAnhPrompt?.trim() || '';
         const { cleanText: cleanSuggested, tag: suggestedTag } = stripRawCommandPrefix(suggestedCmd);
 
@@ -453,7 +440,6 @@ export const StudioChatThread = React.memo(function StudioChatThread({
         );
       })}
 
-      {/* Visual Stateless Branch Divider (Phương án 2) */}
       {viewMode === 'result' && currentVersion && statelessBranchingEnabled && (
         <div className="flex items-center gap-2 py-1 text-[10.5px] font-bold text-emerald-700">
           <div className="h-px flex-1 bg-emerald-200" />
@@ -469,7 +455,6 @@ export const StudioChatThread = React.memo(function StudioChatThread({
         </div>
       )}
 
-      {/* Preparing Step-1 Language Preview Indicator */}
       {preparingPreview && (
         <div className="flex items-center gap-2 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs font-bold text-indigo-900">
           <RefreshCw className="h-3.5 w-3.5 animate-spin text-indigo-600" />
@@ -477,7 +462,6 @@ export const StudioChatThread = React.memo(function StudioChatThread({
         </div>
       )}
 
-      {/* Interactive Step-2 Prompt Proposal Card INSIDE Thread (Phương án 1) */}
       {pendingPromptPreview && (
         <div className="space-y-2">
           <div className="flex justify-end">
@@ -510,7 +494,6 @@ export const StudioChatThread = React.memo(function StudioChatThread({
               </span>
             </div>
 
-            {/* Source Thumbnail + Savings Summary */}
             <div className="flex items-center gap-2.5 rounded-xl border border-slate-200/90 bg-slate-50/80 p-2">
               <div className="h-[34px] w-[46px] shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-900 flex items-center justify-center">
                 {previewThumbUrl ? (
@@ -631,7 +614,6 @@ export const StudioChatThread = React.memo(function StudioChatThread({
         </div>
       )}
 
-      {/* Optimistic Rendering Indicator */}
       {pendingUserPrompt && (
         <>
           <div className="flex justify-end">

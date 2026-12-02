@@ -1,6 +1,5 @@
-import React from 'react';
-import { AiDesignPreview } from '@/modules/05-ai-design/AiDesignPreview';
+import Module05MarketingStudio from "@/modules/05-ai-design/Module05MarketingStudio";
 
-export default function AiDesignPreviewPage() {
-  return <AiDesignPreview />;
+export default function DesignPreviewPage() {
+  return <Module05MarketingStudio />;
 }

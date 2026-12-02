@@ -91,7 +91,7 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
     <div className="shrink-0 border-t border-slate-200/90 bg-white px-3 py-2.5 space-y-2">
       {/* 1 Ultra-Slim Context & Mode Bar */}
       <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-        <div className="flex min-w-0 items-center gap-1.5">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
           <div className="h-[20px] w-[28px] shrink-0 overflow-hidden rounded border border-slate-200 bg-slate-900 flex items-center justify-center">
             {anchorThumbUrl ? (
               <img
@@ -103,9 +103,16 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
               <ImageIcon className="h-3 w-3 text-slate-400" />
             )}
           </div>
-          <span className="truncate font-bold text-slate-800 max-w-[125px]">
+          <span
+            className="min-w-0 max-w-[125px] truncate font-bold text-slate-800"
+            title={
+              isEditingVersion
+                ? `Đang dùng Phiên bản thứ ${currentVersionNumber} làm ảnh chỉnh sửa`
+                : selectedPhoto?.name || 'Ảnh gốc'
+            }
+          >
             {isEditingVersion
-              ? `Đang dùng Phiên bản thứ ${currentVersionNumber} làm ảnh chỉnh sửa`
+              ? `Phiên bản thứ ${currentVersionNumber}`
               : selectedPhoto?.name || 'Ảnh gốc'}
           </span>
 
@@ -115,7 +122,7 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
               data-testid="toggle-stateless-branching-btn"
               onClick={onToggleStatelessBranching}
               title="Chọn chỉ dùng ảnh đang chọn hoặc kết hợp thêm trao đổi trước đó."
-              className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-bold transition ${
+              className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[10px] font-bold transition ${
                 statelessBranchingEnabled
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                   : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
@@ -129,7 +136,7 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
           <button
             type="button"
             onClick={onClickAddProductPhoto}
-            className="inline-flex items-center gap-0.5 rounded-md border border-purple-200 bg-purple-50/60 px-1.5 py-0.5 text-[10px] font-bold text-[#6D28D9] hover:bg-purple-100 transition"
+            className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-md border border-purple-200 bg-purple-50/60 px-1.5 py-0.5 text-[10px] font-bold text-[#6D28D9] hover:bg-purple-100 transition"
             title="Đính kèm ảnh sản phẩm Công ty"
           >
             <Plus className="h-2.5 w-2.5" />
@@ -137,7 +144,7 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
           </button>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           <button
             type="button"
             data-testid="toggle-prompt-approval-btn"

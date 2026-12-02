@@ -32,3 +32,10 @@ Cập nhật: 01/12/2026 · Nhóm 5 · Nhánh hiện tại: `feat/m05-task3-ui`
 - `npm run check:scope -- --task docs/tasks/m05/M05-TASK3-STEP2.json` — FAIL duy nhất do `package-lock.json` dirty từ trước task; giữ nguyên, không chỉnh file này. Checker không báo file M05 nào khác ngoài phạm vi.
 - Chưa xác nhận trực quan sau đăng nhập trong phiên này; không khẳng định giao diện đã chạy trên trình duyệt.
 - Việc tiếp theo: đăng nhập bằng tài khoản có `AI_DESIGN`/`SYSTEM_USER_ADMIN` để kiểm tra các quyền và bố cục trên desktop, tablet, màn hình nhỏ.
+
+## Sửa bố cục responsive Studio
+
+- Thêm `min-h-0` cho panel Trợ lý để vùng hội thoại cuộn trong giới hạn; bộ lọc lịch sử giữ nguyên chữ và được phép xuống hàng.
+- Rút gọn nhãn ảnh chỉnh sửa thành tên Phiên bản, giữ chú giải đầy đủ khi rê chuột; khóa nút chọn ngữ cảnh không xuống dòng.
+- `npm run typecheck`, `npm run check:docs` và `git diff --check` — PASS. `check:scope` — PASS khi task ở trạng thái `ready`; sau đó task được đánh dấu blocked vì chưa thể xác nhận trực quan.
+- Mở `/design` trên trình duyệt hiện có nhưng bị chuyển đến `/login?next=%2Fdesign`; kiểm tra trực quan desktop/mobile chưa chạy. Task: [M05-DESIGN-WORKSPACE-LAYOUT-FIX.json](../tasks/m05/M05-DESIGN-WORKSPACE-LAYOUT-FIX.json), đang blocked chờ xác nhận trực quan sau đăng nhập.
