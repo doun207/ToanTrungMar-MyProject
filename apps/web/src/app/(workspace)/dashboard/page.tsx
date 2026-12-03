@@ -23,7 +23,6 @@ import {
   FolderOpen,
   Globe,
   Megaphone,
-  PieChart,
   Plus,
   RefreshCw,
   Send,
@@ -50,7 +49,6 @@ import {
 
 import { DashboardWebsitesAndActivitySection } from './DashboardWebsitesAndActivitySection';
 import {
-  DONUT_COLORS,
   buildDashboardApiPath,
   getActivityDotColor,
   getSlaAccentBar,
@@ -399,34 +397,6 @@ export default function DashboardPage() {
     return { W, H, padL, padR, padT, padB, innerH, maxV, gridTicks, pts, linePath, areaPath };
   }, [chartPoints]);
 
-  // Biểu đồ vòng Donut tỷ trọng nguồn Lead (byChannel)
-  const channelDonut = useMemo(() => {
-    const raw = (report?.byChannel || []).filter((c) => c.count > 0);
-    const total = raw.reduce((s, c) => s + c.count, 0);
-    if (total === 0) return { total: 0, slices: [] as Array<{ label: string; count: number; pct: number; color: string; dashArray: string; dashOffset: number }> };
-    const top = raw.slice(0, 5);
-    const restCount = raw.slice(5).reduce((s, c) => s + c.count, 0);
-    const merged = restCount > 0 ? [...top, { channel: 'other', label: 'Kênh khác', count: restCount }] : top;
-    const r = 44;
-    const circ = 2 * Math.PI * r;
-    let offset = 0;
-    const slices = merged.map((c, idx) => {
-      const frac = c.count / total;
-      const len = frac * circ;
-      const slice = {
-        label: c.label,
-        count: c.count,
-        pct: Math.round(frac * 100),
-        color: DONUT_COLORS[idx % DONUT_COLORS.length],
-        dashArray: `${Math.max(2, len - 1.5)} ${circ}`,
-        dashOffset: -offset,
-      };
-      offset += len;
-      return slice;
-    });
-    return { total, slices };
-  }, [report?.byChannel]);
-
   const funnelStages = useMemo(() => {
     const ov = report?.overview;
     if (!ov) return [];
@@ -724,7 +694,7 @@ export default function DashboardPage() {
           </div>
         </Link>
 
-        {/* KPI 4: Thiết kế AI 3D & Banner */}
+        {/* KPI 4: Thiết kế AI 3D & Báo giá chưa có thiết kế */}
         <Link
           href={canViewDesign ? '/design' : `/reports?${scopeQueryForLinks}`}
           className="group rounded-2xl bg-white border border-slate-200/75 hover:border-[#1E3A8A]/35 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-[0_8px_24px_-8px_rgba(15,39,92,0.12)] transition-all flex flex-col justify-between gap-3"
@@ -748,15 +718,25 @@ export default function DashboardPage() {
               Chờ {report?.designSummary?.pendingCount ?? 0}
             </span>
           </div>
-          <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>
-              Hoàn tất{' '}
-              <strong className="text-slate-800">
+          <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-500">
+            <span className="truncate">
+              Báo giá chưa có TK:{' '}
+              <strong
+                className={
+                  (personal?.quotingWithoutDesignCount ?? 0) > 0
+                    ? 'text-amber-700 tabular-nums'
+                    : 'text-slate-800 tabular-nums'
+                }
+              >
+                {personal?.quotingWithoutDesignCount ?? 0}
+              </strong>
+              {' · '}
+              Xong{' '}
+              <strong className="text-slate-800 tabular-nums">
                 {(report?.designSummary?.completed3dCount ?? 0) + (report?.designSummary?.completedBannerCount ?? 0)}
-              </strong>{' '}
-              bản vẽ
+              </strong>
             </span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-violet-600 transition" />
+            <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-violet-600 transition shrink-0" />
           </div>
         </Link>
       </section>
@@ -1153,13 +1133,13 @@ export default function DashboardPage() {
       </div>
 
       {/* ===================================================================== */}
-      {/* TẦNG 3A: BIỂU ĐỒ TƯƠNG TÁC + PHỄU CHUYỂN ĐỔI (7/12) & DONUT NGUỒN (5/12) */}
+      {/* TẦNG 3A: BIỂU ĐỒ TƯƠNG TÁC + PHỄU CHUYỂN ĐỔI (12/12)                  */}
       {/* ===================================================================== */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
-        {/* TRÁI (7/12): Biểu đồ Lead theo ngày có hover tooltip + Thanh phễu chuyển đổi */}
+        {/* Biểu đồ Lead theo ngày có hover tooltip + Thanh phễu chuyển đổi */}
         <section
           aria-labelledby="analytics-trend-heading"
-          className="xl:col-span-7 rounded-2xl bg-white border border-slate-200/75 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col justify-between gap-4"
+          className="xl:col-span-12 rounded-2xl bg-white border border-slate-200/75 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col justify-between gap-4"
         >
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -1320,79 +1300,6 @@ export default function DashboardPage() {
                     <span className="text-[11px]">{st.label}</span>
                     <strong className="text-xs font-bold text-slate-900 tabular-nums">{st.count}</strong>
                   </Link>
-                ))}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* PHẢI (5/12): Biểu đồ vòng Donut Tỷ trọng Nguồn Lead */}
-        <section
-          aria-labelledby="channel-donut-heading"
-          className="xl:col-span-5 rounded-2xl bg-white border border-slate-200/75 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <div className="flex items-center gap-2">
-              <PieChart className="w-4 h-4 text-[#1E3A8A]" />
-              <h2 id="channel-donut-heading" className="text-sm font-bold text-slate-900">
-                Tỷ trọng nguồn Lead
-              </h2>
-            </div>
-            <Link
-              href={canViewTracking ? `/tracking?${scopeQueryForLinks}` : `/reports?${scopeQueryForLinks}`}
-              className="text-xs font-semibold text-[#1E3A8A] hover:underline"
-            >
-              Phân tích kênh →
-            </Link>
-          </div>
-
-          {channelDonut.total === 0 ? (
-            <div className="flex-1 grid place-items-center py-8 text-xs text-slate-400">
-              Chưa có dữ liệu nguồn Lead trong kỳ lọc.
-            </div>
-          ) : (
-            <div className="flex-1 flex flex-col sm:flex-row items-center gap-5 my-auto">
-              <div className="relative w-36 h-36 shrink-0">
-                <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90" role="img" aria-label="Biểu đồ tỷ trọng nguồn Lead">
-                  <circle cx="60" cy="60" r="44" fill="none" stroke="#F1F5F9" strokeWidth="14" />
-                  {channelDonut.slices.map((sl) => (
-                    <circle
-                      key={sl.label}
-                      cx="60"
-                      cy="60"
-                      r="44"
-                      fill="none"
-                      stroke={sl.color}
-                      strokeWidth="14"
-                      strokeDasharray={sl.dashArray}
-                      strokeDashoffset={sl.dashOffset}
-                      strokeLinecap="butt"
-                    />
-                  ))}
-                </svg>
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                  <span className="text-2xl font-extrabold text-slate-900 tabular-nums leading-none">
-                    {channelDonut.total}
-                  </span>
-                  <span className="text-[10px] font-medium text-slate-400 mt-1">Tổng Lead</span>
-                </div>
-              </div>
-
-              <div className="flex-1 w-full space-y-2">
-                {channelDonut.slices.map((sl) => (
-                  <div key={sl.label} className="flex items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: sl.color }}
-                      />
-                      <span className="text-slate-700 font-medium truncate">{sl.label}</span>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0 tabular-nums">
-                      <strong className="text-slate-900">{sl.count}</strong>
-                      <span className="text-[11px] text-slate-400 w-8 text-right">{sl.pct}%</span>
-                    </div>
-                  </div>
                 ))}
               </div>
             </div>

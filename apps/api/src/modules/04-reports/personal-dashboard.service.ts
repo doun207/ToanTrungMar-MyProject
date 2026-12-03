@@ -71,6 +71,7 @@ export interface PersonalDashboardDto {
   myDesignItems: PersonalDesignItemDto[];
   designCompletedRecentCount: number;
   designPendingCount: number;
+  quotingWithoutDesignCount: number;
   todayStats: {
     newLeadsToday: number;
     pendingIncomingCount: number;
@@ -162,6 +163,7 @@ export async function getPersonalDashboardData(
     newLeadsTodayCount,
     myDesignRaw,
     recentActivitiesRaw,
+    quotingWithoutDesignCount,
   ] = await Promise.all([
     canManageLeads
       ? prisma.lead.findMany({
@@ -334,6 +336,17 @@ export async function getPersonalDashboardData(
         },
       })
       : Promise.resolve([]),
+
+    canViewLeads
+      ? prisma.lead.count({
+        where: {
+          isSpam: false,
+          pipelineStatus: { in: ['quoting', 'quote_sent'] },
+          designRequests: { none: {} },
+          ...(canViewAllLeads ? {} : { assignedSalesId: user.id }),
+        },
+      })
+      : Promise.resolve(0),
   ]);
 
   const incomingHandovers: PersonalHandoverItemDto[] = incomingLeadsRaw
@@ -532,6 +545,7 @@ export async function getPersonalDashboardData(
     myDesignItems,
     designCompletedRecentCount,
     designPendingCount,
+    quotingWithoutDesignCount,
     todayStats: {
       newLeadsToday: newLeadsTodayCount,
       pendingIncomingCount: incomingHandovers.length,

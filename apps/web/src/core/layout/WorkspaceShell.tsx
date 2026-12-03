@@ -23,6 +23,7 @@ import {
   Search,
   Settings,
   Sparkles,
+  UserCheck,
   UserCircle2,
   Users,
   X,
@@ -69,6 +70,11 @@ function prefetchRouteApiData(href: string): void {
 
   if (href === '/leads') {
     prefetchApiCache('/api/v1/leads?includeSpam=true');
+    return;
+  }
+
+  if (href === '/sales') {
+    prefetchApiCache('/api/v1/sales/activity?preset=30D');
     return;
   }
 
@@ -160,6 +166,7 @@ interface IncomingHandoverLite {
 const ROUTE_REQUIRED_PERMISSION: Record<string, BaPermissionKey> = {
   '/dashboard': 'DASHBOARD_VIEW',
   '/leads': 'LEAD_VIEW_OWN',
+  '/sales': 'LEAD_VIEW_OWN',
   '/tracking': 'TRACKING_ADS_OPTIMIZE',
   '/ads': 'AI_MARKETING_SEO',
   '/reports': 'DASHBOARD_VIEW',
@@ -171,6 +178,7 @@ const ROUTE_REQUIRED_PERMISSION: Record<string, BaPermissionKey> = {
 const BREADCRUMB_LABELS: Record<string, string> = {
   '/dashboard': UI_VOCABULARY.menu.dashboard,
   '/leads': UI_VOCABULARY.menu.leads,
+  '/sales': UI_VOCABULARY.menu.sales,
   '/tracking': UI_VOCABULARY.menu.campaigns,
   '/ads': UI_VOCABULARY.menu.seo,
   '/reports': UI_VOCABULARY.menu.reports,
@@ -337,7 +345,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   // so clicking between Tổng quan / Lead / Chiến dịch / Từ khóa & SEO / Báo cáo / Thiết kế AI opens in 0ms.
   useEffect(() => {
     if (!user || typeof window === 'undefined') return;
-    const candidateRoutes = ['/dashboard', '/leads', '/tracking', '/ads', '/reports', '/design'].filter((href) => {
+    const candidateRoutes = ['/dashboard', '/leads', '/sales', '/tracking', '/ads', '/reports', '/design'].filter((href) => {
       const reqPerm = ROUTE_REQUIRED_PERMISSION[href];
       return !reqPerm || hasBaPermission(user.roleCode, reqPerm);
     });
@@ -494,6 +502,13 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       shortLabel: 'Lead',
       icon: FileSpreadsheet,
       badge: incomingHandovers.length > 0 ? incomingHandovers.length : undefined,
+      requiredPermission: 'LEAD_VIEW_OWN',
+    },
+    {
+      href: '/sales',
+      label: UI_VOCABULARY.menu.sales,
+      shortLabel: 'Kinh doanh',
+      icon: UserCheck,
       requiredPermission: 'LEAD_VIEW_OWN',
     },
     {

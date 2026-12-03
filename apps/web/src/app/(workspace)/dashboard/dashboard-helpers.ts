@@ -63,6 +63,7 @@ export interface PersonalDashboardPayload {
   myDesignItems: PersonalDesignItem[];
   designCompletedRecentCount: number;
   designPendingCount: number;
+  quotingWithoutDesignCount?: number;
   todayStats: {
     newLeadsToday: number;
     pendingIncomingCount: number;

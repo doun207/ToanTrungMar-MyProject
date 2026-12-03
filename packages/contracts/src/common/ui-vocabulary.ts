@@ -7,6 +7,7 @@ export const UI_VOCABULARY = {
   menu: {
     dashboard: 'Tổng quan',
     leads: 'Lead',
+    sales: 'Kinh doanh',
     campaigns: 'Chiến dịch',
     seo: 'Từ khóa & SEO',
     reports: 'Báo cáo',
