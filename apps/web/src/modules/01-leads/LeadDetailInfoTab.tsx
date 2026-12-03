@@ -152,8 +152,9 @@ export function LeadDetailInfoTab({
 
       {canEditSelectedLead ? (
         <form onSubmit={(e) => void onUpdateLeadInfo(e)} className="space-y-3.5">
-          {/* 1. Khối Thông tin Khách hàng & Công trình (Lưới 3 cột gọn gàng) */}
-          <div className="p-4 rounded-xl border border-slate-200/90 bg-white space-y-3">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+          {/* 1. CỘT TRÁI (6/12): Thông tin Khách hàng & Công trình */}
+          <div className="xl:col-span-6 p-4 rounded-xl border border-slate-200/90 bg-white space-y-3">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <span className="font-bold text-slate-900 text-sm">
                 1. Thông tin Khách hàng &amp; Địa điểm Công trình
@@ -163,7 +164,7 @@ export function LeadDetailInfoTab({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium text-slate-600 mb-1">
                   Số điện thoại (10 số) *
@@ -295,8 +296,8 @@ export function LeadDetailInfoTab({
             </div>
           </div>
 
-          {/* 2. Khối Sản phẩm quan tâm */}
-          <div className="p-4 rounded-xl border border-slate-200/90 bg-white space-y-3">
+          {/* 2. CỘT PHẢI (6/12): Khối Sản phẩm quan tâm & Ghi chú */}
+          <div className="xl:col-span-6 p-4 rounded-xl border border-slate-200/90 bg-white space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Layers className="w-4 h-4 text-[#1E3A8A]" />
@@ -589,6 +590,7 @@ export function LeadDetailInfoTab({
                 />
               </div>
             </div>
+          </div>
           </div>
 
           {/* Thanh Lưu cố định gọn gàng */}

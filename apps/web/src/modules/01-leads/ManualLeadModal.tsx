@@ -626,7 +626,7 @@ export function ManualLeadModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4">
-      <div className="bg-white w-full sm:max-w-4xl max-h-[90vh] rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200/80 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200">
+      <div className="bg-white w-full sm:max-w-6xl xl:max-w-[1260px] max-h-[90vh] rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200/80 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200">
         {/* Fixed Header */}
         <div className="px-6 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -795,8 +795,10 @@ export function ManualLeadModal({
             )}
           </div>
 
-          {/* Block 1: Thông tin Khách hàng & Địa điểm Công trình (Đồng bộ 100% với Hồ sơ Lead) */}
-          <div className="p-4 rounded-xl border border-slate-200/90 bg-white space-y-3">
+          {/* Bố cục ngang 2 cột: Trái (Thông tin khách hàng & Địa điểm) | Phải (Sản phẩm & Ghi chú) */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+          {/* Block 1 (CỘT TRÁI 6/12): Thông tin Khách hàng & Địa điểm Công trình */}
+          <div className="xl:col-span-6 p-4 rounded-xl border border-slate-200/90 bg-white space-y-3">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <span className="font-bold text-slate-900 text-sm">
                 1. Thông tin Khách hàng &amp; Địa điểm Công trình
@@ -1004,7 +1006,7 @@ export function ManualLeadModal({
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {/* Row 1: Số điện thoại, Người liên hệ, Email */}
               <div>
                 <label className="block text-xs font-medium text-slate-600 mb-1">
@@ -1149,8 +1151,8 @@ export function ManualLeadModal({
             </div>
           </div>
 
-          {/* Block 2: Danh mục sản phẩm & Dịch vụ khác + Ghi chú */}
-          <div className="space-y-3">
+          {/* Block 2 (CỘT PHẢI 6/12): Danh mục sản phẩm & Dịch vụ khác + Ghi chú */}
+          <div className="xl:col-span-6 space-y-3">
             <ProductCheckboxGrid
               products={products}
               selectedIds={selectedProductIds}
@@ -1186,6 +1188,7 @@ export function ManualLeadModal({
                 />
               </div>
             </div>
+          </div>
           </div>
         </form>
 

@@ -53,7 +53,7 @@ export function VietnamAddressFields({
   );
 
   return (
-    <div className="sm:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
+    <div className="col-span-full grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
       {/* 1. Tỉnh / Thành phố */}
       <div className="relative">
         <label className="block text-xs font-medium text-slate-600 mb-1 whitespace-nowrap">
@@ -232,11 +232,11 @@ export function VietnamAddressFields({
         )}
       </div>
 
-      {/* 4. Địa chỉ chi tiết (full-width thẳng hàng, không bị rớt dòng tiêu đề) */}
-      <div className="sm:col-span-3">
+      {/* 4. Địa chỉ chi tiết */}
+      <div>
         <label className="text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
           <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <span>Địa chỉ chi tiết (Số nhà, đường, thôn/ấp, KCN)</span>
+          <span>Địa chỉ chi tiết (Số nhà, đường, KCN)</span>
         </label>
         <input
           name={installationAddressName}

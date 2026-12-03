@@ -384,171 +384,177 @@ export function LeadSummaryAndRemindersBar({
         </button>
       </section>
 
-      {/* Toolbar 1 hàng: Trái (Nút quan trọng: Tạo Lead · Nhập/Xuất Excel · Danh mục SP) | Giữa (Website · Thời gian · Chế độ xem) | Phải (Cần kiểm tra · Nhắc việc) */}
-      <div className="rounded-[12px] bg-white text-slate-900 px-2.5 py-2 shadow-2xs border border-slate-200/90 flex flex-wrap 2xl:flex-nowrap items-center justify-between gap-2">
-        {/* Cụm Trái: Thao tác chính bên trái theo thói quen người dùng */}
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+      {/* Toolbar nổi bật lấy nút + Tạo Lead làm trung tâm: dưới 1024px nút + Tạo Lead chiếm trọn hàng đầu, Website & Thời gian nằm cạnh nhau ngay bên dưới */}
+      <div className="rounded-2xl bg-white text-slate-900 p-2.5 sm:p-3 shadow-sm border border-[#1E3A8A]/20 flex flex-col lg:flex-row lg:flex-wrap 2xl:flex-nowrap lg:items-center justify-between gap-2.5">
+        {/* Hàng 1 trên màn nhỏ / Cụm Trung tâm nổi bật bên trái trên Desktop */}
+        <div className="flex flex-col lg:flex-row lg:items-center gap-2 w-full lg:w-auto shrink-0">
           {canCreate && (
             <button
               type="button"
               onClick={onOpenCreateModal}
-              className="min-h-8 px-3 rounded-[10px] bg-[#0F275C] hover:bg-[#1E3A8A] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A]"
+              className="w-full lg:w-auto min-h-11 lg:min-h-10 px-5 rounded-xl bg-[#0F275C] hover:bg-[#1E3A8A] text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-md ring-2 ring-[#1E3A8A]/15 transition-all whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A]"
             >
-              <Plus aria-hidden="true" className="w-3.5 h-3.5" />
+              <Plus aria-hidden="true" className="w-4 h-4 stroke-[2.5]" />
               <span>{UI_VOCABULARY.actions.createLead}</span>
             </button>
           )}
 
-          {((user && hasBaPermission(user.roleCode, 'EXPORT_DATA')) || canCreate) && (
-            <div className="inline-flex min-h-8 items-center rounded-[10px] border border-slate-200 bg-white overflow-hidden">
-              {canCreate && (
-                <button
-                  type="button"
-                  onClick={onOpenImportModal}
-                  className="min-h-8 px-2.5 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
-                >
-                  <FolderUp aria-hidden="true" className="w-3.5 h-3.5 text-slate-500" />
-                  <span>{UI_VOCABULARY.actions.importExcel}</span>
-                </button>
-              )}
-              {user && hasBaPermission(user.roleCode, 'EXPORT_DATA') && canCreate && (
-                <span className="h-4 w-px bg-slate-200" aria-hidden="true" />
-              )}
-              {user && hasBaPermission(user.roleCode, 'EXPORT_DATA') && (
-                <a
-                  href={exportHref}
-                  className="min-h-8 px-2.5 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
-                >
-                  <Download aria-hidden="true" className="w-3.5 h-3.5 text-slate-500" />
-                  <span>{UI_VOCABULARY.actions.exportExcel}</span>
-                </a>
-              )}
-            </div>
-          )}
-
-          {user && hasBaPermission(user.roleCode, 'SYSTEM_USER_ADMIN') && (
-            <button
-              type="button"
-              onClick={onOpenProductCatalogModal}
-              className="min-h-8 px-2.5 rounded-[10px] border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[#1E3A8A] text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
-              title="Quản lý danh mục sản phẩm & thêm nhóm sản phẩm mới (Dành cho Admin)"
+          {/* Bộ lọc Website & Thời gian nằm cạnh nhau ngay dưới + Tạo Lead ở màn hình < 1024px */}
+          <div className="grid grid-cols-2 lg:flex items-center gap-2 w-full lg:w-auto shrink-0">
+            <select
+              aria-label="Lọc theo website nguồn"
+              value={sourceWebsiteFilter}
+              onChange={(e) => {
+                setSourceWebsiteFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full lg:w-auto min-h-9 lg:max-w-[185px] px-2.5 rounded-[10px] border border-slate-200 bg-white text-xs font-semibold text-slate-700 truncate focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
             >
-              <Layers aria-hidden="true" className="w-3.5 h-3.5" />
-              <span>Danh mục SP</span>
-            </button>
-          )}
+              <option value="all">Tất cả website</option>
+              <option value="toantrung.com.vn">Website Toàn Trung (toantrung.com.vn)</option>
+              <option value="bangled.vn">Chuyên trang Bảng LED (bangled.vn)</option>
+              <option value="manhinhled.net.vn">Chuyên trang Màn hình LED (manhinhled.net.vn)</option>
+              <option value="bangdientu.com.vn">Chuyên trang Bảng điện tử (bangdientu.com.vn)</option>
+              <option value="__unresolved__">Chưa xác định website</option>
+            </select>
 
-          {user?.roleCode === 'SALES' && (
-            <button
-              type="button"
-              onClick={() => void onToggleReceivingStatus()}
-              className={`min-h-8 px-2 rounded-[10px] border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
-                isReceivingLeads
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  : 'bg-slate-100 border-slate-200 text-slate-600'
-              }`}
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  isReceivingLeads ? 'bg-emerald-500' : 'bg-slate-400'
-                }`}
+            <div className="w-full lg:w-auto [&>*]:w-full lg:[&>*]:w-auto">
+              <StandardDateRangeDropdown
+                preset={dateRangePreset}
+                customStartDate={customStartDate}
+                customEndDate={customEndDate}
+                onChangePreset={(p) => {
+                  setDateRangePreset(p);
+                  setCustomStartDate('');
+                  setCustomEndDate('');
+                  setCurrentPage(1);
+                }}
+                onChangeCustomRange={(start, end) => {
+                  setCustomStartDate(start);
+                  setCustomEndDate(end);
+                  if (start || end) {
+                    setDateRangePreset('CUSTOM');
+                  }
+                  setCurrentPage(1);
+                }}
+                include90Days={true}
+                size="sm"
               />
-              <span>{isReceivingLeads ? 'Đang nhận' : 'Tạm ngưng'}</span>
-            </button>
-          )}
-        </div>
-
-        {/* Cụm Giữa: Bộ lọc phạm vi & Chế độ xem (Danh sách / Duyệt nhanh — đã bỏ Kanban) */}
-        <div className="flex flex-wrap 2xl:flex-nowrap items-center gap-1.5 shrink-0">
-          <select
-            aria-label="Lọc theo website nguồn"
-            value={sourceWebsiteFilter}
-            onChange={(e) => {
-              setSourceWebsiteFilter(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="min-h-8 max-w-[146px] 2xl:max-w-[185px] px-2 rounded-[10px] border border-slate-200 bg-white text-xs font-semibold text-slate-700 truncate focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
-          >
-            <option value="all">Tất cả website</option>
-            <option value="toantrung.com.vn">Website Toàn Trung (toantrung.com.vn)</option>
-            <option value="bangled.vn">Chuyên trang Bảng LED (bangled.vn)</option>
-            <option value="manhinhled.net.vn">Chuyên trang Màn hình LED (manhinhled.net.vn)</option>
-            <option value="bangdientu.com.vn">Chuyên trang Bảng điện tử (bangdientu.com.vn)</option>
-            <option value="__unresolved__">Chưa xác định website</option>
-          </select>
-
-          <StandardDateRangeDropdown
-            preset={dateRangePreset}
-            customStartDate={customStartDate}
-            customEndDate={customEndDate}
-            onChangePreset={(p) => {
-              setDateRangePreset(p);
-              setCustomStartDate('');
-              setCustomEndDate('');
-              setCurrentPage(1);
-            }}
-            onChangeCustomRange={(start, end) => {
-              setCustomStartDate(start);
-              setCustomEndDate(end);
-              if (start || end) {
-                setDateRangePreset('CUSTOM');
-              }
-              setCurrentPage(1);
-            }}
-            include90Days={true}
-            size="sm"
-          />
-
-          {/* Danh sách / Duyệt nhanh */}
-          <div className="inline-flex rounded-[10px] border border-slate-200 bg-slate-100 p-0.5 shrink-0">
-            <button
-              type="button"
-              aria-pressed={viewMode === 'table' && reminderFilter === 'none'}
-              onClick={() => {
-                setViewMode('table');
-                setReminderFilter('none');
-                try {
-                  window.localStorage.setItem('toantrung_leads_view_mode', 'table');
-                } catch {
-                  // ignore storage errors
-                }
-              }}
-              className={`min-h-7 px-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition ${
-                viewMode === 'table' && reminderFilter === 'none'
-                  ? 'bg-white text-[#0F275C] shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Table2 aria-hidden="true" className="w-3.5 h-3.5" />
-              <span>Danh sách</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={viewMode === 'split'}
-              onClick={() => {
-                setViewMode('split');
-                setReminderFilter('none');
-                try {
-                  window.localStorage.setItem('toantrung_leads_view_mode', 'split');
-                } catch {
-                  // ignore storage errors
-                }
-              }}
-              title="Duyệt nhanh 2 cột (Hỗ trợ phím mũi tên ↑/↓)"
-              className={`hidden lg:inline-flex min-h-7 px-2 rounded-lg text-xs font-semibold items-center gap-1 transition ${
-                viewMode === 'split'
-                  ? 'bg-white text-[#0F275C] shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Columns2 aria-hidden="true" className="w-3.5 h-3.5" />
-              <span>Duyệt nhanh</span>
-            </button>
+            </div>
           </div>
         </div>
 
-        {/* Cụm Phải: Cần kiểm tra + Nhắc việc */}
-        <div className="flex items-center gap-1.5 min-w-0">
+        {/* Hàng 2 / Cụm chế độ xem + Nhập/Xuất Excel + Cảnh báo */}
+        <div className="flex flex-wrap items-center justify-between lg:justify-end gap-1.5 flex-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* Danh sách / Duyệt nhanh */}
+            <div className="inline-flex rounded-[10px] border border-slate-200 bg-slate-100 p-0.5 shrink-0">
+              <button
+                type="button"
+                aria-pressed={viewMode === 'table' && reminderFilter === 'none'}
+                onClick={() => {
+                  setViewMode('table');
+                  setReminderFilter('none');
+                  try {
+                    window.localStorage.setItem('toantrung_leads_view_mode', 'table');
+                  } catch {
+                    // ignore storage errors
+                  }
+                }}
+                className={`min-h-7 px-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition ${
+                  viewMode === 'table' && reminderFilter === 'none'
+                    ? 'bg-white text-[#0F275C] shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Table2 aria-hidden="true" className="w-3.5 h-3.5" />
+                <span>Danh sách</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === 'split'}
+                onClick={() => {
+                  setViewMode('split');
+                  setReminderFilter('none');
+                  try {
+                    window.localStorage.setItem('toantrung_leads_view_mode', 'split');
+                  } catch {
+                    // ignore storage errors
+                  }
+                }}
+                title="Duyệt nhanh 2 cột (Hỗ trợ phím mũi tên ↑/↓)"
+                className={`hidden lg:inline-flex min-h-7 px-2 rounded-lg text-xs font-semibold items-center gap-1 transition ${
+                  viewMode === 'split'
+                    ? 'bg-white text-[#0F275C] shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Columns2 aria-hidden="true" className="w-3.5 h-3.5" />
+                <span>Duyệt nhanh</span>
+              </button>
+            </div>
+
+            {((user && hasBaPermission(user.roleCode, 'EXPORT_DATA')) || canCreate) && (
+              <div className="inline-flex min-h-8 items-center rounded-[10px] border border-slate-200 bg-white overflow-hidden">
+                {canCreate && (
+                  <button
+                    type="button"
+                    onClick={onOpenImportModal}
+                    className="min-h-8 px-2.5 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                  >
+                    <FolderUp aria-hidden="true" className="w-3.5 h-3.5 text-slate-500" />
+                    <span>{UI_VOCABULARY.actions.importExcel}</span>
+                  </button>
+                )}
+                {user && hasBaPermission(user.roleCode, 'EXPORT_DATA') && canCreate && (
+                  <span className="h-4 w-px bg-slate-200" aria-hidden="true" />
+                )}
+                {user && hasBaPermission(user.roleCode, 'EXPORT_DATA') && (
+                  <a
+                    href={exportHref}
+                    className="min-h-8 px-2.5 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                  >
+                    <Download aria-hidden="true" className="w-3.5 h-3.5 text-slate-500" />
+                    <span>{UI_VOCABULARY.actions.exportExcel}</span>
+                  </a>
+                )}
+              </div>
+            )}
+
+            {user && hasBaPermission(user.roleCode, 'SYSTEM_USER_ADMIN') && (
+              <button
+                type="button"
+                onClick={onOpenProductCatalogModal}
+                className="min-h-8 px-2.5 rounded-[10px] border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[#1E3A8A] text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                title="Quản lý danh mục sản phẩm & thêm nhóm sản phẩm mới (Dành cho Admin)"
+              >
+                <Layers aria-hidden="true" className="w-3.5 h-3.5" />
+                <span>Danh mục SP</span>
+              </button>
+            )}
+
+            {user?.roleCode === 'SALES' && (
+              <button
+                type="button"
+                onClick={() => void onToggleReceivingStatus()}
+                className={`min-h-8 px-2 rounded-[10px] border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                  isReceivingLeads
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-slate-100 border-slate-200 text-slate-600'
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    isReceivingLeads ? 'bg-emerald-500' : 'bg-slate-400'
+                  }`}
+                />
+                <span>{isReceivingLeads ? 'Đang nhận' : 'Tạm ngưng'}</span>
+              </button>
+            )}
+          </div>
+
+          {/* Cụm Phải: Cần kiểm tra + Nhắc việc */}
+          <div className="flex items-center gap-1.5 min-w-0">
           {searchQuery && (
             <button
               type="button"
@@ -693,6 +699,7 @@ export function LeadSummaryAndRemindersBar({
               <span>Đặt lại bộ lọc</span>
             </button>
           )}
+          </div>
         </div>
       </div>
 
