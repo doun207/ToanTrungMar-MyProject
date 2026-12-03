@@ -10,7 +10,6 @@ import {
   Pencil,
   RefreshCw,
   ShieldAlert,
-  Star,
   UserCheck,
 } from 'lucide-react';
 import {
@@ -93,8 +92,8 @@ export function LeadDetailPipelineTab({
 }: LeadDetailPipelineTabProps) {
   return (
     <div className="space-y-4 text-xs sm:text-sm">
-      {/* Thanh thông tin tóm tắt 4 cột trên cùng */}
-      <div className="p-3.5 rounded-2xl border border-slate-200 bg-white grid grid-cols-2 lg:grid-cols-4 gap-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 shadow-2xs">
+      {/* Thanh thông tin tóm tắt 3 cột gọn trên cùng (đã bỏ Mức độ ưu tiên theo phản hồi công ty) */}
+      <div className="p-3.5 rounded-2xl border border-slate-200 bg-white grid grid-cols-1 sm:grid-cols-3 gap-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 shadow-2xs">
         <div className="flex items-center gap-2.5 pr-2">
           <span className="w-9 h-9 rounded-full bg-blue-50 border border-blue-100 text-[#1E3A8A] grid place-items-center shrink-0">
             <UserCheck className="w-4 h-4" />
@@ -125,7 +124,7 @@ export function LeadDetailPipelineTab({
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 lg:pl-3 pt-2 lg:pt-0">
+        <div className="flex items-center gap-2.5 sm:pl-3 pt-2 sm:pt-0">
           <span className="w-9 h-9 rounded-full bg-slate-100 border border-slate-200 text-slate-700 grid place-items-center shrink-0">
             <Calendar className="w-4 h-4" />
           </span>
@@ -144,35 +143,11 @@ export function LeadDetailPipelineTab({
             </strong>
           </div>
         </div>
-
-        <div className="flex items-center gap-2.5 sm:pl-3 pt-2 lg:pt-0">
-          <span className="w-9 h-9 rounded-full bg-amber-50 border border-amber-200 text-amber-600 grid place-items-center shrink-0">
-            <Star className="w-4 h-4" />
-          </span>
-          <div className="min-w-0">
-            <span className="text-[11px] text-slate-500 block mb-0.5">Mức độ ưu tiên</span>
-            <span
-              className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                selectedLead.projectName ||
-                selectedLead.companyName ||
-                selectedFraud.duplicateScenario === 'SCENARIO_2_WON_RETURNING'
-                  ? 'bg-rose-50 border border-rose-200 text-rose-700'
-                  : 'bg-blue-50 border border-blue-200 text-[#1E3A8A]'
-              }`}
-            >
-              {selectedLead.projectName ||
-              selectedLead.companyName ||
-              selectedFraud.duplicateScenario === 'SCENARIO_2_WON_RETURNING'
-                ? 'Cao'
-                : 'Tiêu chuẩn'}
-            </span>
-          </div>
-        </div>
       </div>
 
-      {/* Lưới 2x2: Tiến độ Pipeline | Chuyển giao NVKD | Kiểm soát rủi ro */}
+      {/* Bố cục cân đối 2 cột: Cột trái (Tiến độ Pipeline + Chuyển giao NVKD) | Cột phải (Kiểm soát rủi ro) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* CỘT TRÁI (7/12): Tiến độ Pipeline + Kiểm soát rủi ro */}
+        {/* CỘT TRÁI (7/12): Tiến độ Pipeline + Chuyển giao NVKD */}
         <div className="lg:col-span-7 space-y-4">
           {/* 1. Tiến độ Pipeline với thanh 5 bước trực quan */}
           <form
@@ -345,7 +320,82 @@ export function LeadDetailPipelineTab({
             ) : null}
           </form>
 
-          {/* 3. Kiểm soát rủi ro (Cảnh báo nghi dò giá + Đánh dấu Spam) */}
+          {/* 2. Chuyển giao Nhân viên kinh doanh (cột trái dưới Pipeline) */}
+          {canReassign && (
+            <form
+              onSubmit={(e) => void onReassignSales(e)}
+              className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 space-y-3.5 shadow-2xs"
+            >
+              <p className="font-bold text-slate-900 flex items-center gap-2 text-sm sm:text-base">
+                <ArrowRightLeft className="w-4 h-4 text-[#1E3A8A]" />
+                <span>Chuyển giao Nhân viên kinh doanh</span>
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Lý do chuyển <span className="text-rose-600">*</span>
+                  </label>
+                  <select
+                    value={reassignCategory}
+                    onChange={(e) =>
+                      setReassignCategory(e.target.value as (typeof REASSIGN_REASONS)[number])
+                    }
+                    className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800"
+                  >
+                    {REASSIGN_REASONS.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    NVKD nhận <span className="text-rose-600">*</span>
+                  </label>
+                  <select
+                    required
+                    value={reassignTargetId}
+                    onChange={(e) =>
+                      setReassignTargetId(e.target.value ? Number(e.target.value) : '')
+                    }
+                    className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800"
+                  >
+                    <option value="">-- Chọn nhân viên --</option>
+                    {filteredSalesForReassign.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.fullName} ({s.activeLeadCount} Lead)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Chi tiết lý do &amp; ghi chú bàn giao
+                </label>
+                <textarea
+                  rows={2}
+                  value={reassignDetail}
+                  onChange={(e) => setReassignDetail(e.target.value)}
+                  placeholder="Nhập chi tiết lý do chuyển giao hoặc dặn dò Sales nhận..."
+                  className="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={submitting || !reassignTargetId}
+                className="w-full h-9 px-4 rounded-xl bg-[#1E3A8A] hover:bg-blue-900 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-2xs transition"
+              >
+                <ArrowRightLeft className="w-3.5 h-3.5" />
+                <span>Chuyển giao</span>
+              </button>
+            </form>
+          )}
+        </div>
+
+        {/* CỘT PHẢI (5/12): Kiểm soát rủi ro */}
+        <div className="lg:col-span-5 space-y-4">
           {canEditSelectedLead && (
             <div className="p-4 sm:p-5 rounded-2xl bg-orange-50/60 border border-orange-200/90 space-y-3.5 shadow-2xs">
               <p className="font-bold text-orange-950 flex items-center gap-2 text-sm sm:text-base">
@@ -449,78 +499,6 @@ export function LeadDetailPipelineTab({
                 </div>
               )}
             </div>
-          )}
-        </div>
-
-        {/* CỘT PHẢI (5/12): Chuyển giao Nhân viên kinh doanh */}
-        <div className="lg:col-span-5 space-y-4">
-          {canReassign && (
-            <form
-              onSubmit={(e) => void onReassignSales(e)}
-              className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 space-y-3.5 shadow-2xs"
-            >
-              <p className="font-bold text-slate-900 flex items-center gap-2 text-sm sm:text-base">
-                <ArrowRightLeft className="w-4 h-4 text-[#1E3A8A]" />
-                <span>Chuyển giao Nhân viên kinh doanh</span>
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Lý do chuyển <span className="text-rose-600">*</span>
-                  </label>
-                  <select
-                    value={reassignCategory}
-                    onChange={(e) =>
-                      setReassignCategory(e.target.value as (typeof REASSIGN_REASONS)[number])
-                    }
-                    className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800"
-                  >
-                    {REASSIGN_REASONS.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    NVKD nhận <span className="text-rose-600">*</span>
-                  </label>
-                  <select
-                    required
-                    value={reassignTargetId}
-                    onChange={(e) =>
-                      setReassignTargetId(e.target.value ? Number(e.target.value) : '')
-                    }
-                    className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800"
-                  >
-                    <option value="">-- Chọn nhân viên --</option>
-                    {filteredSalesForReassign.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.fullName} ({s.activeLeadCount} Lead)
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <div>
-                <textarea
-                  rows={2}
-                  value={reassignDetail}
-                  onChange={(e) => setReassignDetail(e.target.value)}
-                  placeholder="Ghi chú bàn giao..."
-                  className="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={submitting || !reassignTargetId}
-                className="w-full h-9 px-4 rounded-xl bg-[#1E3A8A] hover:bg-blue-900 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-2xs transition"
-              >
-                <ArrowRightLeft className="w-3.5 h-3.5" />
-                <span>Chuyển giao</span>
-              </button>
-            </form>
           )}
         </div>
       </div>

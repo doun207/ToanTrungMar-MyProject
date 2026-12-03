@@ -9,7 +9,6 @@ import {
   Columns2,
   Download,
   FolderUp,
-  Kanban,
   Layers,
   Plus,
   Send,
@@ -385,9 +384,81 @@ export function LeadSummaryAndRemindersBar({
         </button>
       </section>
 
-      {/* Toolbar 1 hàng trải sát 2 bên: Trái (Website · Thời gian · Chế độ xem) | Giữa (Xuất/Nhập Excel · Tạo Lead) | Phải (Tìm kiếm · Cần kiểm tra · Nhắc việc) */}
-      <div className="rounded-[12px] bg-white text-slate-900 px-2.5 py-2 shadow-2xs border border-slate-200/90 flex flex-wrap 2xl:flex-nowrap items-center justify-between gap-1.5">
-        {/* Cụm Trái: Bộ lọc phạm vi */}
+      {/* Toolbar 1 hàng: Trái (Nút quan trọng: Tạo Lead · Nhập/Xuất Excel · Danh mục SP) | Giữa (Website · Thời gian · Chế độ xem) | Phải (Cần kiểm tra · Nhắc việc) */}
+      <div className="rounded-[12px] bg-white text-slate-900 px-2.5 py-2 shadow-2xs border border-slate-200/90 flex flex-wrap 2xl:flex-nowrap items-center justify-between gap-2">
+        {/* Cụm Trái: Thao tác chính bên trái theo thói quen người dùng */}
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          {canCreate && (
+            <button
+              type="button"
+              onClick={onOpenCreateModal}
+              className="min-h-8 px-3 rounded-[10px] bg-[#0F275C] hover:bg-[#1E3A8A] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A]"
+            >
+              <Plus aria-hidden="true" className="w-3.5 h-3.5" />
+              <span>{UI_VOCABULARY.actions.createLead}</span>
+            </button>
+          )}
+
+          {((user && hasBaPermission(user.roleCode, 'EXPORT_DATA')) || canCreate) && (
+            <div className="inline-flex min-h-8 items-center rounded-[10px] border border-slate-200 bg-white overflow-hidden">
+              {canCreate && (
+                <button
+                  type="button"
+                  onClick={onOpenImportModal}
+                  className="min-h-8 px-2.5 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                >
+                  <FolderUp aria-hidden="true" className="w-3.5 h-3.5 text-slate-500" />
+                  <span>{UI_VOCABULARY.actions.importExcel}</span>
+                </button>
+              )}
+              {user && hasBaPermission(user.roleCode, 'EXPORT_DATA') && canCreate && (
+                <span className="h-4 w-px bg-slate-200" aria-hidden="true" />
+              )}
+              {user && hasBaPermission(user.roleCode, 'EXPORT_DATA') && (
+                <a
+                  href={exportHref}
+                  className="min-h-8 px-2.5 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                >
+                  <Download aria-hidden="true" className="w-3.5 h-3.5 text-slate-500" />
+                  <span>{UI_VOCABULARY.actions.exportExcel}</span>
+                </a>
+              )}
+            </div>
+          )}
+
+          {user && hasBaPermission(user.roleCode, 'SYSTEM_USER_ADMIN') && (
+            <button
+              type="button"
+              onClick={onOpenProductCatalogModal}
+              className="min-h-8 px-2.5 rounded-[10px] border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[#1E3A8A] text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+              title="Quản lý danh mục sản phẩm & thêm nhóm sản phẩm mới (Dành cho Admin)"
+            >
+              <Layers aria-hidden="true" className="w-3.5 h-3.5" />
+              <span>Danh mục SP</span>
+            </button>
+          )}
+
+          {user?.roleCode === 'SALES' && (
+            <button
+              type="button"
+              onClick={() => void onToggleReceivingStatus()}
+              className={`min-h-8 px-2 rounded-[10px] border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                isReceivingLeads
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : 'bg-slate-100 border-slate-200 text-slate-600'
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  isReceivingLeads ? 'bg-emerald-500' : 'bg-slate-400'
+                }`}
+              />
+              <span>{isReceivingLeads ? 'Đang nhận' : 'Tạm ngưng'}</span>
+            </button>
+          )}
+        </div>
+
+        {/* Cụm Giữa: Bộ lọc phạm vi & Chế độ xem (Danh sách / Duyệt nhanh — đã bỏ Kanban) */}
         <div className="flex flex-wrap 2xl:flex-nowrap items-center gap-1.5 shrink-0">
           <select
             aria-label="Lọc theo website nguồn"
@@ -428,7 +499,7 @@ export function LeadSummaryAndRemindersBar({
             size="sm"
           />
 
-          {/* Danh sách / Duyệt nhanh / Kanban */}
+          {/* Danh sách / Duyệt nhanh */}
           <div className="inline-flex rounded-[10px] border border-slate-200 bg-slate-100 p-0.5 shrink-0">
             <button
               type="button"
@@ -473,102 +544,10 @@ export function LeadSummaryAndRemindersBar({
               <Columns2 aria-hidden="true" className="w-3.5 h-3.5" />
               <span>Duyệt nhanh</span>
             </button>
-            <button
-              type="button"
-              aria-pressed={viewMode === 'kanban'}
-              onClick={() => {
-                setViewMode('kanban');
-                setReminderFilter('none');
-                try {
-                  window.localStorage.setItem('toantrung_leads_view_mode', 'kanban');
-                } catch {
-                  // ignore storage errors
-                }
-              }}
-              className={`min-h-7 px-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition ${
-                viewMode === 'kanban'
-                  ? 'bg-white text-[#0F275C] shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Kanban aria-hidden="true" className="w-3.5 h-3.5" />
-              <span>Kanban</span>
-            </button>
           </div>
         </div>
 
-        {/* Cụm Giữa: Xuất/Nhập Excel + Tạo Lead */}
-        <div className="flex items-center justify-center gap-1.5 shrink-0">
-          {user?.roleCode === 'SALES' && (
-            <button
-              type="button"
-              onClick={() => void onToggleReceivingStatus()}
-              className={`min-h-8 px-2 rounded-[10px] border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
-                isReceivingLeads
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  : 'bg-slate-100 border-slate-200 text-slate-600'
-              }`}
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  isReceivingLeads ? 'bg-emerald-500' : 'bg-slate-400'
-                }`}
-              />
-              <span>{isReceivingLeads ? 'Đang nhận' : 'Tạm ngưng'}</span>
-            </button>
-          )}
-
-          {((user && hasBaPermission(user.roleCode, 'EXPORT_DATA')) || canCreate) && (
-            <div className="inline-flex min-h-8 items-center rounded-[10px] border border-slate-200 bg-white overflow-hidden">
-              {user && hasBaPermission(user.roleCode, 'EXPORT_DATA') && (
-                <a
-                  href={exportHref}
-                  className="min-h-8 px-2.5 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
-                >
-                  <Download aria-hidden="true" className="w-3.5 h-3.5 text-slate-500" />
-                  <span>{UI_VOCABULARY.actions.exportExcel}</span>
-                </a>
-              )}
-              {user && hasBaPermission(user.roleCode, 'EXPORT_DATA') && canCreate && (
-                <span className="h-4 w-px bg-slate-200" aria-hidden="true" />
-              )}
-              {canCreate && (
-                <button
-                  type="button"
-                  onClick={onOpenImportModal}
-                  className="min-h-8 px-2.5 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
-                >
-                  <FolderUp aria-hidden="true" className="w-3.5 h-3.5 text-slate-500" />
-                  <span>{UI_VOCABULARY.actions.importExcel}</span>
-                </button>
-              )}
-            </div>
-          )}
-
-          {canCreate && (
-            <button
-              type="button"
-              onClick={onOpenCreateModal}
-              className="min-h-8 px-2.5 rounded-[10px] bg-[#0F275C] hover:bg-[#1E3A8A] text-white text-xs font-semibold inline-flex items-center gap-1 shadow-2xs transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A]"
-            >
-              <Plus aria-hidden="true" className="w-3.5 h-3.5" />
-              <span>{UI_VOCABULARY.actions.createLead}</span>
-            </button>
-          )}
-          {user && hasBaPermission(user.roleCode, 'SYSTEM_USER_ADMIN') && (
-            <button
-              type="button"
-              onClick={onOpenProductCatalogModal}
-              className="min-h-8 px-2.5 rounded-[10px] border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[#1E3A8A] text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
-              title="Quản lý danh mục sản phẩm & thêm nhóm sản phẩm mới (Dành cho Admin)"
-            >
-              <Layers aria-hidden="true" className="w-3.5 h-3.5" />
-              <span>Danh mục SP</span>
-            </button>
-          )}
-        </div>
-
-        {/* Cụm Phải: Cần kiểm tra + Nhắc việc (ô Tìm kiếm đã đặt duy nhất trên Topbar để tránh lặp 2 ô tìm kiếm) */}
+        {/* Cụm Phải: Cần kiểm tra + Nhắc việc */}
         <div className="flex items-center gap-1.5 min-w-0">
           {searchQuery && (
             <button

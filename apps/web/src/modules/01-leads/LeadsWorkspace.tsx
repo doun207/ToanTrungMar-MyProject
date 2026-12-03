@@ -20,7 +20,6 @@ import {
   FolderUp,
   History,
   Info,
-  Kanban,
   Layers,
   Mail,
   MapPin,
@@ -313,6 +312,7 @@ export function LeadsWorkspace() {
   const [editCompanyName, setEditCompanyName] = useState('');
   const [editProjectName, setEditProjectName] = useState('');
   const [editEmail, setEditEmail] = useState('');
+  const [editSourceWebsite, setEditSourceWebsite] = useState('');
   const [editSelfSource, setEditSelfSource] = useState('');
   const [editDistrict, setEditDistrict] = useState<string>('');
   const [editWard, setEditWard] = useState<string>('');
@@ -696,6 +696,7 @@ export function LeadsWorkspace() {
       setEditCompanyName(selectedLead.companyName || '');
       setEditProjectName(selectedLead.projectName || '');
       setEditEmail(selectedLead.email || '');
+      setEditSourceWebsite(selectedLead.sourceWebsite || '');
       setEditSelfSource(selectedLead.selfReportedSource || '');
       const splitDist = splitLeadDistrictField(selectedLead.hcmDistrict);
       setEditDistrict(splitDist.district);
@@ -851,6 +852,7 @@ export function LeadsWorkspace() {
           companyName: editCompanyName.trim() || null,
           projectName: editProjectName.trim() || null,
           email: editEmail.trim() || null,
+          sourceWebsite: editSourceWebsite.trim() || null,
           selfReportedSource: editSelfSource.trim() || null,
           areaType: inferAreaTypeFromProvince(editProvince),
           hcmDistrict: composeLeadDistrictField(editWard, editDistrict),
@@ -1246,7 +1248,7 @@ export function LeadsWorkspace() {
         />
       ) : (
         <LeadListAndKanbanView
-          mode={viewMode === 'kanban' ? 'kanban' : 'table'}
+          mode="table"
           leads={leads}
           displayedLeads={displayedLeads}
           paginatedLeads={paginatedLeads}
@@ -1264,6 +1266,20 @@ export function LeadsWorkspace() {
             setLeadDetailTab('info');
           }}
           onOpenInvestigative={(lead) => setInvestigativeLead(lead)}
+          products={products}
+          salesOptions={salesOptions}
+          sourceWebsiteFilter={sourceWebsiteFilter}
+          setSourceWebsiteFilter={setSourceWebsiteFilter}
+          productIdFilter={productIdFilter}
+          setProductIdFilter={setProductIdFilter}
+          statusFilter={statusFilter}
+          setStatusFilter={setStatusFilter}
+          salesIdFilter={salesIdFilter}
+          setSalesIdFilter={setSalesIdFilter}
+          dateRangePreset={dateRangePreset as StandardDatePreset}
+          setDateRangePreset={setDateRangePreset}
+          hasAnyActiveFilter={hasAnyActiveFilter}
+          onResetAllFilters={handleResetAllFilters}
         />
       )}
 
@@ -1361,6 +1377,8 @@ export function LeadsWorkspace() {
             setEditContactName,
             editEmail,
             setEditEmail,
+            editSourceWebsite,
+            setEditSourceWebsite,
             editCompanyName,
             setEditCompanyName,
             editProjectName,

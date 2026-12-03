@@ -1,14 +1,18 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Ban,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Crown,
+  Filter,
   FolderPlus,
   Phone,
+  RotateCcw,
 } from 'lucide-react';
 import {
   CONTACT_CHANNEL_LABELS,
@@ -19,7 +23,10 @@ import {
   formatLeadLocationLabel,
   type LeadItemDto,
   type PriceCheckAlertDto,
+  type ProductCatalogDto,
+  type SalesAssigneeOptionDto,
 } from '@toantrung/contracts';
+import type { StandardDatePreset } from '@/components/common/StandardDateRangeDropdown';
 import {
   KANBAN_COLUMN_THEMES,
   STATUS_BADGE_STYLES,
@@ -29,6 +36,8 @@ import {
   getB2bFollowUpHorizon,
   type FraudEvaluationResult,
 } from './leads-helpers';
+
+type ExcelColKey = 'website' | 'product' | 'status' | 'sales' | 'date';
 
 export interface LeadListAndKanbanViewProps {
   mode: 'table' | 'kanban';
@@ -46,6 +55,20 @@ export interface LeadListAndKanbanViewProps {
   onOpenLeadDetail: (leadId: number) => void;
   onSelectLeadDirect: (leadId: number) => void;
   onOpenInvestigative: (lead: LeadItemDto) => void;
+  products?: ProductCatalogDto[];
+  salesOptions?: SalesAssigneeOptionDto[];
+  sourceWebsiteFilter?: string;
+  setSourceWebsiteFilter?: React.Dispatch<React.SetStateAction<string>>;
+  productIdFilter?: string;
+  setProductIdFilter?: React.Dispatch<React.SetStateAction<string>>;
+  statusFilter?: string;
+  setStatusFilter?: React.Dispatch<React.SetStateAction<string>>;
+  salesIdFilter?: string;
+  setSalesIdFilter?: React.Dispatch<React.SetStateAction<string>>;
+  dateRangePreset?: StandardDatePreset;
+  setDateRangePreset?: React.Dispatch<React.SetStateAction<StandardDatePreset>>;
+  hasAnyActiveFilter?: boolean;
+  onResetAllFilters?: () => void;
 }
 
 export function LeadListAndKanbanView({
@@ -64,7 +87,100 @@ export function LeadListAndKanbanView({
   onOpenLeadDetail,
   onSelectLeadDirect,
   onOpenInvestigative,
+  products = [],
+  salesOptions = [],
+  sourceWebsiteFilter = 'all',
+  setSourceWebsiteFilter,
+  productIdFilter = 'all',
+  setProductIdFilter,
+  statusFilter = 'all',
+  setStatusFilter,
+  salesIdFilter = 'all',
+  setSalesIdFilter,
+  dateRangePreset = 'ALL',
+  setDateRangePreset,
+  hasAnyActiveFilter = false,
+  onResetAllFilters,
 }: LeadListAndKanbanViewProps) {
+  const [openCol, setOpenCol] = useState<ExcelColKey | null>(null);
+  const [prodSearch, setProdSearch] = useState('');
+  const tableHeaderRef = useRef<HTMLTableSectionElement | null>(null);
+
+  useEffect(() => {
+    if (!openCol) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (tableHeaderRef.current && !tableHeaderRef.current.contains(e.target as Node)) {
+        setOpenCol(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenCol(null);
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [openCol]);
+
+  const filteredProductsForPopover = useMemo(() => {
+    const q = prodSearch.trim().toLowerCase();
+    if (!q) return products;
+    return products.filter((p) => p.productName.toLowerCase().includes(q));
+  }, [products, prodSearch]);
+
+  const websiteOptions = useMemo(() => {
+    const known = [
+      { value: 'all', label: 'Tất cả website' },
+      { value: 'toantrung.com.vn', label: 'toantrung.com.vn' },
+      { value: 'bangled.vn', label: 'bangled.vn' },
+      { value: 'manhinhled.net.vn', label: 'manhinhled.net.vn' },
+      { value: 'bangdientu.com.vn', label: 'bangdientu.com.vn' },
+      { value: '__unresolved__', label: 'Chưa gắn website' },
+    ];
+    const knownSet = new Set(known.map((k) => k.value));
+    for (const l of leads) {
+      const ws = (l.sourceWebsite || '').trim().toLowerCase();
+      if (ws && !knownSet.has(ws)) {
+        knownSet.add(ws);
+        known.splice(known.length - 1, 0, { value: ws, label: ws });
+      }
+    }
+    return known;
+  }, [leads]);
+
+  const renderColHeaderBtn = (
+    col: ExcelColKey,
+    label: string,
+    isActive: boolean,
+    canFilter: boolean,
+  ) => {
+    if (!canFilter) return <span>{label}</span>;
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setProdSearch('');
+          setOpenCol((prev) => (prev === col ? null : col));
+        }}
+        className={`group inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 -mx-1.5 text-left font-semibold transition ${
+          isActive
+            ? 'bg-blue-100/90 text-[#0F275C]'
+            : 'text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
+        }`}
+        title={`Lọc theo ${label} (kiểu Excel)`}
+      >
+        <span>{label}</span>
+        {isActive ? (
+          <Filter className="w-3 h-3 text-[#1E3A8A] shrink-0" />
+        ) : (
+          <ChevronDown className="w-3 h-3 text-slate-400 group-hover:text-slate-700 shrink-0" />
+        )}
+      </button>
+    );
+  };
+
   if (mode === 'table') {
     return (
       <>
@@ -209,23 +325,280 @@ export function LeadListAndKanbanView({
           )}
         </div>
 
-        {/* Bảng 7 cột gọn (Khách hàng / dự án · Liên hệ & nguồn · Sản phẩm · Trạng thái / lịch theo dõi · Sales phụ trách · Ngày nhận · Thao tác) */}
-        <div className="hidden md:block bg-white border border-slate-200/90 rounded-[12px] overflow-hidden shadow-2xs">
+        {/* Bảng 7 cột gọn với bộ lọc thả xuống kiểu Excel lọc đồng thời nhiều cột */}
+        <div className="hidden md:block bg-white border border-slate-200/90 rounded-[12px] overflow-visible shadow-2xs">
+          {hasAnyActiveFilter && onResetAllFilters && (
+            <div className="px-3.5 py-2 bg-blue-50/70 border-b border-blue-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-[#0F275C] font-medium">
+                Đang áp dụng bộ lọc đa cột — còn <strong>{totalFilteredCount}</strong> hồ sơ Lead khớp điều kiện.
+              </span>
+              <button
+                type="button"
+                onClick={onResetAllFilters}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-blue-200 text-[#1E3A8A] font-semibold hover:bg-blue-50 transition"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Xóa tất cả bộ lọc</span>
+              </button>
+            </div>
+          )}
           <div
             tabIndex={0}
             role="region"
             aria-label="Bảng danh sách Lead"
-            className="overflow-x-auto"
+            className="overflow-x-auto overflow-y-visible"
           >
             <table className="w-full min-w-[980px] xl:min-w-0 xl:table-fixed text-left border-collapse text-sm">
-              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 text-xs font-semibold sticky top-0 z-10">
+              <thead
+                ref={tableHeaderRef}
+                className="bg-slate-50 text-slate-600 border-b border-slate-200 text-xs font-semibold sticky top-0 z-20"
+              >
                 <tr>
                   <th scope="col" className="py-2.5 px-3 w-[25%]">Khách hàng / dự án</th>
-                  <th scope="col" className="py-2.5 px-2.5 w-[15%]">Liên hệ &amp; nguồn</th>
-                  <th scope="col" className="py-2.5 px-2.5 w-[15%]">Sản phẩm</th>
-                  <th scope="col" className="py-2.5 px-2.5 w-[16%]">Trạng thái / lịch theo dõi</th>
-                  <th scope="col" className="py-2.5 px-2.5 w-[13%]">Sales phụ trách</th>
-                  <th scope="col" className="py-2.5 px-2 w-[92px]">Ngày nhận</th>
+                  <th scope="col" className="py-2.5 px-2.5 w-[15%] relative">
+                    {renderColHeaderBtn(
+                      'website',
+                      'Liên hệ & nguồn',
+                      sourceWebsiteFilter !== 'all',
+                      Boolean(setSourceWebsiteFilter),
+                    )}
+                    {openCol === 'website' && setSourceWebsiteFilter && (
+                      <div className="absolute left-0 top-full mt-1 w-56 rounded-xl border border-slate-200 bg-white shadow-xl p-1.5 z-50 text-xs font-normal">
+                        <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Lọc theo Website nguồn
+                        </p>
+                        <div className="max-h-56 overflow-y-auto space-y-0.5">
+                          {websiteOptions.map((opt) => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() => {
+                                setSourceWebsiteFilter(opt.value);
+                                setCurrentPage(1);
+                                setOpenCol(null);
+                              }}
+                              className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-left transition ${
+                                sourceWebsiteFilter === opt.value
+                                  ? 'bg-blue-50 text-[#1E3A8A] font-semibold'
+                                  : 'text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              <span className="truncate">{opt.label}</span>
+                              {sourceWebsiteFilter === opt.value && <Check className="w-3.5 h-3.5 shrink-0" />}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </th>
+                  <th scope="col" className="py-2.5 px-2.5 w-[15%] relative">
+                    {renderColHeaderBtn(
+                      'product',
+                      'Sản phẩm',
+                      productIdFilter !== 'all',
+                      Boolean(setProductIdFilter),
+                    )}
+                    {openCol === 'product' && setProductIdFilter && (
+                      <div className="absolute left-0 top-full mt-1 w-64 rounded-xl border border-slate-200 bg-white shadow-xl p-2 z-50 text-xs font-normal space-y-1.5">
+                        <input
+                          type="text"
+                          value={prodSearch}
+                          onChange={(e) => setProdSearch(e.target.value)}
+                          placeholder="Tìm nhanh sản phẩm..."
+                          className="w-full h-7 px-2 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                        />
+                        <div className="max-h-52 overflow-y-auto space-y-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setProductIdFilter('all');
+                              setCurrentPage(1);
+                              setOpenCol(null);
+                            }}
+                            className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-left ${
+                              productIdFilter === 'all'
+                                ? 'bg-blue-50 text-[#1E3A8A] font-semibold'
+                                : 'text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <span>Tất cả sản phẩm</span>
+                            {productIdFilter === 'all' && <Check className="w-3.5 h-3.5 shrink-0" />}
+                          </button>
+                          {filteredProductsForPopover.map((p) => (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => {
+                                setProductIdFilter(String(p.id));
+                                setCurrentPage(1);
+                                setOpenCol(null);
+                              }}
+                              className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-left ${
+                                productIdFilter === String(p.id)
+                                  ? 'bg-blue-50 text-[#1E3A8A] font-semibold'
+                                  : 'text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              <span className="truncate">{p.productName}</span>
+                              {productIdFilter === String(p.id) && <Check className="w-3.5 h-3.5 shrink-0" />}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </th>
+                  <th scope="col" className="py-2.5 px-2.5 w-[16%] relative">
+                    {renderColHeaderBtn(
+                      'status',
+                      'Trạng thái / lịch theo dõi',
+                      statusFilter !== 'all',
+                      Boolean(setStatusFilter),
+                    )}
+                    {openCol === 'status' && setStatusFilter && (
+                      <div className="absolute left-0 top-full mt-1 w-52 rounded-xl border border-slate-200 bg-white shadow-xl p-1.5 z-50 text-xs font-normal space-y-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStatusFilter('all');
+                            setCurrentPage(1);
+                            setOpenCol(null);
+                          }}
+                          className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-left ${
+                            statusFilter === 'all'
+                              ? 'bg-blue-50 text-[#1E3A8A] font-semibold'
+                              : 'text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          <span>Mọi trạng thái</span>
+                          {statusFilter === 'all' && <Check className="w-3.5 h-3.5 shrink-0" />}
+                        </button>
+                        {PIPELINE_STATUSES.map((st) => (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={() => {
+                              setStatusFilter(st);
+                              setCurrentPage(1);
+                              setOpenCol(null);
+                            }}
+                            className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-left ${
+                              statusFilter === st
+                                ? 'bg-blue-50 text-[#1E3A8A] font-semibold'
+                                : 'text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <span>{PIPELINE_STATUS_LABELS[st]}</span>
+                            {statusFilter === st && <Check className="w-3.5 h-3.5 shrink-0" />}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </th>
+                  <th scope="col" className="py-2.5 px-2.5 w-[13%] relative">
+                    {renderColHeaderBtn(
+                      'sales',
+                      'Sales phụ trách',
+                      salesIdFilter !== 'all',
+                      Boolean(setSalesIdFilter),
+                    )}
+                    {openCol === 'sales' && setSalesIdFilter && (
+                      <div className="absolute right-0 top-full mt-1 w-56 rounded-xl border border-slate-200 bg-white shadow-xl p-1.5 z-50 text-xs font-normal">
+                        <div className="max-h-56 overflow-y-auto space-y-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSalesIdFilter('all');
+                              setCurrentPage(1);
+                              setOpenCol(null);
+                            }}
+                            className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-left ${
+                              salesIdFilter === 'all'
+                                ? 'bg-blue-50 text-[#1E3A8A] font-semibold'
+                                : 'text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <span>Tất cả Sales</span>
+                            {salesIdFilter === 'all' && <Check className="w-3.5 h-3.5 shrink-0" />}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSalesIdFilter('unassigned');
+                              setCurrentPage(1);
+                              setOpenCol(null);
+                            }}
+                            className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-left ${
+                              salesIdFilter === 'unassigned'
+                                ? 'bg-blue-50 text-[#1E3A8A] font-semibold'
+                                : 'text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <span>Chưa phân bổ</span>
+                            {salesIdFilter === 'unassigned' && <Check className="w-3.5 h-3.5 shrink-0" />}
+                          </button>
+                          {salesOptions.map((s) => (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => {
+                                setSalesIdFilter(String(s.id));
+                                setCurrentPage(1);
+                                setOpenCol(null);
+                              }}
+                              className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-left ${
+                                salesIdFilter === String(s.id)
+                                  ? 'bg-blue-50 text-[#1E3A8A] font-semibold'
+                                  : 'text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              <span className="truncate">{s.fullName}</span>
+                              {salesIdFilter === String(s.id) && <Check className="w-3.5 h-3.5 shrink-0" />}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </th>
+                  <th scope="col" className="py-2.5 px-2 w-[92px] relative">
+                    {renderColHeaderBtn(
+                      'date',
+                      'Ngày nhận',
+                      dateRangePreset !== 'ALL',
+                      Boolean(setDateRangePreset),
+                    )}
+                    {openCol === 'date' && setDateRangePreset && (
+                      <div className="absolute right-0 top-full mt-1 w-44 rounded-xl border border-slate-200 bg-white shadow-xl p-1.5 z-50 text-xs font-normal space-y-0.5">
+                        {(
+                          [
+                            ['ALL', 'Từ trước đến nay'],
+                            ['TODAY', 'Hôm nay'],
+                            ['YESTERDAY', 'Hôm qua'],
+                            ['7D', '7 ngày gần nhất'],
+                            ['30D', '30 ngày gần nhất'],
+                            ['90D', '90 ngày gần nhất'],
+                          ] as Array<[StandardDatePreset, string]>
+                        ).map(([presetKey, labelText]) => (
+                          <button
+                            key={presetKey}
+                            type="button"
+                            onClick={() => {
+                              setDateRangePreset(presetKey);
+                              setCurrentPage(1);
+                              setOpenCol(null);
+                            }}
+                            className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-left ${
+                              dateRangePreset === presetKey
+                                ? 'bg-blue-50 text-[#1E3A8A] font-semibold'
+                                : 'text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <span>{labelText}</span>
+                            {dateRangePreset === presetKey && <Check className="w-3.5 h-3.5 shrink-0" />}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </th>
                   <th scope="col" className="py-2.5 px-3 text-right w-[128px]">Liên hệ</th>
                 </tr>
               </thead>

@@ -8,6 +8,7 @@ import {
 import { bumpDomainRevisions, getOrComputeScopedCache } from '../../core/cache/server-data-cache';
 import { recordAuditLog } from '../../core/audit';
 import {
+  PIPELINE_STATUS_LABELS,
   containsMonetaryAmountText,
   hasBaPermission,
   hasPlaceholderMacro,
@@ -22,6 +23,7 @@ import {
   type CreateManualLeadDto,
   type CreatePrivateQuoteVersionDto,
   type CreateProductCatalogItemDto,
+  type LeadActivityChangeDto,
   type LeadActivityDto,
   type LeadAttachmentDto,
   type LeadDesignSummaryDto,
@@ -86,6 +88,116 @@ export {
   uploadLeadAttachment,
   uploadLeadAttachmentsBatch,
 } from './lead-attachments-and-alerts.service';
+
+const LEAD_FIELD_LABELS: Record<string, string> = {
+  companyName: 'Tên công ty',
+  contactName: 'Người liên hệ',
+  projectName: 'Dự án',
+  phone: 'Số điện thoại',
+  email: 'Email',
+  sourceWebsite: 'Website nguồn',
+  selfReportedSource: 'Nguồn dự án',
+  province: 'Tỉnh / Thành',
+  district: 'Quận / Huyện',
+  installationAddress: 'Địa chỉ lắp đặt',
+};
+
+const LEAD_PII_CHANGE_KEYS = new Set([
+  'companyName',
+  'contactName',
+  'phone',
+  'email',
+  'installationAddress',
+]);
+
+function normalizeSourceWebsiteInput(raw?: string | null): string | null {
+  if (!raw || !raw.trim()) return null;
+  const cleaned = raw
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/^www\./i, '')
+    .split('/')[0]
+    .trim()
+    .toLowerCase();
+  return cleaned || null;
+}
+
+function formatActivityActorDisplay(fullName?: string | null, actorRef?: string | null): string {
+  if (fullName && fullName.trim()) return fullName.trim();
+  const ref = (actorRef || '').trim();
+  if (!ref) return 'Hệ thống tự động';
+  if (/^user:\d+$/i.test(ref)) return 'Nhân sự CRM';
+  return ref;
+}
+
+function sanitizeActivityNoteText(note: string | null, actorDisplay: string): string | null {
+  if (!note) return null;
+  return note.replace(/Tiếp nhận Lead từ\s+user:\d+/gi, `Tiếp nhận Lead từ ${actorDisplay}`);
+}
+
+function safeParseActivityJson(raw: string | null): Record<string, unknown> | null {
+  if (!raw || !raw.trim().startsWith('{')) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function formatLeadChangeValue(key: string, val: unknown, isAnonymized: boolean): string {
+  if (val === null || val === undefined || val === '') return 'Trống';
+  if (isAnonymized && LEAD_PII_CHANGE_KEYS.has(key)) return '***';
+  if (key === 'pipelineStatus' && typeof val === 'string') {
+    return (PIPELINE_STATUS_LABELS as Record<string, string>)[val] || val;
+  }
+  return String(val).slice(0, 120);
+}
+
+function buildLeadActivityChanges(
+  act: {
+    oldStatus: string | null;
+    newStatus: string | null;
+    oldValueJson: string | null;
+    newValueJson: string | null;
+  },
+  isAnonymized: boolean,
+): LeadActivityChangeDto[] {
+  const changes: LeadActivityChangeDto[] = [];
+  if (act.oldStatus && act.newStatus && act.oldStatus !== act.newStatus) {
+    changes.push({
+      fieldKey: 'pipelineStatus',
+      fieldLabel: 'Trạng thái',
+      from: formatLeadChangeValue('pipelineStatus', act.oldStatus, isAnonymized),
+      to: formatLeadChangeValue('pipelineStatus', act.newStatus, isAnonymized),
+    });
+  }
+  const oldObj = safeParseActivityJson(act.oldValueJson);
+  const newObj = safeParseActivityJson(act.newValueJson);
+  if (oldObj || newObj) {
+    const keys = new Set<string>([
+      ...Object.keys(oldObj || {}),
+      ...Object.keys(newObj || {}),
+    ]);
+    for (const key of keys) {
+      if (key === 'archivedAttachment' || key === 'version' || key === 'updatedAt') continue;
+      if (!LEAD_FIELD_LABELS[key]) continue;
+      const fromStr = formatLeadChangeValue(key, oldObj?.[key], isAnonymized);
+      const toStr = formatLeadChangeValue(key, newObj?.[key], isAnonymized);
+      if (fromStr === toStr) continue;
+      changes.push({
+        fieldKey: key,
+        fieldLabel: LEAD_FIELD_LABELS[key],
+        from: fromStr,
+        to: toStr,
+      });
+    }
+  }
+  return changes;
+}
 
 
 export async function inspectDuplicateAndPriceCheck(params: {
@@ -716,12 +828,13 @@ export async function listLeadsForUser(
         }
       }
 
+      const actorDisplay = formatActivityActorDisplay(act.actionBy?.fullName, act.actorRef);
       return {
         id: act.id,
         leadId: act.leadId,
         actionType: act.actionType,
         actorType: (act.actorType.toUpperCase() as 'USER' | 'WEBHOOK' | 'SYSTEM') || 'USER',
-        actorName: act.actionBy?.fullName || act.actorRef || 'Hệ thống tự động',
+        actorName: actorDisplay,
         fromStatus: act.oldStatus,
         toStatus: act.newStatus,
         fromSalesName: act.fromSales?.fullName || null,
@@ -733,7 +846,8 @@ export async function listLeadsForUser(
             ? '[Tiến độ gửi báo giá — chỉ Kinh doanh phụ trách và Quản lý xem chi tiết]'
             : containsMonetaryAmountText(act.note)
               ? '[Nội dung có số tiền đã được ẩn theo quy định không công khai giá]'
-              : act.note,
+              : sanitizeActivityNoteText(act.note, actorDisplay),
+        changes: buildLeadActivityChanges(act, isAnonymized),
         archivedAttachment,
         createdAt: act.createdAt.toISOString(),
       };
@@ -1126,12 +1240,14 @@ async function createManualLeadInternal(
 
   await prisma.$transaction(async (tx) => {
     const manualContactTime = input.contactedAt ? new Date(input.contactedAt) : new Date();
+    const normalizedWebsite = normalizeSourceWebsiteInput(input.sourceWebsite);
     const isManualAutoReceived =
       input.contactChannel === 'hotline' || input.contactChannel === 'zalo';
     await tx.lead.update({
       where: { id: ingested.lead.id },
       data: {
         isPhoneUnstandardized: isUnstandardized,
+        ...(normalizedWebsite ? { sourceWebsite: normalizedWebsite } : {}),
         normalizedLookupKey: dupCheck.lookupKey || ingested.lead.normalizedLookupKey,
         ...(ingested.deduplicated
           ? {}
@@ -1275,7 +1391,23 @@ export async function updateLeadInformation(
   const { normalizedPhone, isUnstandardized } = normalizeVietnamPhone(phoneToUse);
   const companyToUse = input.companyName !== undefined ? input.companyName : existing.companyName;
   const projectToUse = input.projectName !== undefined ? input.projectName : existing.projectName;
+  const contactToUse = input.contactName !== undefined ? input.contactName : existing.contactName;
   const emailToUse = input.email !== undefined ? input.email : existing.email;
+  const sourceWebsiteToUse =
+    input.sourceWebsite !== undefined
+      ? normalizeSourceWebsiteInput(input.sourceWebsite)
+      : existing.sourceWebsite;
+  const selfSourceToUse =
+    input.selfReportedSource !== undefined ? input.selfReportedSource : existing.selfReportedSource;
+  const provinceToUse =
+    input.province !== undefined
+      ? input.province?.trim() || null
+      : input.areaType === 'hcm'
+        ? 'TP. Hồ Chí Minh'
+        : existing.province;
+  const districtToUse = input.hcmDistrict !== undefined ? input.hcmDistrict : existing.district;
+  const addressToUse =
+    input.installationAddress !== undefined ? input.installationAddress : existing.installationAddress;
 
   const dupCheck = await inspectDuplicateAndPriceCheck({
     phone: normalizedPhone,
@@ -1291,15 +1423,13 @@ export async function updateLeadInformation(
       data: {
         phone: normalizedPhone,
         isPhoneUnstandardized: isUnstandardized,
-        contactName: input.contactName !== undefined ? input.contactName : existing.contactName,
+        contactName: contactToUse,
         companyName: companyToUse,
         projectName: projectToUse,
         normalizedLookupKey: dupCheck.lookupKey,
         email: emailToUse || null,
-        selfReportedSource:
-          input.selfReportedSource !== undefined
-            ? input.selfReportedSource
-            : existing.selfReportedSource,
+        sourceWebsite: sourceWebsiteToUse,
+        selfReportedSource: selfSourceToUse,
         areaType:
           input.province !== undefined
             ? input.province?.trim()
@@ -1312,17 +1442,9 @@ export async function updateLeadInformation(
               : input.areaType === 'other_province'
                 ? 'other_province'
                 : existing.areaType,
-        province:
-          input.province !== undefined
-            ? input.province?.trim() || null
-            : input.areaType === 'hcm'
-              ? 'TP. Hồ Chí Minh'
-              : existing.province,
-        district: input.hcmDistrict !== undefined ? input.hcmDistrict : existing.district,
-        installationAddress:
-          input.installationAddress !== undefined
-            ? input.installationAddress
-            : existing.installationAddress,
+        province: provinceToUse,
+        district: districtToUse,
+        installationAddress: addressToUse,
         isDuplicateAlert: dupCheck.isDuplicateAlert,
         duplicateStatus: dupCheck.duplicateStatus,
         matchedOldLeadId: dupCheck.matchedOldLead?.id ?? null,
@@ -1364,13 +1486,27 @@ export async function updateLeadInformation(
         actorType: 'user',
         oldValueJson: JSON.stringify({
           companyName: existing.companyName,
+          contactName: existing.contactName,
           projectName: existing.projectName,
           phone: existing.phone,
+          email: existing.email,
+          sourceWebsite: existing.sourceWebsite,
+          selfReportedSource: existing.selfReportedSource,
+          province: existing.province,
+          district: existing.district,
+          installationAddress: existing.installationAddress,
         }),
         newValueJson: JSON.stringify({
           companyName: companyToUse,
+          contactName: contactToUse,
           projectName: projectToUse,
           phone: normalizedPhone,
+          email: emailToUse || null,
+          sourceWebsite: sourceWebsiteToUse,
+          selfReportedSource: selfSourceToUse,
+          province: provinceToUse,
+          district: districtToUse,
+          installationAddress: addressToUse,
         }),
         note: input.note || 'Cập nhật thông tin hồ sơ Lead & kiểm tra trùng lại.',
       },

@@ -72,10 +72,11 @@ const ACTIVITY_META: Record<string, ActivityMeta> = {
 
 const FALLBACK_META: ActivityMeta = { label: 'Hoạt động', icon: Info, dot: 'bg-violet-600 text-white' };
 
-/** Hiển thị tên tác nhân thân thiện với người dùng (ẩn chuỗi kỹ thuật gmail_sync:..., website_webhook:...). */
+/** Hiển thị tên tác nhân thân thiện với người dùng (ẩn chuỗi kỹ thuật user:1, gmail_sync:..., website_webhook:...). */
 function formatHumanActorName(actorName: string | null | undefined): string {
   const raw = (actorName || '').trim();
   if (!raw) return 'Hệ thống';
+  if (/^user:\d+$/i.test(raw)) return 'Nhân sự CRM';
   if (/^gmail_sync:/i.test(raw)) return 'Đồng bộ Gmail';
   if (/^website_webhook:/i.test(raw)) return 'Form Website';
   if (/^google_lead_form:/i.test(raw)) return 'Google Lead Form';
@@ -83,9 +84,12 @@ function formatHumanActorName(actorName: string | null | undefined): string {
 }
 
 /** Chuẩn hóa nội dung lịch sử sang tiếng Việt dễ hiểu cho nhân viên, loại bỏ log kỹ thuật/dev. */
-function cleanNote(text: string | null): string | null {
+function cleanNote(text: string | null, actorName?: string | null): string | null {
   if (!text) return null;
-  let cleaned = text.replace(/\s*\((UC|BR|E)\d+[^)]*\)/g, '').trim();
+  let cleaned = text
+    .replace(/\s*\((UC|BR|E)\d+[^)]*\)/g, '')
+    .replace(/Tiếp nhận Lead từ\s+user:\d+/gi, `Tiếp nhận Lead từ ${formatHumanActorName(actorName)}`)
+    .trim();
 
   // 1. Làm gọn log tiếp nhận từ gmail_sync / webhook
   if (/^Tiếp nhận Lead từ gmail_sync:/i.test(cleaned)) {
@@ -346,8 +350,11 @@ export function LeadActivityTimeline({ activities }: { activities: LeadActivityD
             const toLabel = statusLabel(act.toStatus);
             const showStatusChange = fromLabel && toLabel && act.fromStatus !== act.toStatus;
             const showReassign = act.fromSalesName || act.toSalesName;
-            const note = cleanNote(act.noteContent);
-            const reason = cleanNote(act.reason);
+            const note = cleanNote(act.noteContent, act.actorName);
+            const reason = cleanNote(act.reason, act.actorName);
+            const fieldChanges = (act.changes || []).filter(
+              (c) => c.fieldKey !== 'pipelineStatus' || !showStatusChange,
+            );
 
             return (
               <li key={act.id} className="relative flex gap-3.5">
@@ -403,6 +410,21 @@ export function LeadActivityTimeline({ activities }: { activities: LeadActivityD
                     <p className="mt-2 text-xs sm:text-sm text-slate-700">
                       <span className="text-slate-500 font-medium">Lý do:</span> {reason}
                     </p>
+                  )}
+                  {fieldChanges.length > 0 && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      {fieldChanges.map((chg, chgIdx) => (
+                        <span
+                          key={`${act.id}-${chg.fieldKey}-${chgIdx}`}
+                          className="inline-flex flex-wrap items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/90 text-xs text-slate-700"
+                        >
+                          <span className="font-medium text-slate-500">{chg.fieldLabel}:</span>
+                          <span className="line-through text-slate-400">{chg.from}</span>
+                          <ArrowRight className="w-3 h-3 text-slate-400 shrink-0" />
+                          <strong className="text-slate-900 font-semibold">{chg.to}</strong>
+                        </span>
+                      ))}
+                    </div>
                   )}
                   {note && note !== reason && (
                     <p className="mt-1.5 text-xs sm:text-sm text-slate-700 leading-relaxed">{note}</p>

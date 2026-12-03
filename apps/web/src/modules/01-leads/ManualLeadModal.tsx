@@ -312,32 +312,30 @@ const ProductCheckboxGrid = memo(function ProductCheckboxGrid({
             })}
           </div>
 
-          {(activeGroupKey === 'other' || productSearch.trim() !== '') && (
-            <div className="pt-2 border-t border-slate-200/80 flex gap-1.5">
-              <input
-                type="text"
-                value={customDraft}
-                onChange={(e) => setCustomDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                    handleCommitCustom();
-                  }
-                }}
-                placeholder="Nhập thêm dịch vụ / nhu cầu khác..."
-                className="flex-1 min-w-0 h-8 px-2.5 rounded-lg border border-amber-300 bg-white text-xs text-slate-800 focus:border-[#1E3A8A] outline-none"
-              />
-              <button
-                type="button"
-                onClick={handleCommitCustom}
-                className="h-8 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0 transition"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Thêm</span>
-              </button>
-            </div>
-          )}
+          <div className="pt-2 border-t border-slate-200/80 flex gap-1.5">
+            <input
+              type="text"
+              value={customDraft}
+              onChange={(e) => setCustomDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                  handleCommitCustom();
+                }
+              }}
+              placeholder="Bổ sung sản phẩm / quy cách chưa có trong danh mục..."
+              className="flex-1 min-w-0 h-8 px-2.5 rounded-lg border border-amber-300 bg-white text-xs text-slate-800 focus:border-[#1E3A8A] outline-none"
+            />
+            <button
+              type="button"
+              onClick={handleCommitCustom}
+              className="h-8 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0 transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Bổ sung</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -388,6 +386,8 @@ export function ManualLeadModal({
   // Uncontrolled form refs for zero-lag 60fps typing
   const formRef = useRef<HTMLFormElement | null>(null);
   const [selectedSource, setSelectedSource] = useState<string>('SĐT / Hotline');
+  const [websiteSelect, setWebsiteSelect] = useState<string>('');
+  const [customWebsiteInput, setCustomWebsiteInput] = useState<string>('');
   const [province, setProvince] = useState<string>('TP. Hồ Chí Minh');
   const [district, setDistrict] = useState<string>('');
   const [ward, setWard] = useState<string>('');
@@ -397,7 +397,9 @@ export function ManualLeadModal({
   const [tickReassign, setTickReassign] = useState(false);
   const [reassignSalesId, setReassignSalesId] = useState<number | ''>('');
   const [reassignReason, setReassignReason] = useState<string>(REASSIGN_REASONS[0]);
+  const [reassignCustomReason, setReassignCustomReason] = useState<string>('');
   const [tickSuspect, setTickSuspect] = useState(false);
+  const [suspectReason, setSuspectReason] = useState<string>('');
   const [livePhone, setLivePhone] = useState('');
   const [liveCompany, setLiveCompany] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -455,6 +457,14 @@ export function ManualLeadModal({
       setDistrict('');
       setWard('');
       setInstallationAddress('');
+      setSelectedSource('SĐT / Hotline');
+      setWebsiteSelect('');
+      setCustomWebsiteInput('');
+      setTickReassign(false);
+      setReassignSalesId('');
+      setReassignCustomReason('');
+      setTickSuspect(false);
+      setSuspectReason('');
     }
   }, [open]);
 
@@ -519,9 +529,16 @@ export function ManualLeadModal({
       .join(' · ')
       .trim() || undefined;
 
+    if (tickSuspect && !suspectReason.trim()) {
+      setValidationError('Vui lòng nhập lý do nghi vấn khi tích chọn "Tích nghi vấn".');
+      return;
+    }
+
     const rawInitialNote = String(fd.get('initialNote') || '').trim();
     const initialNote = [
-      ...(tickSuspect ? ['[NGHI VẤN: Cần kiểm tra dò giá / trùng]'] : []),
+      ...(tickSuspect
+        ? [`[NGHI VẤN: ${suspectReason.trim() || 'Cần kiểm tra dò giá / trùng'}]`]
+        : []),
       ...(rawInitialNote ? [rawInitialNote] : []),
     ]
       .join(' ')
@@ -532,6 +549,13 @@ export function ManualLeadModal({
 
     const matchedSource =
       UNIFIED_LEAD_SOURCES.find((s) => s.label === selectedSource) ?? UNIFIED_LEAD_SOURCES[0];
+    const resolvedWebsite =
+      websiteSelect === '__custom__'
+        ? customWebsiteInput.trim() || undefined
+        : websiteSelect.trim() || matchedSource.sourceWebsite || undefined;
+    const effectiveReassignReason = reassignCustomReason.trim()
+      ? `${reassignReason} (${reassignCustomReason.trim()})`
+      : reassignReason;
 
     const rawPayload = {
       contactChannel: matchedSource.channel,
@@ -540,7 +564,7 @@ export function ManualLeadModal({
       companyName,
       projectName,
       email,
-      sourceWebsite: matchedSource.sourceWebsite,
+      sourceWebsite: resolvedWebsite,
       selfReportedSource: matchedSource.label,
       contactedAt,
       areaType: inferAreaTypeFromProvince(province),
@@ -555,7 +579,7 @@ export function ManualLeadModal({
       reassignToSalesId:
         tickReassign && reassignSalesId ? Number(reassignSalesId) : undefined,
       reassignReason:
-        tickReassign && reassignSalesId ? reassignReason : undefined,
+        tickReassign && reassignSalesId ? effectiveReassignReason : undefined,
     };
 
     const parsed = CreateManualLeadSchema.safeParse(rawPayload);
@@ -587,7 +611,7 @@ export function ManualLeadModal({
               leadId: created.id,
               leadCode: created.leadCode,
               targetSalesName: targetSalesObj?.fullName || `NVKD #${reassignSalesId}`,
-              reason: reassignReason,
+              reason: effectiveReassignReason,
               label: projectName || companyName || phone,
             }
           : undefined,
@@ -714,6 +738,22 @@ export function ManualLeadModal({
               </div>
             </div>
 
+            {tickSuspect && (
+              <div className="pt-2.5 border-t border-amber-100 animate-in fade-in duration-150">
+                <label className="block text-xs font-bold text-amber-800 mb-1">
+                  Lý do nghi vấn <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  required={tickSuspect}
+                  value={suspectReason}
+                  onChange={(e) => setSuspectReason(e.target.value)}
+                  placeholder="Nhập lý do nghi vấn (VD: Đối thủ hỏi dò giá, SĐT trùng công trình cũ...)"
+                  className="w-full h-9 px-3 rounded-lg border border-amber-300 bg-amber-50/50 focus:bg-white text-xs text-slate-800 focus:outline-none focus:border-amber-600"
+                />
+              </div>
+            )}
+
             {tickReassign && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2.5 border-t border-slate-100 animate-in fade-in duration-150">
                 <select
@@ -744,6 +784,13 @@ export function ManualLeadModal({
                     </option>
                   ))}
                 </select>
+                <input
+                  type="text"
+                  value={reassignCustomReason}
+                  onChange={(e) => setReassignCustomReason(e.target.value)}
+                  placeholder="Nhập chi tiết lý do chuyển giao Sales (tùy chọn)..."
+                  className="sm:col-span-2 w-full h-9 px-3 rounded-lg border border-blue-200 bg-blue-50/30 focus:bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                />
               </div>
             )}
           </div>
@@ -1041,7 +1088,14 @@ export function ManualLeadModal({
                 </label>
                 <select
                   value={selectedSource}
-                  onChange={(e) => setSelectedSource(e.target.value)}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setSelectedSource(nextVal);
+                    const matched = UNIFIED_LEAD_SOURCES.find((s) => s.label === nextVal);
+                    if (matched?.sourceWebsite) {
+                      setWebsiteSelect(matched.sourceWebsite);
+                    }
+                  }}
                   className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white font-semibold text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                 >
                   {UNIFIED_LEAD_SOURCES.map((src) => (
@@ -1050,6 +1104,34 @@ export function ManualLeadModal({
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Từ Website nào đổ vào (Ads / GA4)
+                </label>
+                <select
+                  aria-label="Chọn Website nguồn Ads/GA4"
+                  value={websiteSelect}
+                  onChange={(e) => setWebsiteSelect(e.target.value)}
+                  className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white font-semibold text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                >
+                  <option value="">-- Chưa xác định / Trực tiếp --</option>
+                  <option value="toantrung.com.vn">toantrung.com.vn</option>
+                  <option value="bangled.vn">bangled.vn</option>
+                  <option value="manhinhled.net.vn">manhinhled.net.vn</option>
+                  <option value="bangdientu.com.vn">bangdientu.com.vn</option>
+                  <option value="__custom__">Tự nhập tên web khác (Ads/GA4)...</option>
+                </select>
+                {websiteSelect === '__custom__' && (
+                  <input
+                    type="text"
+                    value={customWebsiteInput}
+                    onChange={(e) => setCustomWebsiteInput(e.target.value)}
+                    placeholder="Nhập domain web (VD: manhinhledgiare.vn)..."
+                    className="mt-1.5 w-full h-8 px-2.5 rounded-lg border border-blue-300 bg-blue-50/40 focus:bg-white text-xs font-medium text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
+                  />
+                )}
               </div>
 
               {/* Row 3: Địa chỉ hành chính (Tỉnh/TP, Quận/Huyện, Phường/Xã, Thôn/Số nhà) - Hỗ trợ tên cũ & mới */}

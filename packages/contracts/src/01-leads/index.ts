@@ -199,6 +199,13 @@ export interface LeadArchivedAttachmentDto {
   deletedByName?: string | null;
 }
 
+export interface LeadActivityChangeDto {
+  fieldKey: string;
+  fieldLabel: string;
+  from: string;
+  to: string;
+}
+
 export interface LeadActivityDto {
   id: number;
   leadId: number;
@@ -211,6 +218,7 @@ export interface LeadActivityDto {
   toSalesName: string | null;
   reason: string | null;
   noteContent: string | null;
+  changes?: LeadActivityChangeDto[];
   archivedAttachment?: LeadArchivedAttachmentDto | null;
   createdAt: string;
 }
@@ -349,6 +357,7 @@ export const CreateManualLeadSchema = z.object({
   companyName: z.string().trim().max(200).optional().nullable(),
   projectName: z.string().trim().max(200).optional().nullable(),
   email: z.string().trim().email('Email không hợp lệ.').or(z.literal('')).optional().nullable(),
+  sourceWebsite: z.string().trim().max(150).optional().nullable(),
   selfReportedSource: z.string().trim().max(150).optional().nullable(),
   areaType: z.enum(AREA_TYPES).optional().nullable(),
   hcmDistrict: z.string().trim().max(100).optional().nullable(),
@@ -373,6 +382,7 @@ export const UpdateLeadDetailsSchema = z.object({
   projectName: z.string().trim().max(200).optional().nullable(),
   phone: z.string().trim().min(6).max(30).optional(),
   email: z.string().trim().email().or(z.literal('')).optional().nullable(),
+  sourceWebsite: z.string().trim().max(150).optional().nullable(),
   selfReportedSource: z.string().trim().max(150).optional().nullable(),
   areaType: z.enum(AREA_TYPES).optional().nullable(),
   hcmDistrict: z.string().trim().max(100).optional().nullable(),

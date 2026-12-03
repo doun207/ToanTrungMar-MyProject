@@ -115,13 +115,17 @@ export function useLeadFiltersState(params: {
     if (urlParams.get('quickAction') === 'create-lead') onQuickActionCreateLead?.();
 
     const viewParam = urlParams.get('view');
-    if (viewParam === 'kanban' || viewParam === 'table' || viewParam === 'split') {
+    if (viewParam === 'table' || viewParam === 'split') {
       setViewMode(viewParam);
+    } else if (viewParam === 'kanban') {
+      setViewMode('table');
     } else {
       try {
         const storedView = window.localStorage.getItem('toantrung_leads_view_mode');
-        if (storedView === 'table' || storedView === 'split' || storedView === 'kanban') {
+        if (storedView === 'table' || storedView === 'split') {
           setViewMode(storedView);
+        } else if (storedView === 'kanban') {
+          setViewMode('table');
         }
       } catch {
         // ignore storage errors
@@ -173,7 +177,9 @@ export function useLeadFiltersState(params: {
         if (saved.productIdFilter) setProductIdFilter(saved.productIdFilter);
         if (typeof saved.validOnly === 'boolean') setValidOnly(saved.validOnly);
         if (typeof saved.includeSpam === 'boolean') setIncludeSpam(saved.includeSpam);
-        if (saved.viewMode) setViewMode(saved.viewMode);
+        if (saved.viewMode) {
+          setViewMode(saved.viewMode === 'kanban' ? 'table' : saved.viewMode);
+        }
         if (saved.currentPage && saved.currentPage > 1) setCurrentPage(saved.currentPage);
       }
     }

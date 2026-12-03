@@ -34,6 +34,8 @@ export interface LeadDetailInfoTabProps {
   setEditContactName: React.Dispatch<React.SetStateAction<string>>;
   editEmail: string;
   setEditEmail: React.Dispatch<React.SetStateAction<string>>;
+  editSourceWebsite: string;
+  setEditSourceWebsite: React.Dispatch<React.SetStateAction<string>>;
   editCompanyName: string;
   setEditCompanyName: React.Dispatch<React.SetStateAction<string>>;
   editProjectName: string;
@@ -84,6 +86,8 @@ export function LeadDetailInfoTab({
   setEditContactName,
   editEmail,
   setEditEmail,
+  editSourceWebsite,
+  setEditSourceWebsite,
   editCompanyName,
   setEditCompanyName,
   editProjectName,
@@ -257,6 +261,25 @@ export function LeadDetailInfoTab({
                   <option value="Khách cũ / Giới thiệu">Khách cũ / Giới thiệu</option>
                   <option value="Hồ sơ Đấu thầu">Hồ sơ Đấu thầu</option>
                 </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Từ Website nào đổ vào (Ads / GA4)
+                </label>
+                <input
+                  type="text"
+                  list="lead-detail-website-presets"
+                  value={editSourceWebsite}
+                  onChange={(e) => setEditSourceWebsite(e.target.value)}
+                  placeholder="Chọn hoặc tự nhập domain (VD: bangled.vn)..."
+                  className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white font-semibold text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                />
+                <datalist id="lead-detail-website-presets">
+                  <option value="toantrung.com.vn" />
+                  <option value="bangled.vn" />
+                  <option value="manhinhled.net.vn" />
+                  <option value="bangdientu.com.vn" />
+                </datalist>
               </div>
 
               <VietnamAddressFields
@@ -511,31 +534,29 @@ export function LeadDetailInfoTab({
                         })}
                       </div>
 
-                      {(editActiveProductGroup === 'other' || editProductSearch.trim() !== '') && (
-                        <div className="pt-2 border-t border-slate-200/80 flex gap-1.5">
-                          <input
-                            type="text"
-                            value={editCustomServiceDraft}
-                            onChange={(e) => setEditCustomServiceDraft(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                                addCustomService();
-                              }
-                            }}
-                            placeholder="Nhập thêm dịch vụ / nhu cầu khác..."
-                            className="flex-1 min-w-0 h-8 px-2.5 rounded-lg border border-amber-300 bg-white text-xs text-slate-800 focus:border-[#1E3A8A] outline-none"
-                          />
-                          <button
-                            type="button"
-                            onClick={addCustomService}
-                            className="h-8 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0 transition"
-                          >
-                            <span>+ Thêm</span>
-                          </button>
-                        </div>
-                      )}
+                      <div className="pt-2 border-t border-slate-200/80 flex gap-1.5">
+                        <input
+                          type="text"
+                          value={editCustomServiceDraft}
+                          onChange={(e) => setEditCustomServiceDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                              addCustomService();
+                            }
+                          }}
+                          placeholder="Bổ sung sản phẩm / quy cách chưa có trong danh mục..."
+                          className="flex-1 min-w-0 h-8 px-2.5 rounded-lg border border-amber-300 bg-white text-xs text-slate-800 focus:border-[#1E3A8A] outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={addCustomService}
+                          className="h-8 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0 transition"
+                        >
+                          <span>+ Bổ sung</span>
+                        </button>
+                      </div>
                     </div>
                   </>
                 );
