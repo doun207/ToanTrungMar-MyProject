@@ -18,7 +18,6 @@ import {
   Search,
   SlidersHorizontal,
   Sparkles,
-  TrendingUp,
   X,
 } from 'lucide-react';
 import {
@@ -57,14 +56,6 @@ const GscPerformanceChart = dynamic(
   },
 );
 
-const GoogleTrendsExplorePanel = dynamic(
-  () => import('./GoogleTrendsExplorePanel').then((m) => m.GoogleTrendsExplorePanel),
-  {
-    ssr: false,
-    loading: () => <div className="h-[360px] rounded-2xl bg-slate-50 animate-pulse" />,
-  },
-);
-
 const SeoAiReportPanel = dynamic(
   () => import('./SeoAiReportPanel').then((m) => m.SeoAiReportPanel),
   {
@@ -82,8 +73,7 @@ type SeoWorkspaceTab =
   | 'queries'
   | 'pages'
   | 'devices_countries'
-  | 'content'
-  | 'trends';
+  | 'content';
 
 const VALID_SEO_TABS: ReadonlySet<string> = new Set([
   'overview',
@@ -91,7 +81,6 @@ const VALID_SEO_TABS: ReadonlySet<string> = new Set([
   'pages',
   'devices_countries',
   'content',
-  'trends',
 ]);
 
 const SEO_SECTION_META: Record<SeoWorkspaceTab, { title: string; subtitle: string }> = {
@@ -114,10 +103,6 @@ const SEO_SECTION_META: Record<SeoWorkspaceTab, { title: string; subtitle: strin
   content: {
     title: 'Kế hoạch nội dung',
     subtitle: 'Bài viết SEO, bản nháp và tiến độ chốt bài nội bộ',
-  },
-  trends: {
-    title: 'Xu hướng thị trường',
-    subtitle: 'So sánh từ khóa và chủ đề quan tâm tại Việt Nam',
   },
 };
 
@@ -214,7 +199,6 @@ export function SeoKeywordsWorkspace() {
     const onPlatformSwitch = (e: Event) => {
       const key = (e as CustomEvent<string>).detail;
       if (key === 'gsc') setActiveTab('overview');
-      if (key === 'trends') setActiveTab('trends');
     };
     window.addEventListener('tt-google-platform-click', onPlatformSwitch as EventListener);
     return () =>
@@ -688,7 +672,7 @@ export function SeoKeywordsWorkspace() {
             },
             {
               id: 'seo_plan',
-              label: 'Nội dung & Xu hướng',
+              label: 'Nội dung SEO',
               defaultOpen: true,
               items: [
                 {
@@ -696,12 +680,6 @@ export function SeoKeywordsWorkspace() {
                   label: 'Kế hoạch nội dung',
                   icon: FilePlus2,
                   badge: seo?.tables.content?.totalRows ?? null,
-                },
-                {
-                  id: 'trends',
-                  label: 'Xu hướng thị trường',
-                  icon: TrendingUp,
-                  badge: data?.trends.rows.length ?? null,
                 },
               ],
             },
@@ -1359,6 +1337,10 @@ export function SeoKeywordsWorkspace() {
             queryPageLinksCount={queryPageLinks.length}
             pageRowsFiltered={pageRowsFiltered}
             seoExcelCalc={seoExcelCalc}
+            websiteDomain={
+              data?.scope.domain ||
+              (scope.websiteId && scope.websiteId !== 'all' ? scope.websiteId : 'toantrung.com.vn')
+            }
             onJumpToPageQueries={(pageKey) => {
               setCrossFilterPage(pageKey);
               setCrossFilterQuery(null);
@@ -1377,20 +1359,6 @@ export function SeoKeywordsWorkspace() {
 
         {activeTab === 'devices_countries' && (
           <SeoDevicesCountriesSection rows={seo?.tables.deviceCountry || []} />
-        )}
-
-        {activeTab === 'trends' && (
-          <GoogleTrendsExplorePanel
-            trends={data?.trends}
-            csrfToken={user?.csrfToken}
-            canEditContent={canEditContent}
-            onQuickPlanKeyword={handleQuickPlanKeyword}
-            onRefreshed={async () => {
-              await fetchDashboard(true);
-            }}
-            onError={(msg) => setErrorMsg(msg)}
-            onSuccess={(msg) => setContentStatusMsg(msg)}
-          />
         )}
 
         {(activeTab === 'queries' || activeTab === 'pages' || activeTab === 'content') &&

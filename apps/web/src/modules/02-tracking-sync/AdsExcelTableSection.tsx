@@ -206,7 +206,6 @@ export function AdsExcelTableSection({
   }, [visibleCols]);
 
   const [showColMenu, setShowColMenu] = useState(false);
-  const [openUrlsCampId, setOpenUrlsCampId] = useState<string | null>(null);
   const [openActionRowId, setOpenActionRowId] = useState<string | null>(null);
 
   // Tính Nhanh (chọn nhiều ô tính Tổng / TB / Min-Max + phép tính A ÷ B)
@@ -902,56 +901,24 @@ export function AdsExcelTableSection({
                     {isVisible('link') && (
                       <td className="py-2.5 px-3 max-w-[260px]">
                         {displayUrl ? (
-                          <div className="flex flex-wrap items-center gap-1.5 relative">
-                            <a
-                              href={displayUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              title={
-                                isDomainFallback
-                                  ? `${displayUrl} (Website nhận diện từ chiến dịch)`
-                                  : displayUrl
-                              }
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-mono max-w-[215px] truncate ${
-                                isDomainFallback
-                                  ? 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
-                                  : 'bg-blue-50/80 border-blue-200 text-[#1E3A8A] hover:bg-blue-100'
-                              }`}
-                            >
-                              <span className="truncate">{formatCompactUrl(displayUrl)}</span>
-                              <ExternalLink className="w-3 h-3 shrink-0" />
-                            </a>
-                            {realUrls.length > 1 && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setOpenUrlsCampId((p) => (p === row.rowId ? null : row.rowId))
-                                }
-                                className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-700"
-                              >
-                                +{realUrls.length - 1}
-                              </button>
-                            )}
-                            {openUrlsCampId === row.rowId && realUrls.length > 1 && (
-                              <div className="absolute left-0 top-full mt-1 z-30 w-80 rounded-xl border border-slate-200 bg-white shadow-xl p-2.5 space-y-1">
-                                <div className="text-[10px] font-bold text-slate-500 uppercase">
-                                  Tất cả link đích ({realUrls.length})
-                                </div>
-                                {realUrls.map((u) => (
-                                  <a
-                                    key={u}
-                                    href={u}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="block text-[11px] font-mono text-[#1E3A8A] hover:underline truncate"
-                                    title={u}
-                                  >
-                                    {u}
-                                  </a>
-                                ))}
-                              </div>
-                            )}
-                          </div>
+                          <a
+                            href={displayUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            title={
+                              isDomainFallback
+                                ? `${displayUrl} (Website nhận diện từ chiến dịch)`
+                                : displayUrl
+                            }
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-mono max-w-[235px] truncate ${
+                              isDomainFallback
+                                ? 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                                : 'bg-blue-50/80 border-blue-200 text-[#1E3A8A] hover:bg-blue-100'
+                            }`}
+                          >
+                            <span className="truncate">{formatCompactUrl(displayUrl)}</span>
+                            <ExternalLink className="w-3 h-3 shrink-0" />
+                          </a>
                         ) : (
                           <span className="text-[11px] text-slate-400">Chưa gắn link đích</span>
                         )}

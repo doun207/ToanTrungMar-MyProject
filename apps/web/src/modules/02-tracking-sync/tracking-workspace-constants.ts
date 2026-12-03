@@ -5,7 +5,6 @@ export type TrackingSectionId =
   | 'landing_pages'
   | 'channels'
   | 'actions'
-  | 'devices_geo'
   | 'ads_campaigns'
   | 'ads_daily'
   | 'ads_landing_pages'
@@ -17,7 +16,6 @@ export const VALID_TRACKING_SECTIONS: ReadonlySet<string> = new Set([
   'landing_pages',
   'channels',
   'actions',
-  'devices_geo',
   'ads_campaigns',
   'ads_daily',
   'ads_landing_pages',
@@ -31,20 +29,16 @@ export const SECTION_META: Record<TrackingSectionId, { title: string; subtitle: 
     subtitle: 'Người dùng mới, phiên truy cập và kênh thu hút',
   },
   landing_pages: {
-    title: 'Trang đích',
-    subtitle: 'Lưu lượng khách mới theo từng nhóm trang',
+    title: 'Trang đích, Thiết bị & Khu vực',
+    subtitle: 'Lưu lượng khách mới, thiết bị và khu vực truy cập theo trang đích',
   },
   channels: {
     title: 'Hiệu suất kênh',
     subtitle: 'Kênh tiếp thị, nguồn truy cập và Lead đối soát',
   },
   actions: {
-    title: 'Sự kiện & Realtime 30 phút',
-    subtitle: 'Hoạt động trong 30 phút qua và lượt tương tác trong kỳ',
-  },
-  devices_geo: {
-    title: 'Thiết bị & Khu vực',
-    subtitle: 'Phân bổ theo thiết bị và tỉnh thành truy cập',
+    title: 'Sự kiện & Click',
+    subtitle: 'Lượt sự kiện và tương tác chuyển đổi trong kỳ',
   },
   ads_campaigns: {
     title: 'Chiến dịch Google Ads',
@@ -63,8 +57,8 @@ export const SECTION_META: Record<TrackingSectionId, { title: string; subtitle: 
     subtitle: 'Truy vấn thực tế khách tìm trước khi nhấp quảng cáo',
   },
   ads_breakdowns: {
-    title: 'Nhóm QC & Từ khóa',
-    subtitle: 'Nhóm quảng cáo, từ khóa, thiết bị và khung giờ',
+    title: 'Từ khóa theo Chiến dịch',
+    subtitle: 'Nhấn vào từng chiến dịch để sổ danh sách từ khóa thuộc chiến dịch đó',
   },
 };
 

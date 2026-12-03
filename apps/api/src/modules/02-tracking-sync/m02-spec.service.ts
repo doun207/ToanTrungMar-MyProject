@@ -994,9 +994,23 @@ export async function getM02TrafficInteractionSpec(params?: {
       continue;
     }
 
-    const finalUrls = finalUrlsMap[c.campaignId] || [];
+    const rawFinalUrls = finalUrlsMap[c.campaignId] || [];
+    const matchingWebsiteUrl =
+      resolvedWebsite
+        ? rawFinalUrls.find((u) => {
+            try {
+              return new URL(u).hostname.toLowerCase().includes(resolvedWebsite.toLowerCase());
+            } catch {
+              return u.toLowerCase().includes(resolvedWebsite.toLowerCase());
+            }
+          }) || null
+        : null;
+    const finalUrls =
+      resolvedWebsite && rawFinalUrls.length > 0
+        ? rawFinalUrls.filter((u) => u.toLowerCase().includes(resolvedWebsite.toLowerCase()))
+        : rawFinalUrls;
     const primaryDestinationUrl =
-      finalUrls[0] || (resolvedWebsite ? `https://${resolvedWebsite}` : null);
+      matchingWebsiteUrl || (resolvedWebsite ? `https://${resolvedWebsite}` : rawFinalUrls[0] || null);
     const dailyRows: M02CampaignDailyRowDto[] = Array.from(c.dailyMap.entries())
       .map(([date, dm]) => {
         const dCost = microsToUnitNumber(dm.costMicros);
@@ -1368,10 +1382,7 @@ export async function getM02TrafficInteractionSpec(params?: {
   );
   const scopedLandingPages = (gadsLiveSnap?.landingPages || []).filter((lp) => {
     if (effectiveAdsAllWebsites || !scope.selectedWebsite) return true;
-    return (
-      matchesWebsiteDomain(lp.url, scope.selectedWebsite) ||
-      includedCampaignNames.has(lp.campaignName.trim().toLowerCase())
-    );
+    return matchesWebsiteDomain(lp.url, scope.selectedWebsite);
   });
 
   const periodRangeLabel =

@@ -1,9 +1,9 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { AlertCircle, ExternalLink } from 'lucide-react';
+import { AlertCircle, ArrowUpDown, ExternalLink, Eye } from 'lucide-react';
 import {
   UI_VOCABULARY,
   type M02AdsSectionDto,
@@ -246,104 +246,20 @@ export function TrackingAdsAndGeoSections(props: TrackingAdsAndGeoSectionsProps)
     loading,
   } = props;
 
+  const [adsLpCampFilter, setAdsLpCampFilter] = useState<string>('all');
+  const [adsLpMetricFilter, setAdsLpMetricFilter] = useState<'all' | 'has_clicks' | 'has_conv'>('all');
+  const [adsLpSort, setAdsLpSort] = useState<'cost_desc' | 'clicks_desc' | 'conv_desc'>('cost_desc');
+
+  const adsLpCampaignOptions = useMemo(() => {
+    const names = new Set<string>();
+    for (const lp of ads?.breakdowns.landingPages || []) {
+      if (lp.campaignName) names.add(lp.campaignName);
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b, 'vi'));
+  }, [ads?.breakdowns.landingPages]);
+
   return (
     <>
-          {activeSection === 'devices_geo' && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <section className="bg-white border border-slate-200/90 rounded-[12px] p-4 shadow-2xs space-y-3">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Thiết bị truy cập
-                  </h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Phân bổ phiên theo thiết bị
-                  </p>
-                </div>
-                {(() => {
-                  const devRows = data?.charts.deviceRows || [];
-                  const totalDev = devRows.reduce((acc, r) => acc + r.sessions, 0) || 1;
-                  if (devRows.length === 0) {
-                    return (
-                      <div className="py-8 text-center text-xs text-slate-400">
-                        Chưa có dữ liệu thiết bị trong kỳ đang chọn.
-                      </div>
-                    );
-                  }
-                  return (
-                    <div className="space-y-2.5">
-                      {devRows.map((d) => {
-                        const pct = Math.round((d.sessions / totalDev) * 100);
-                        return (
-                          <div key={d.deviceCategory} className="space-y-1 text-xs">
-                            <div className="flex items-center justify-between">
-                              <span className="font-semibold text-slate-800 capitalize">
-                                {d.deviceCategory || 'Không xác định'}
-                              </span>
-                              <span className="tabular-nums text-slate-600">
-                                <strong className="text-slate-900">{d.sessions.toLocaleString('vi-VN')}</strong>{' '}
-                                phiên ({pct}%)
-                              </span>
-                            </div>
-                            <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                              <div
-                                className="h-full rounded-full bg-[#1A73E8]"
-                                style={{ width: `${Math.max(4, pct)}%` }}
-                              />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  );
-                })()}
-              </section>
-
-              <section className="bg-white border border-slate-200/90 rounded-[12px] shadow-2xs overflow-hidden">
-                <div className="px-4 py-3 border-b border-slate-200">
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Khu vực địa lý
-                  </h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Tỉnh, thành phố có lượng truy cập cao nhất
-                  </p>
-                </div>
-                <div className="overflow-x-auto max-h-[360px]">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 sticky top-0">
-                      <tr>
-                        <th scope="col" className="py-2.5 px-4 font-semibold">Tỉnh / Thành phố</th>
-                        <th scope="col" className="py-2.5 px-4 font-semibold text-right">Phiên truy cập</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {(data?.charts.geoRows || []).length === 0 ? (
-                        <tr>
-                          <td colSpan={2} className="py-8 text-center text-slate-400">
-                            Chưa có dữ liệu địa lý trong kỳ đang chọn.
-                          </td>
-                        </tr>
-                      ) : (
-                        (data?.charts.geoRows || [])
-                          .filter(
-                            (g) => !searchTerm || g.locationLabel.toLowerCase().includes(searchTerm),
-                          )
-                          .map((g) => (
-                            <tr key={g.locationLabel} className="hover:bg-slate-50/70">
-                              <th scope="row" className="py-2.5 px-4 font-medium text-slate-900">
-                                {g.locationLabel}
-                              </th>
-                              <td className="py-2.5 px-4 text-right font-semibold tabular-nums">
-                                {g.sessions.toLocaleString('vi-VN')}
-                              </td>
-                            </tr>
-                          ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            </div>
-          )}
 
           {/* =============================================================== */}
           {/* SECTION 5: TẤT CẢ CHIẾN DỊCH GOOGLE ADS (SUMMARY MODE)          */}
@@ -617,13 +533,64 @@ export function TrackingAdsAndGeoSections(props: TrackingAdsAndGeoSectionsProps)
               )}
 
               <section className="bg-white border border-slate-200/90 rounded-[12px] shadow-2xs overflow-hidden">
-                <div className="px-4 py-3 border-b border-slate-200">
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Trang đích quảng cáo ({ads?.breakdowns.landingPages?.length ?? 0})
-                  </h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Hiệu suất từng URL đích chạy Google Ads
-                  </p>
+                <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Trang đích quảng cáo ({ads?.breakdowns.landingPages?.length ?? 0})
+                    </h3>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Hiệu suất từng URL đích chạy Google Ads (hỗ trợ lọc nhiều cột đồng thời)
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <select
+                      aria-label="Lọc theo Chiến dịch"
+                      value={adsLpCampFilter}
+                      onChange={(e) => setAdsLpCampFilter(e.target.value)}
+                      className="h-8 max-w-[200px] px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium"
+                    >
+                      <option value="all">Tất cả chiến dịch</option>
+                      {adsLpCampaignOptions.map((cname) => (
+                        <option key={cname} value={cname}>
+                          {cname}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Lọc theo hiệu suất"
+                      value={adsLpMetricFilter}
+                      onChange={(e) =>
+                        setAdsLpMetricFilter(e.target.value as 'all' | 'has_clicks' | 'has_conv')
+                      }
+                      className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium"
+                    >
+                      <option value="all">Tất cả chỉ số</option>
+                      <option value="has_clicks">Có lượt nhấp (&gt; 0)</option>
+                      <option value="has_conv">Có chuyển đổi (&gt; 0)</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAdsLpSort((prev) =>
+                          prev === 'cost_desc'
+                            ? 'clicks_desc'
+                            : prev === 'clicks_desc'
+                              ? 'conv_desc'
+                              : 'cost_desc',
+                        )
+                      }
+                      className="h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold inline-flex items-center gap-1"
+                    >
+                      <ArrowUpDown className="w-3.5 h-3.5 text-[#1E3A8A]" />
+                      <span>
+                        {adsLpSort === 'cost_desc'
+                          ? 'Chi phí giảm dần'
+                          : adsLpSort === 'clicks_desc'
+                            ? 'Click giảm dần'
+                            : 'Chuyển đổi giảm dần'}
+                      </span>
+                    </button>
+                  </div>
                 </div>
                 <div tabIndex={0} role="region" aria-label="Bảng Trang đích Google Ads" className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
@@ -636,22 +603,42 @@ export function TrackingAdsAndGeoSections(props: TrackingAdsAndGeoSectionsProps)
                         <th scope="col" className="py-2.5 px-3 font-semibold text-right">CTR</th>
                         <th scope="col" className="py-2.5 px-3 font-semibold text-right">CPC TB</th>
                         <th scope="col" className="py-2.5 px-3 font-semibold text-right">Chi phí</th>
-                        <th scope="col" className="py-2.5 px-4 font-semibold text-right">Chuyển đổi</th>
+                        <th scope="col" className="py-2.5 px-3 font-semibold text-right">Chuyển đổi</th>
+                        <th scope="col" className="py-2.5 px-4 font-semibold text-right">Thao tác</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {(() => {
                         const rawLandingPages = ads?.breakdowns.landingPages || [];
-                        const filteredLandingPages = rawLandingPages.filter(
-                          (lp) =>
-                            !searchTerm ||
-                            lp.url.toLowerCase().includes(searchTerm) ||
-                            lp.campaignName.toLowerCase().includes(searchTerm),
-                        );
+                        const filteredLandingPages = rawLandingPages
+                          .filter((lp) => {
+                            if (
+                              searchTerm &&
+                              !lp.url.toLowerCase().includes(searchTerm) &&
+                              !lp.campaignName.toLowerCase().includes(searchTerm)
+                            ) {
+                              return false;
+                            }
+                            if (adsLpCampFilter !== 'all' && lp.campaignName !== adsLpCampFilter) {
+                              return false;
+                            }
+                            if (adsLpMetricFilter === 'has_clicks' && (lp.clicks || 0) <= 0) {
+                              return false;
+                            }
+                            if (adsLpMetricFilter === 'has_conv' && (lp.conversions || 0) <= 0) {
+                              return false;
+                            }
+                            return true;
+                          })
+                          .sort((a, b) => {
+                            if (adsLpSort === 'clicks_desc') return (b.clicks || 0) - (a.clicks || 0);
+                            if (adsLpSort === 'conv_desc') return (b.conversions || 0) - (a.conversions || 0);
+                            return (b.cost || 0) - (a.cost || 0);
+                          });
                         if (rawLandingPages.length === 0) {
                           return (
                             <tr>
-                              <td colSpan={8} className="py-8 px-4 text-center text-slate-600">
+                              <td colSpan={9} className="py-8 px-4 text-center text-slate-600">
                                 <div role="status" aria-live="polite" className="max-w-xl mx-auto space-y-2.5">
                                   <p>
                                     {ads?.breakdowns.landingPageAvailabilityNote ||
@@ -702,51 +689,79 @@ export function TrackingAdsAndGeoSections(props: TrackingAdsAndGeoSectionsProps)
                         if (filteredLandingPages.length === 0) {
                           return (
                             <tr>
-                              <td colSpan={8} className="py-6 text-center text-slate-500">
-                                Không có URL trang đích nào khớp với từ khóa tìm kiếm &ldquo;{searchTerm}&rdquo;.
+                              <td colSpan={9} className="py-6 text-center text-slate-500">
+                                Không có URL trang đích nào khớp với bộ lọc đang chọn.
                               </td>
                             </tr>
                           );
                         }
-                        return filteredLandingPages.map((lp, idx) => (
-                          <tr key={`${lp.url}-${lp.campaignName}-${idx}`} className="hover:bg-slate-50/70">
-                            <th scope="row" className="py-2.5 px-4 font-mono text-[11px] font-medium text-slate-900 max-w-[340px]">
-                              <a
-                                href={lp.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-[#1A73E8] hover:underline inline-flex items-center gap-1 max-w-full"
-                                title={lp.url}
-                              >
-                                <span className="truncate">{lp.url}</span>
-                                <ExternalLink className="w-3 h-3 shrink-0" />
-                              </a>
-                            </th>
-                            <td className="py-2.5 px-3 text-slate-600 max-w-[220px] truncate" title={lp.campaignName}>
-                              {lp.campaignName}
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-semibold tabular-nums">
-                              {lp.clicks.toLocaleString('vi-VN')}
-                            </td>
-                            <td className="py-2.5 px-3 text-right text-slate-600 tabular-nums">
-                              {lp.impressions.toLocaleString('vi-VN')}
-                            </td>
-                            <td className="py-2.5 px-3 text-right text-slate-600 tabular-nums">
-                              {lp.ctrPct !== null ? `${lp.ctrPct.toFixed(2)}%` : '—'}
-                            </td>
-                            <td className="py-2.5 px-3 text-right text-slate-600 tabular-nums">
-                              {lp.avgCpc !== null ? `${Math.round(lp.avgCpc).toLocaleString('vi-VN')} ₫` : '—'}
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-semibold text-slate-900 tabular-nums">
-                              {Math.round(lp.cost).toLocaleString('vi-VN')} ₫
-                            </td>
-                            <td className="py-2.5 px-4 text-right text-slate-700 tabular-nums">
-                              {Number.isInteger(lp.conversions)
-                                ? lp.conversions.toLocaleString('vi-VN')
-                                : lp.conversions.toFixed(2)}
-                            </td>
-                          </tr>
-                        ));
+                        return filteredLandingPages.map((lp, idx) => {
+                          const matchedCamp = (campTable?.rows || []).find(
+                            (r) => r.campaignName === lp.campaignName,
+                          );
+                          return (
+                            <tr key={`${lp.url}-${lp.campaignName}-${idx}`} className="hover:bg-slate-50/70">
+                              <th scope="row" className="py-2.5 px-4 font-mono text-[11px] font-medium text-slate-900 max-w-[320px]">
+                                <a
+                                  href={lp.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[#1A73E8] hover:underline inline-flex items-center gap-1 max-w-full"
+                                  title={lp.url}
+                                >
+                                  <span className="truncate">{lp.url}</span>
+                                  <ExternalLink className="w-3 h-3 shrink-0" />
+                                </a>
+                              </th>
+                              <td className="py-2.5 px-3 text-slate-600 max-w-[200px] truncate" title={lp.campaignName}>
+                                {lp.campaignName}
+                              </td>
+                              <td className="py-2.5 px-3 text-right font-semibold tabular-nums">
+                                {lp.clicks.toLocaleString('vi-VN')}
+                              </td>
+                              <td className="py-2.5 px-3 text-right text-slate-600 tabular-nums">
+                                {lp.impressions.toLocaleString('vi-VN')}
+                              </td>
+                              <td className="py-2.5 px-3 text-right text-slate-600 tabular-nums">
+                                {lp.ctrPct !== null ? `${lp.ctrPct.toFixed(2)}%` : '—'}
+                              </td>
+                              <td className="py-2.5 px-3 text-right text-slate-600 tabular-nums">
+                                {lp.avgCpc !== null ? `${Math.round(lp.avgCpc).toLocaleString('vi-VN')} ₫` : '—'}
+                              </td>
+                              <td className="py-2.5 px-3 text-right font-semibold text-slate-900 tabular-nums">
+                                {Math.round(lp.cost).toLocaleString('vi-VN')} ₫
+                              </td>
+                              <td className="py-2.5 px-3 text-right text-slate-700 tabular-nums">
+                                {Number.isInteger(lp.conversions)
+                                  ? lp.conversions.toLocaleString('vi-VN')
+                                  : lp.conversions.toFixed(2)}
+                              </td>
+                              <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <a
+                                    href={lp.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 inline-flex items-center gap-1"
+                                  >
+                                    <ExternalLink className="w-3 h-3" />
+                                    <span>Mở web</span>
+                                  </a>
+                                  {matchedCamp && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setDrawerCampaign(matchedCamp)}
+                                      className="px-2 py-1 rounded-md border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[11px] font-semibold text-[#1E3A8A] inline-flex items-center gap-1"
+                                    >
+                                      <Eye className="w-3 h-3" />
+                                      <span>Chi tiết</span>
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        });
                       })()}
                     </tbody>
                   </table>

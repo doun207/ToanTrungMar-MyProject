@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { X } from 'lucide-react';
+import { ExternalLink, X } from 'lucide-react';
 import {
   formatSafePeriodComparison,
   type M03AdsSeoDashboardDto,
@@ -210,6 +210,7 @@ export interface SeoPagesTabSectionProps {
   pageRowsFiltered: SeoSpecTables['pages']['rows'];
   seoExcelCalc: ReturnType<typeof useMktExcelSelection>;
   onJumpToPageQueries: (pageKey: string) => void;
+  websiteDomain?: string | null;
 }
 
 export function SeoPagesTabSection({
@@ -219,7 +220,12 @@ export function SeoPagesTabSection({
   pageRowsFiltered,
   seoExcelCalc,
   onJumpToPageQueries,
+  websiteDomain,
 }: SeoPagesTabSectionProps) {
+  const baseDomain = (websiteDomain || 'toantrung.com.vn')
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/+$/, '');
   return (
     <div className="space-y-0">
       {crossFilterQuery && (
@@ -304,13 +310,24 @@ export function SeoPagesTabSection({
             ) : (
               pageRowsFiltered.map((r) => {
                 const cmp = formatSafePeriodComparison(r.clicks, r.previousClicks);
+                const fullPageHref = /^https?:\/\//i.test(r.key)
+                  ? r.key
+                  : `https://${baseDomain}${r.key.startsWith('/') ? r.key : `/${r.key}`}`;
                 return (
                   <tr key={r.key} className="odd:bg-white even:bg-slate-50/40 hover:bg-blue-50/30">
                     <td
-                      className="py-2.5 px-4 font-mono text-[11px] text-slate-800 max-w-[420px] truncate"
-                      title={r.key}
+                      className="py-2.5 px-4 font-mono text-[11px] max-w-[420px] truncate"
+                      title={fullPageHref}
                     >
-                      {r.key}
+                      <a
+                        href={fullPageHref}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 text-[#1E3A8A] hover:underline max-w-full"
+                      >
+                        <span className="truncate">{r.key}</span>
+                        <ExternalLink className="w-3 h-3 shrink-0" />
+                      </a>
                     </td>
                     <td
                       onClick={() => seoExcelCalc.toggleCell(`p:${r.key}:clicks`, 'Click', r.clicks)}

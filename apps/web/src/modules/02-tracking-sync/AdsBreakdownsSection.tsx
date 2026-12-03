@@ -1,7 +1,8 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { ChevronDown, ChevronRight, Layers } from 'lucide-react';
 import type { M02TrafficInteractionDto } from '@toantrung/contracts';
 
 export interface AdsBreakdownsSectionProps {
@@ -11,12 +12,75 @@ export interface AdsBreakdownsSectionProps {
   onReloadManual: () => void;
 }
 
+type KeywordRow = NonNullable<M02TrafficInteractionDto['ads']>['breakdowns']['keywords'][number];
+
+interface CampaignKeywordGroup {
+  campaignName: string;
+  impressions: number;
+  clicks: number;
+  cost: number;
+  conversions: number;
+  ctrPct: number | null;
+  keywords: KeywordRow[];
+}
+
 export function AdsBreakdownsSection({
   ads,
   searchTerm,
   refreshing,
   onReloadManual,
 }: AdsBreakdownsSectionProps) {
+  const [expandedCampaigns, setExpandedCampaigns] = useState<Record<string, boolean>>({});
+
+  const campaignGroups = useMemo<CampaignKeywordGroup[]>(() => {
+    const raw = ads?.breakdowns.keywords || [];
+    const filtered = raw.filter(
+      (kw) =>
+        !searchTerm ||
+        kw.keywordText.toLowerCase().includes(searchTerm) ||
+        kw.campaignName.toLowerCase().includes(searchTerm),
+    );
+    const map = new Map<string, KeywordRow[]>();
+    for (const kw of filtered) {
+      const cname = kw.campaignName?.trim() || 'Chiến dịch khác';
+      const arr = map.get(cname) || [];
+      arr.push(kw);
+      map.set(cname, arr);
+    }
+    return Array.from(map.entries())
+      .map(([campaignName, keywords]) => {
+        const impressions = keywords.reduce((s, k) => s + (k.impressions || 0), 0);
+        const clicks = keywords.reduce((s, k) => s + (k.clicks || 0), 0);
+        const cost = keywords.reduce((s, k) => s + (k.cost || 0), 0);
+        const conversions = keywords.reduce((s, k) => s + (k.conversions || 0), 0);
+        const ctrPct = impressions > 0 ? Number(((clicks / impressions) * 100).toFixed(2)) : null;
+        return {
+          campaignName,
+          impressions,
+          clicks,
+          cost,
+          conversions,
+          ctrPct,
+          keywords: [...keywords].sort((a, b) => (b.cost || 0) - (a.cost || 0)),
+        };
+      })
+      .sort((a, b) => b.cost - a.cost);
+  }, [ads?.breakdowns.keywords, searchTerm]);
+
+  const allExpanded =
+    campaignGroups.length > 0 &&
+    campaignGroups.every((g) => Boolean(expandedCampaigns[g.campaignName]));
+
+  const toggleAll = () => {
+    if (allExpanded) {
+      setExpandedCampaigns({});
+      return;
+    }
+    const next: Record<string, boolean> = {};
+    for (const g of campaignGroups) next[g.campaignName] = true;
+    setExpandedCampaigns(next);
+  };
+
   return (
     <div className="space-y-4">
       {ads && ads.status !== 'CONNECTED' && (
@@ -28,130 +92,45 @@ export function AdsBreakdownsSection({
         </div>
       )}
 
-      {/* Bảng Nhóm quảng cáo */}
+      {/* Bảng Từ khóa theo Chiến dịch (kéo cột Chiến dịch về đầu, bấm vào chiến dịch để sổ từ khóa) */}
       <section className="bg-white border border-slate-200/90 rounded-[12px] shadow-2xs overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-slate-900">
-            Nhóm quảng cáo ({ads?.breakdowns.adGroups.length ?? 0})
-          </h3>
+        <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Layers className="w-4 h-4 text-[#1E3A8A]" />
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">
+                Từ khóa quảng cáo theo Chiến dịch ({ads?.breakdowns.keywords.length ?? 0})
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                Nhấn vào từng tên chiến dịch để sổ danh sách từ khóa thuộc chiến dịch đó.
+              </p>
+            </div>
+          </div>
+          {campaignGroups.length > 0 && (
+            <button
+              type="button"
+              onClick={toggleAll}
+              className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition"
+            >
+              {allExpanded ? 'Thu gọn tất cả' : 'Mở tất cả chiến dịch'}
+            </button>
+          )}
         </div>
-        <div
-          tabIndex={0}
-          role="region"
-          aria-label="Bảng Nhóm quảng cáo Google Ads"
-          className="overflow-x-auto"
-        >
-          <table className="w-full text-left border-collapse text-xs">
-            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
-              <tr>
-                <th scope="col" className="py-2.5 px-4 font-semibold">
-                  Nhóm quảng cáo
-                </th>
-                <th scope="col" className="py-2.5 px-3 font-semibold">
-                  Chiến dịch
-                </th>
-                <th scope="col" className="py-2.5 px-3 font-semibold text-right">
-                  Chi phí
-                </th>
-                <th scope="col" className="py-2.5 px-3 font-semibold text-right">
-                  Hiển thị
-                </th>
-                <th scope="col" className="py-2.5 px-3 font-semibold text-right">
-                  Click
-                </th>
-                <th scope="col" className="py-2.5 px-3 font-semibold text-right">
-                  Chuyển đổi
-                </th>
-                <th scope="col" className="py-2.5 px-4 font-semibold text-right">
-                  CPA
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {(ads?.breakdowns.adGroups || []).length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-8 px-4 text-center text-slate-600">
-                    <div role="status" aria-live="polite" className="max-w-xl mx-auto space-y-2">
-                      <p>
-                        {ads?.breakdowns.adGroupAvailabilityNote ||
-                          'Chưa đủ dữ liệu nhóm quảng cáo chi tiết trong phạm vi đang chọn (hệ thống tự động kéo liên tục mỗi 15 phút).'}
-                      </p>
-                      {ads?.breakdowns.dataState === 'SYNCING' && (
-                        <button
-                          type="button"
-                          onClick={onReloadManual}
-                          disabled={refreshing}
-                          className="px-3 py-1.5 rounded-lg bg-[#1E3A8A] text-white text-xs font-semibold hover:bg-[#172E6E] disabled:opacity-60 transition"
-                        >
-                          {refreshing ? 'Đang tải lại…' : 'Tải lại dữ liệu'}
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                (ads?.breakdowns.adGroups || [])
-                  .filter(
-                    (ag) =>
-                      !searchTerm ||
-                      ag.adGroupName.toLowerCase().includes(searchTerm) ||
-                      ag.campaignName.toLowerCase().includes(searchTerm),
-                  )
-                  .map((ag) => (
-                    <tr key={ag.adGroupId} className="hover:bg-slate-50/70">
-                      <th scope="row" className="py-2.5 px-4 font-semibold text-slate-900">
-                        {ag.adGroupName}
-                      </th>
-                      <td className="py-2.5 px-3 text-slate-600">{ag.campaignName}</td>
-                      <td className="py-2.5 px-3 text-right font-semibold tabular-nums">
-                        {Math.round(ag.cost).toLocaleString('vi-VN')} ₫
-                      </td>
-                      <td className="py-2.5 px-3 text-right text-slate-600 tabular-nums">
-                        {ag.impressions.toLocaleString('vi-VN')}
-                      </td>
-                      <td className="py-2.5 px-3 text-right text-slate-700 font-medium tabular-nums">
-                        {ag.clicks.toLocaleString('vi-VN')}
-                      </td>
-                      <td className="py-2.5 px-3 text-right text-slate-700 tabular-nums">
-                        {Number.isInteger(ag.conversions)
-                          ? ag.conversions.toLocaleString('vi-VN')
-                          : ag.conversions.toFixed(2)}
-                      </td>
-                      <td className="py-2.5 px-4 text-right text-slate-700 tabular-nums">
-                        {ag.cpa !== null ? `${Math.round(ag.cpa).toLocaleString('vi-VN')} ₫` : '—'}
-                      </td>
-                    </tr>
-                  ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
 
-      {/* Bảng Từ khóa quảng cáo */}
-      <section className="bg-white border border-slate-200/90 rounded-[12px] shadow-2xs overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-slate-900">
-            Từ khóa quảng cáo ({ads?.breakdowns.keywords.length ?? 0})
-          </h3>
-        </div>
         <div
           tabIndex={0}
           role="region"
-          aria-label="Bảng Từ khóa quảng cáo Google Ads"
+          aria-label="Bảng Từ khóa theo Chiến dịch Google Ads"
           className="overflow-x-auto"
         >
           <table className="w-full text-left border-collapse text-xs">
             <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
               <tr>
                 <th scope="col" className="py-2.5 px-4 font-semibold">
-                  Từ khóa
+                  Chiến dịch / Từ khóa
                 </th>
                 <th scope="col" className="py-2.5 px-3 font-semibold">
                   Đối sánh
-                </th>
-                <th scope="col" className="py-2.5 px-3 font-semibold">
-                  Nhóm QC / Chiến dịch
                 </th>
                 <th scope="col" className="py-2.5 px-3 font-semibold text-right">
                   Hiển thị
@@ -171,9 +150,9 @@ export function AdsBreakdownsSection({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {(ads?.breakdowns.keywords || []).length === 0 ? (
+              {campaignGroups.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 px-4 text-center text-slate-600">
+                  <td colSpan={7} className="py-8 px-4 text-center text-slate-600">
                     <div role="status" aria-live="polite" className="max-w-xl mx-auto space-y-2">
                       <p>
                         {ads?.breakdowns.keywordAvailabilityNote ||
@@ -193,179 +172,98 @@ export function AdsBreakdownsSection({
                   </td>
                 </tr>
               ) : (
-                (ads?.breakdowns.keywords || [])
-                  .filter(
-                    (kw) =>
-                      !searchTerm ||
-                      kw.keywordText.toLowerCase().includes(searchTerm) ||
-                      kw.campaignName.toLowerCase().includes(searchTerm),
-                  )
-                  .map((kw, idx) => (
-                    <tr
-                      key={`${kw.campaignName}-${kw.adGroupName}-${kw.keywordText}-${idx}`}
-                      className="hover:bg-slate-50/70"
-                    >
-                      <th scope="row" className="py-2.5 px-4 font-semibold text-slate-900">
-                        {kw.keywordText}
-                      </th>
-                      <td className="py-2.5 px-3 text-slate-600">
-                        <span className="px-2 py-0.5 rounded bg-slate-100 text-[11px] font-medium">
-                          {kw.matchType}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-600">
-                        <div className="font-medium text-slate-800">{kw.adGroupName}</div>
-                        <div className="text-[11px] text-slate-500">{kw.campaignName}</div>
-                      </td>
-                      <td className="py-2.5 px-3 text-right text-slate-600 tabular-nums">
-                        {kw.impressions.toLocaleString('vi-VN')}
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-semibold tabular-nums">
-                        {kw.clicks.toLocaleString('vi-VN')}
-                      </td>
-                      <td className="py-2.5 px-3 text-right text-slate-600 tabular-nums">
-                        {kw.ctrPct !== null ? `${kw.ctrPct.toFixed(2)}%` : '—'}
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-semibold tabular-nums">
-                        {Math.round(kw.cost).toLocaleString('vi-VN')} ₫
-                      </td>
-                      <td className="py-2.5 px-4 text-right tabular-nums">
-                        {Number.isInteger(kw.conversions)
-                          ? kw.conversions.toLocaleString('vi-VN')
-                          : kw.conversions.toFixed(2)}
-                      </td>
-                    </tr>
-                  ))
+                campaignGroups.map((group) => {
+                  const isExpanded = Boolean(expandedCampaigns[group.campaignName]) || Boolean(searchTerm);
+                  return (
+                    <React.Fragment key={group.campaignName}>
+                      <tr
+                        onClick={() =>
+                          setExpandedCampaigns((prev) => ({
+                            ...prev,
+                            [group.campaignName]: !prev[group.campaignName],
+                          }))
+                        }
+                        className="bg-blue-50/40 hover:bg-blue-50/80 cursor-pointer transition"
+                      >
+                        <th scope="row" className="py-2.5 px-4 font-bold text-[#0F275C]">
+                          <span className="inline-flex items-center gap-2">
+                            {isExpanded ? (
+                              <ChevronDown className="w-4 h-4 text-[#1E3A8A] shrink-0" />
+                            ) : (
+                              <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+                            )}
+                            <span>{group.campaignName}</span>
+                            <span className="px-2 py-0.5 rounded-full bg-white border border-blue-200 text-[10px] font-bold text-[#1E3A8A]">
+                              {group.keywords.length} từ khóa
+                            </span>
+                          </span>
+                        </th>
+                        <td className="py-2.5 px-3 text-slate-400">—</td>
+                        <td className="py-2.5 px-3 text-right font-semibold text-slate-700 tabular-nums">
+                          {group.impressions.toLocaleString('vi-VN')}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums">
+                          {group.clicks.toLocaleString('vi-VN')}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-semibold text-slate-700 tabular-nums">
+                          {group.ctrPct !== null ? `${group.ctrPct.toFixed(2)}%` : '—'}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums">
+                          {Math.round(group.cost).toLocaleString('vi-VN')} ₫
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-bold text-emerald-700 tabular-nums">
+                          {Number.isInteger(group.conversions)
+                            ? group.conversions.toLocaleString('vi-VN')
+                            : group.conversions.toFixed(2)}
+                        </td>
+                      </tr>
+
+                      {isExpanded &&
+                        group.keywords.map((kw, idx) => (
+                          <tr
+                            key={`${group.campaignName}-${kw.adGroupName}-${kw.keywordText}-${idx}`}
+                            className="bg-white hover:bg-slate-50/80"
+                          >
+                            <td className="py-2 pl-10 pr-4 text-slate-800 font-medium">
+                              <span>{kw.keywordText}</span>
+                              {kw.adGroupName && (
+                                <span className="ml-2 text-[10px] text-slate-400">
+                                  ({kw.adGroupName})
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2 px-3 text-slate-600">
+                              <span className="px-2 py-0.5 rounded bg-slate-100 text-[11px] font-medium">
+                                {kw.matchType}
+                              </span>
+                            </td>
+                            <td className="py-2 px-3 text-right text-slate-600 tabular-nums">
+                              {kw.impressions.toLocaleString('vi-VN')}
+                            </td>
+                            <td className="py-2 px-3 text-right font-semibold text-slate-800 tabular-nums">
+                              {kw.clicks.toLocaleString('vi-VN')}
+                            </td>
+                            <td className="py-2 px-3 text-right text-slate-600 tabular-nums">
+                              {kw.ctrPct !== null ? `${kw.ctrPct.toFixed(2)}%` : '—'}
+                            </td>
+                            <td className="py-2 px-3 text-right font-semibold text-slate-800 tabular-nums">
+                              {Math.round(kw.cost).toLocaleString('vi-VN')} ₫
+                            </td>
+                            <td className="py-2 px-4 text-right text-slate-700 tabular-nums">
+                              {Number.isInteger(kw.conversions)
+                                ? kw.conversions.toLocaleString('vi-VN')
+                                : kw.conversions.toFixed(2)}
+                            </td>
+                          </tr>
+                        ))}
+                    </React.Fragment>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
       </section>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
-          <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-slate-900">Thiết bị Google Ads</h3>
-            <span className="text-[11px] font-semibold text-slate-500">
-              {(ads?.breakdowns.devices || []).length} loại thiết bị
-            </span>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead className="bg-slate-50 border-b border-slate-100 text-[11px] font-bold text-slate-500 uppercase">
-                <tr>
-                  <th className="px-4 py-2.5">Thiết bị</th>
-                  <th className="px-3 py-2.5 text-right">Hiển thị</th>
-                  <th className="px-3 py-2.5 text-right">Nhấp chuột</th>
-                  <th className="px-4 py-2.5 text-right">Chi phí</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
-                {(ads?.breakdowns.devices || []).length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="px-4 py-8 text-center text-slate-500">
-                      Chưa đủ dữ liệu thiết bị Google Ads trong khoảng ngày đang chọn.
-                    </td>
-                  </tr>
-                ) : (
-                  (ads?.breakdowns.devices || []).map((dev, idx) => {
-                    const deviceLabels: Record<string, string> = {
-                      MOBILE: 'Di động',
-                      DESKTOP: 'Máy tính',
-                      TABLET: 'Máy tính bảng',
-                      CONNECTED_TV: 'TV kết nối',
-                    };
-                    const label =
-                      deviceLabels[String(dev.device || '').toUpperCase()] || dev.device || 'Khác';
-                    return (
-                      <tr key={`${dev.device}-${idx}`} className="hover:bg-slate-50/70">
-                        <td className="px-4 py-2.5 font-semibold text-slate-800">{label}</td>
-                        <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">
-                          {Number(dev.impressions || 0).toLocaleString('vi-VN')}
-                        </td>
-                        <td className="px-3 py-2.5 text-right tabular-nums font-medium text-slate-800">
-                          {Number(dev.clicks || 0).toLocaleString('vi-VN')}
-                        </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums font-bold text-slate-900">
-                          {Math.round(Number(dev.cost || 0)).toLocaleString('vi-VN')} ₫
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
-          <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-slate-900">Khung giờ hiệu quả</h3>
-            <span className="text-[11px] font-semibold text-slate-500">
-              {(ads?.breakdowns.timeSchedule || []).length} khung giờ
-            </span>
-          </div>
-          <div className="overflow-auto max-h-[320px]">
-            <table className="w-full text-left border-collapse">
-              <thead className="bg-slate-50 border-b border-slate-100 text-[11px] font-bold text-slate-500 uppercase sticky top-0">
-                <tr>
-                  <th className="px-4 py-2.5">Thời điểm</th>
-                  <th className="px-3 py-2.5 text-right">Hiển thị</th>
-                  <th className="px-3 py-2.5 text-right">Nhấp chuột</th>
-                  <th className="px-3 py-2.5 text-right">Chi phí</th>
-                  <th className="px-4 py-2.5 text-right">Chuyển đổi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
-                {(ads?.breakdowns.timeSchedule || []).length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                      Chưa đủ dữ liệu khung giờ Google Ads trong khoảng ngày đang chọn.
-                    </td>
-                  </tr>
-                ) : (
-                  (ads?.breakdowns.timeSchedule || []).map((slot, idx) => {
-                    const dayMap: Record<string, string> = {
-                      MONDAY: 'Thứ 2',
-                      TUESDAY: 'Thứ 3',
-                      WEDNESDAY: 'Thứ 4',
-                      THURSDAY: 'Thứ 5',
-                      FRIDAY: 'Thứ 6',
-                      SATURDAY: 'Thứ 7',
-                      SUNDAY: 'CN',
-                    };
-                    const dayLabel =
-                      dayMap[String(slot.dayOfWeek || '').toUpperCase()] || slot.dayOfWeek || '—';
-                    const conv = Number(slot.conversions || 0);
-                    return (
-                      <tr
-                        key={`${slot.dayOfWeek}-${slot.hour}-${idx}`}
-                        className="hover:bg-slate-50/70"
-                      >
-                        <td className="px-4 py-2.5 font-semibold text-slate-800 whitespace-nowrap">
-                          {dayLabel} · {String(slot.hour ?? 0).padStart(2, '0')}:00
-                        </td>
-                        <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">
-                          {Number(slot.impressions || 0).toLocaleString('vi-VN')}
-                        </td>
-                        <td className="px-3 py-2.5 text-right tabular-nums font-medium text-slate-800">
-                          {Number(slot.clicks || 0).toLocaleString('vi-VN')}
-                        </td>
-                        <td className="px-3 py-2.5 text-right tabular-nums font-bold text-slate-900">
-                          {Math.round(Number(slot.cost || 0)).toLocaleString('vi-VN')} ₫
-                        </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums font-semibold text-emerald-700">
-                          {Number.isInteger(conv) ? conv.toLocaleString('vi-VN') : conv.toFixed(2)}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </div>
     </div>
   );
 }
