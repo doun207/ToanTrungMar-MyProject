@@ -104,8 +104,9 @@ export function WpSiteAuditSection({
     setLoading(true);
     setErrorBanner(null);
     try {
+      // Luôn tải đủ dữ liệu cả 3 website để dropdown lọc trong bảng hoạt động tức thì ở mọi website
       const qs = new URLSearchParams({
-        websiteId: scope.websiteId || 'all',
+        websiteId: 'all',
         preset: scope.preset || '7D',
       });
       if (scope.preset === 'CUSTOM' && scope.from && scope.to) {
@@ -123,17 +124,16 @@ export function WpSiteAuditSection({
         };
       }
       setDraftConfigs(nextDrafts);
-      if (scope.websiteId && scope.websiteId !== 'all') {
-        setSiteFilter(scope.websiteId);
-      } else {
-        setSiteFilter('ALL');
-      }
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : 'Không thể tải dữ liệu kiểm toán SEO.');
     } finally {
       setLoading(false);
     }
-  }, [scope.websiteId, scope.preset, scope.from, scope.to]);
+  }, [scope.preset, scope.from, scope.to]);
+
+  useEffect(() => {
+    setSiteFilter(scope.websiteId && scope.websiteId !== 'all' ? scope.websiteId : 'ALL');
+  }, [scope.websiteId]);
 
   useEffect(() => {
     void fetchOverview();
@@ -247,9 +247,7 @@ export function WpSiteAuditSection({
     setStatusBanner(null);
     setErrorBanner(null);
     try {
-      const targetSites = (data?.sites || [])
-        .filter((s) => scope.websiteId === 'all' || s.domain === scope.websiteId)
-        .map((s) => s.domain);
+      const targetSites = (data?.sites || []).map((s) => s.domain);
 
       let totalUrls = 0;
       const errors: string[] = [];
@@ -446,7 +444,21 @@ export function WpSiteAuditSection({
     [filteredRows, safePage],
   );
 
-  const summary = data?.summary;
+  const summary = useMemo(() => {
+    const scoped = (data?.rows || []).filter(
+      (r) => siteFilter === 'ALL' || r.website === siteFilter,
+    );
+    return {
+      totalUrls: scoped.length,
+      missingMetaCount: scoped.filter((r) => r.seoMetaStatus === 'MISSING').length,
+      longMetaCount: scoped.filter((r) => r.seoMetaStatus === 'TOO_LONG').length,
+      longTitleCount: scoped.filter((r) => r.seoTitleStatus === 'TOO_LONG').length,
+      missingFocusKwCount: scoped.filter((r) => !r.focusKeyword).length,
+      healthyCount: scoped.filter((r) => r.seoTitleStatus === 'OK' && r.seoMetaStatus === 'OK')
+        .length,
+      withGscTrafficCount: scoped.filter((r) => (r.gscClicks ?? 0) > 0).length,
+    };
+  }, [data?.rows, siteFilter]);
 
   return (
     <div className="space-y-4">
@@ -560,7 +572,7 @@ export function WpSiteAuditSection({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <a
-              href={`/api/v1/ads/wp-audit?export=xlsx&websiteId=${encodeURIComponent(scope.websiteId || 'all')}&preset=${encodeURIComponent(scope.preset || '7D')}${scope.preset === 'CUSTOM' && scope.from && scope.to ? `&from=${encodeURIComponent(scope.from)}&to=${encodeURIComponent(scope.to)}` : ''}`}
+              href={`/api/v1/ads/wp-audit?export=xlsx&websiteId=${encodeURIComponent(siteFilter === 'ALL' ? 'all' : siteFilter)}&preset=${encodeURIComponent(scope.preset || '7D')}${scope.preset === 'CUSTOM' && scope.from && scope.to ? `&from=${encodeURIComponent(scope.from)}&to=${encodeURIComponent(scope.to)}` : ''}`}
               className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
             >
               <Download className="w-3.5 h-3.5 text-[#1E3A8A]" />
@@ -730,7 +742,7 @@ export function WpSiteAuditSection({
               <FileSpreadsheet className="w-3.5 h-3.5" />
               <span>Tab 1 · Master Data (17 cột SEO)</span>
               <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 tabular-nums">
-                {(data?.rows.length ?? 0).toLocaleString('vi-VN')}
+                {filteredRows.length.toLocaleString('vi-VN')}
               </span>
             </button>
             <button
@@ -745,7 +757,7 @@ export function WpSiteAuditSection({
               <Globe className="w-3.5 h-3.5" />
               <span>Tab 2 · SAS So sánh GSC 2 kỳ (14 cột)</span>
               <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-800 tabular-nums">
-                {(data?.queryPageComparison?.rows?.length ?? 0).toLocaleString('vi-VN')}
+                {filteredSasRows.length.toLocaleString('vi-VN')}
               </span>
             </button>
           </div>

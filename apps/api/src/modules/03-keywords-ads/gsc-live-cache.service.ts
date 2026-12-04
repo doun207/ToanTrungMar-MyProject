@@ -557,11 +557,10 @@ export async function findCachedGscComparisonPairForSites(
   const targets = allowedSites.length > 0 ? allowedSites : siteUrls;
   const reqSpan = spanDaysInclusive(startDate, endDate);
 
-  const currentSnaps: GscSiteLiveSnapshot[] = [];
-  const prevSnaps: GscSiteLiveSnapshot[] = [];
-
+  // Gom các snapshot hợp lệ theo từng website (chỉ xét cửa sổ <= 60 ngày để tránh kéo dải cả năm)
+  const snapsBySite = new Map<string, GscSiteLiveSnapshot[]>();
   for (const siteUrl of targets) {
-    const candidates = Array.from(store.memCache.values())
+    const list = Array.from(store.memCache.values())
       .map((entry) => entry.data)
       .filter(
         (d) =>
@@ -569,50 +568,99 @@ export async function findCachedGscComparisonPairForSites(
           ((d.queryPages || []).length > 0 || (d.pages || []).length > 0) &&
           spanDaysInclusive(d.startDate, d.endDate) <= 60,
       );
-    if (candidates.length === 0) continue;
+    snapsBySite.set(siteUrl, list);
+  }
 
-    candidates.sort((a, b) => {
-      if (b.endDate !== a.endDate) return b.endDate.localeCompare(a.endDate);
-      const diffA = Math.abs(spanDaysInclusive(a.startDate, a.endDate) - reqSpan);
-      const diffB = Math.abs(spanDaysInclusive(b.startDate, b.endDate) - reqSpan);
-      return diffA - diffB;
-    });
+  // Tìm cặp (kỳ hiện tại, kỳ trước) CÙNG ĐỘ DÀI NGÀY và đồng nhất trên tất cả website
+  interface SharedPairCandidate {
+    curStart: string;
+    curEnd: string;
+    prevStart: string;
+    prevEnd: string;
+    curSpan: number;
+    gapDays: number;
+    coveredSites: number;
+    currentSnaps: GscSiteLiveSnapshot[];
+    prevSnaps: GscSiteLiveSnapshot[];
+  }
 
-    const cur = candidates[0];
-    currentSnaps.push(cur);
+  const pairIndex = new Map<string, SharedPairCandidate>();
+  for (const siteUrl of targets) {
+    const list = snapsBySite.get(siteUrl) || [];
+    for (const cur of list) {
+      if ((cur.queryPages || []).length === 0) continue;
+      const curSpan = spanDaysInclusive(cur.startDate, cur.endDate);
+      for (const prev of list) {
+        if ((prev.queryPages || []).length === 0) continue;
+        if (prev.endDate >= cur.endDate) continue;
+        const prevSpan = spanDaysInclusive(prev.startDate, prev.endDate);
+        // BẮT BUỘC 2 kỳ phải tương đương độ dài (chênh tối đa 1 ngày), tuyệt đối không so 7 ngày với 30 ngày
+        if (Math.abs(curSpan - prevSpan) > 1) continue;
 
-    const curSpan = spanDaysInclusive(cur.startDate, cur.endDate);
-    const prevPool = candidates.filter(
-      (c) => c.endDate < cur.endDate && (c.queryPages || []).length > 0,
-    );
-    if (prevPool.length > 0) {
-      prevPool.sort((a, b) => {
-        const gapA = spanDaysInclusive(a.endDate, cur.endDate) - 1;
-        const gapB = spanDaysInclusive(b.endDate, cur.endDate) - 1;
-        const minGap = Math.min(5, Math.max(2, Math.floor(curSpan * 0.5)));
-        const okA = gapA >= minGap ? 0 : 1;
-        const okB = gapB >= minGap ? 0 : 1;
-        if (okA !== okB) return okA - okB;
-        const spanDiffA = Math.abs(spanDaysInclusive(a.startDate, a.endDate) - curSpan);
-        const spanDiffB = Math.abs(spanDaysInclusive(b.startDate, b.endDate) - curSpan);
-        if (spanDiffA !== spanDiffB) return spanDiffA - spanDiffB;
-        return b.endDate.localeCompare(a.endDate);
-      });
-      prevSnaps.push(prevPool[0]);
+        const gapDays = spanDaysInclusive(prev.endDate, cur.endDate) - 1;
+        const pairKey = `${cur.startDate}..${cur.endDate}__${prev.startDate}..${prev.endDate}`;
+        const existing = pairIndex.get(pairKey) || {
+          curStart: cur.startDate,
+          curEnd: cur.endDate,
+          prevStart: prev.startDate,
+          prevEnd: prev.endDate,
+          curSpan,
+          gapDays,
+          coveredSites: 0,
+          currentSnaps: [],
+          prevSnaps: [],
+        };
+        if (!existing.currentSnaps.some((s) => s.siteUrl === siteUrl)) {
+          existing.coveredSites += 1;
+          existing.currentSnaps.push(cur);
+          existing.prevSnaps.push(prev);
+        }
+        pairIndex.set(pairKey, existing);
+      }
     }
   }
 
+  const rankedPairs = Array.from(pairIndex.values()).sort((a, b) => {
+    if (b.coveredSites !== a.coveredSites) return b.coveredSites - a.coveredSites;
+    const minSepA = Math.min(5, Math.max(2, Math.floor(a.curSpan * 0.2)));
+    const minSepB = Math.min(5, Math.max(2, Math.floor(b.curSpan * 0.2)));
+    const sepOkA = a.gapDays >= minSepA ? 0 : 1;
+    const sepOkB = b.gapDays >= minSepB ? 0 : 1;
+    if (sepOkA !== sepOkB) return sepOkA - sepOkB;
+    if (b.curEnd !== a.curEnd) return b.curEnd.localeCompare(a.curEnd);
+    const spanDiffA = Math.abs(a.curSpan - reqSpan);
+    const spanDiffB = Math.abs(b.curSpan - reqSpan);
+    if (spanDiffA !== spanDiffB) return spanDiffA - spanDiffB;
+    return b.gapDays - a.gapDays;
+  });
+
+  if (rankedPairs.length > 0) {
+    const best = rankedPairs[0];
+    return {
+      currentSnaps: best.currentSnaps,
+      prevSnaps: best.prevSnaps,
+      currentLabel: `${best.curStart} → ${best.curEnd} (${best.curSpan} ngày, GSC Cache)`,
+      previousLabel: `${best.prevStart} → ${best.prevEnd} (${spanDaysInclusive(best.prevStart, best.prevEnd)} ngày, GSC Cache)`,
+      fromCacheFallback: true,
+    };
+  }
+
+  // Fallback cuối cùng nếu chỉ có 1 kỳ cache (chưa có kỳ trước cùng độ dài)
+  const currentSnaps: GscSiteLiveSnapshot[] = [];
+  for (const siteUrl of targets) {
+    const list = (snapsBySite.get(siteUrl) || []).sort((a, b) =>
+      b.endDate.localeCompare(a.endDate),
+    );
+    if (list[0]) currentSnaps.push(list[0]);
+  }
   const firstCur = currentSnaps[0];
-  const firstPrev = prevSnaps[0];
   return {
     currentSnaps,
-    prevSnaps,
+    prevSnaps: [],
     currentLabel: firstCur
       ? `${firstCur.startDate} → ${firstCur.endDate} (GSC Cache)`
       : `${startDate} → ${endDate}`,
-    previousLabel: firstPrev
-      ? `${firstPrev.startDate} → ${firstPrev.endDate} (GSC Cache)`
-      : `${prevStartDate} → ${prevEndDate}`,
+    previousLabel: `${prevStartDate} → ${prevEndDate}`,
     fromCacheFallback: currentSnaps.length > 0,
   };
 }
