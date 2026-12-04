@@ -123,6 +123,11 @@ export function buildGenuineDocxArchive(params: {
   scopeLabel: string;
   authorName: string;
   authorRole: string;
+  matrixSection?: {
+    heading: string;
+    headers: string[];
+    rows: string[][];
+  };
   kpiRows: string[][];
   sourceRows: string[][];
   salesRows: string[][];
@@ -225,6 +230,17 @@ export function buildGenuineDocxArchive(params: {
       `Người lập: ${params.authorName} (${params.authorRole})  |  Ngày xuất: ${new Date().toLocaleString('vi-VN')} (GMT+7)`,
       { bold: false, sizeHalfPt: 18, colorHex: '64748B', align: 'center', spacingAfter: 240 },
     ),
+    ...(params.matrixSection && params.matrixSection.rows.length > 0
+      ? [
+          makeDocxParagraph(params.matrixSection.heading, {
+            bold: true,
+            sizeHalfPt: 24,
+            colorHex: '1E3A8A',
+            spacingAfter: 120,
+          }),
+          makeDocxTable(params.matrixSection.headers, params.matrixSection.rows),
+        ]
+      : []),
     makeDocxParagraph('I. TỔNG HỢP CHỈ SỐ CHÍNH', {
       bold: true,
       sizeHalfPt: 24,
@@ -422,6 +438,52 @@ export async function generateScopedReportDocxBuffer(
           '3. Theo sát các yêu cầu thiết kế phối cảnh LED đang xử lý để hỗ trợ đội ngũ Kinh doanh chốt dự án.',
         ];
 
+  const matrix = m04Spec.tables.monthlySummaryMatrix;
+  const fmtPctDocx = (v: number) => `${Number(v || 0).toFixed(1).replace('.', ',')}%`;
+  const matrixSection = matrix
+    ? {
+        heading: `BẢNG TỔNG HỢP THEO NHÓM SẢN PHẨM — ${matrix.periodHeading}`,
+        headers: [
+          'Nhóm SP',
+          'KH mới',
+          'Không PH',
+          'Tỷ lệ',
+          'Đang LV',
+          'Tỷ lệ',
+          'Dừng/Hoãn',
+          'Tỷ lệ',
+          'Đã chốt',
+          'Tỷ lệ',
+        ],
+        rows: [
+          ...matrix.rows.map((r) => [
+            r.groupLabel,
+            String(r.newCustomers),
+            String(r.noResponseCount),
+            fmtPctDocx(r.noResponsePct),
+            String(r.workingCount),
+            fmtPctDocx(r.workingPct),
+            String(r.pausedOrLostCount),
+            fmtPctDocx(r.pausedOrLostPct),
+            String(r.wonCount),
+            fmtPctDocx(r.wonPct),
+          ]),
+          [
+            'Tổng',
+            String(matrix.totals.newCustomers),
+            String(matrix.totals.noResponseCount),
+            fmtPctDocx(matrix.totals.noResponsePct),
+            String(matrix.totals.workingCount),
+            fmtPctDocx(matrix.totals.workingPct),
+            String(matrix.totals.pausedOrLostCount),
+            fmtPctDocx(matrix.totals.pausedOrLostPct),
+            String(matrix.totals.wonCount),
+            fmtPctDocx(matrix.totals.wonPct),
+          ],
+        ],
+      }
+    : undefined;
+
   const buffer = buildGenuineDocxArchive({
     reportTitle,
     docCode,
@@ -429,6 +491,7 @@ export async function generateScopedReportDocxBuffer(
     scopeLabel: dash.scopeDescription,
     authorName: user.fullName,
     authorRole: user.roleName,
+    matrixSection,
     kpiRows,
     sourceRows,
     salesRows,

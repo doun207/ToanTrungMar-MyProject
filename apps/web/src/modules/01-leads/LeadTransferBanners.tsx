@@ -36,7 +36,7 @@ export function LeadTransferBanners({
   onOpenLeadDetail,
   onConfirmReceive,
   onSendReminderNudge,
-  onCopyTransferZaloText,
+  onCopyTransferZaloText: _onCopyTransferZaloText,
   onDismissTransferShare,
 }: LeadTransferBannersProps) {
   const [expandedToMe, setExpandedToMe] = useState(false);
@@ -294,21 +294,6 @@ export function LeadTransferBanners({
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onCopyTransferZaloText}
-              className={`px-3 py-1.5 rounded-lg font-bold inline-flex items-center gap-1.5 transition ${
-                lastTransferShare.copied
-                  ? 'bg-emerald-700 text-white'
-                  : 'bg-[#1E3A8A] hover:bg-[#1553A2] text-white'
-              }`}
-            >
-              <span>
-                {lastTransferShare.copied
-                  ? '✓ Đã copy! Dán gửi Zalo/Chat ngay'
-                  : '📋 Copy tin nhắn & link gửi Zalo'}
-              </span>
-            </button>
             <button
               type="button"
               onClick={onDismissTransferShare}

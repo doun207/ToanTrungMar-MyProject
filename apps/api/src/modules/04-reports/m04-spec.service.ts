@@ -8,6 +8,8 @@ import {
   sanitizeProjectOrSubjectText,
   sanitizeWebsiteSourceDisplay,
   type ContactChannel,
+  type M04MonthlySummaryMatrixDto,
+  type M04MonthlySummaryMatrixRowDto,
   type M04PeriodBreakdownDto,
   type M04PeriodBucketRowDto,
   type M04ProductCatalogRowDto,
@@ -1282,6 +1284,195 @@ export async function getM04ResultsReportSpec(
     };
   });
 
+  // Bảng tổng hợp theo mẫu báo cáo tháng (BĐT / Indoor / Outdoor + Chi tiết + Tổng)
+  const monthlySummaryMatrix: M04MonthlySummaryMatrixDto = (() => {
+    const startParts = scope.startDateStr.split('-');
+    const endParts = scope.endDateStr.split('-');
+    const sameMonth =
+      startParts.length === 3 &&
+      endParts.length === 3 &&
+      startParts[0] === endParts[0] &&
+      startParts[1] === endParts[1];
+    const periodHeading = sameMonth
+      ? `THÁNG ${Number(startParts[1])}/${startParts[0].slice(-2)}`
+      : `KỲ ${startParts[2]}/${startParts[1]} - ${endParts[2]}/${endParts[1]}/${endParts[0].slice(-2)}`;
+
+    type MatrixGroupKey = 'bdt' | 'indoor' | 'outdoor' | 'other';
+    const buckets: Record<
+      MatrixGroupKey,
+      {
+        groupLabel: string;
+        newCustomers: number;
+        noResponseCount: number;
+        workingCount: number;
+        pausedOrLostCount: number;
+        wonCount: number;
+      }
+    > = {
+      bdt: { groupLabel: 'BĐT', newCustomers: 0, noResponseCount: 0, workingCount: 0, pausedOrLostCount: 0, wonCount: 0 },
+      indoor: { groupLabel: 'Indoor', newCustomers: 0, noResponseCount: 0, workingCount: 0, pausedOrLostCount: 0, wonCount: 0 },
+      outdoor: { groupLabel: 'Outdoor', newCustomers: 0, noResponseCount: 0, workingCount: 0, pausedOrLostCount: 0, wonCount: 0 },
+      other: { groupLabel: 'Khác', newCustomers: 0, noResponseCount: 0, workingCount: 0, pausedOrLostCount: 0, wonCount: 0 },
+    };
+
+    const classifyLeadGroup = (l: (typeof validLeads)[number]): MatrixGroupKey => {
+      const catGroups = l.leadProducts.map((lp) => lp.product.categoryGroup);
+      const actText = (l.activities || []).map((a) => a.note || '').join(' ');
+      const codesAndNames = [
+        ...l.leadProducts.map((lp) => `${lp.product.productCode || ''} ${lp.product.productName || ''}`),
+        l.projectName || '',
+        actText,
+      ]
+        .join(' ')
+        .toLowerCase();
+
+      if (
+        catGroups.includes('electronic_board') ||
+        /(bảng điện tử|bđt|đồng hồ|board_|quầy số|tỷ giá|năng suất)/i.test(codesAndNames)
+      ) {
+        return 'bdt';
+      }
+      if (/(outdoor|ngoài trời|led_outdoor)/i.test(codesAndNames)) {
+        return 'outdoor';
+      }
+      if (
+        catGroups.includes('led_screen') ||
+        /(indoor|trong nhà|màn hình led|mhl|led|cob|gob|lcd|p1\.|p2|p3|p4)/i.test(codesAndNames)
+      ) {
+        return 'indoor';
+      }
+      return 'other';
+    };
+
+    const noResponseNotes: string[] = [];
+    const pausedOrLostBdt: string[] = [];
+    const pausedOrLostLed: string[] = [];
+    const pausedOrLostOther: string[] = [];
+    const wonItems: string[] = [];
+    let activeQuotingCount = 0;
+    let activeQuoteSentCount = 0;
+    let activeNewCount = 0;
+
+    for (const l of validLeads) {
+      const grp = classifyLeadGroup(l);
+      const b = buckets[grp];
+      b.newCustomers += 1;
+
+      const productSummary =
+        l.leadProducts.map((lp) => lp.product.productName).filter(Boolean).slice(0, 2).join(' + ') ||
+        sanitizeProjectOrSubjectText(l.projectName) ||
+        b.groupLabel;
+      const cleanComp = l.companyName
+        ? l.companyName.replace(/\s*\(Dữ liệu tổng hợp\)/gi, '').trim()
+        : '';
+      const customerName = anonymized ? '' : cleanComp || l.contactName || '';
+      const customerSuffix = customerName ? ` - ${customerName}` : '';
+
+      if (l.pipelineStatus === 'won') {
+        b.wonCount += 1;
+        if (wonItems.length < 12) {
+          wonItems.push(`- ${productSummary}${customerSuffix}`);
+        }
+      } else if (l.pipelineStatus === 'lost') {
+        b.pausedOrLostCount += 1;
+        const reason = (l.lostReason || '').trim();
+        const itemText = `- ${productSummary}${customerSuffix}${reason ? ` -> ${reason}` : ''}`;
+        if (grp === 'bdt') {
+          if (pausedOrLostBdt.length < 8) pausedOrLostBdt.push(itemText);
+        } else if (grp === 'indoor' || grp === 'outdoor') {
+          if (pausedOrLostLed.length < 8) pausedOrLostLed.push(itemText);
+        } else {
+          if (pausedOrLostOther.length < 6) pausedOrLostOther.push(itemText);
+        }
+      } else {
+        const refDate = l.firstQuoteSentAt || l.updatedAt || l.createdAt;
+        const waitingDays = Math.floor((nowMs - refDate.getTime()) / (1000 * 60 * 60 * 24));
+        const actNotes = (l.activities || []).map((a) => a.note || '').join(' ');
+        const hasNoResponseNote = /(không phản hồi|chưa phản hồi|ko phản hồi)/i.test(
+          `${l.lostReason || ''} ${actNotes}`,
+        );
+        if (l.pipelineStatus === 'quote_sent' && (waitingDays >= 7 || hasNoResponseNote)) {
+          b.noResponseCount += 1;
+          if (noResponseNotes.length < 5) {
+            noResponseNotes.push(
+              `- ${productSummary}${customerSuffix} (chờ ${Math.max(1, waitingDays)} ngày)`,
+            );
+          }
+        } else {
+          b.workingCount += 1;
+          if (l.pipelineStatus === 'quoting') activeQuotingCount += 1;
+          else if (l.pipelineStatus === 'quote_sent') activeQuoteSentCount += 1;
+          else activeNewCount += 1;
+        }
+      }
+    }
+
+    const toPct = (part: number, total: number) =>
+      total > 0 ? Number(((part / total) * 100).toFixed(1)) : 0;
+
+    const orderedKeys: MatrixGroupKey[] =
+      buckets.other.newCustomers > 0
+        ? ['bdt', 'indoor', 'outdoor', 'other']
+        : ['bdt', 'indoor', 'outdoor'];
+
+    const rows: M04MonthlySummaryMatrixRowDto[] = orderedKeys.map((gk) => {
+      const b = buckets[gk];
+      return {
+        groupKey: gk,
+        groupLabel: b.groupLabel,
+        newCustomers: b.newCustomers,
+        noResponseCount: b.noResponseCount,
+        noResponsePct: toPct(b.noResponseCount, b.newCustomers),
+        workingCount: b.workingCount,
+        workingPct: toPct(b.workingCount, b.newCustomers),
+        pausedOrLostCount: b.pausedOrLostCount,
+        pausedOrLostPct: toPct(b.pausedOrLostCount, b.newCustomers),
+        wonCount: b.wonCount,
+        wonPct: toPct(b.wonCount, b.newCustomers),
+      };
+    });
+
+    const totalNew = rows.reduce((s, r) => s + r.newCustomers, 0);
+    const totalNoResp = rows.reduce((s, r) => s + r.noResponseCount, 0);
+    const totalWorking = rows.reduce((s, r) => s + r.workingCount, 0);
+    const totalPaused = rows.reduce((s, r) => s + r.pausedOrLostCount, 0);
+    const totalWon = rows.reduce((s, r) => s + r.wonCount, 0);
+
+    const workingNotes: string[] = [];
+    if (activeNewCount > 0) workingNotes.push(`- ${activeNewCount} hồ sơ mới tiếp nhận`);
+    if (activeQuotingCount > 0) workingNotes.push(`- ${activeQuotingCount} hồ sơ đang soạn báo giá`);
+    if (activeQuoteSentCount > 0) {
+      workingNotes.push(`- ${activeQuoteSentCount} hồ sơ đã gửi báo giá (<7 ngày)`);
+    }
+
+    return {
+      periodHeading,
+      rows,
+      totals: {
+        newCustomers: totalNew,
+        noResponseCount: totalNoResp,
+        noResponsePct: toPct(totalNoResp, totalNew),
+        workingCount: totalWorking,
+        workingPct: toPct(totalWorking, totalNew),
+        pausedOrLostCount: totalPaused,
+        pausedOrLostPct: toPct(totalPaused, totalNew),
+        wonCount: totalWon,
+        wonPct: toPct(totalWon, totalNew),
+      },
+      details: {
+        noResponseNotes:
+          totalNoResp > 0
+            ? ['- Khách không phản hồi sau khi gửi báo giá', ...noResponseNotes]
+            : [],
+        workingNotes,
+        pausedOrLostBdt,
+        pausedOrLostLed,
+        pausedOrLostOther,
+        wonItems,
+      },
+    };
+  })();
+
   const latestLeadDate = leads.length > 0 ? getVietnamDateParts(leads[0].createdAt).dateStr : null;
   let latestAdsMetricDate: string | null = null;
   for (const m of adsCampaignMetrics) {
@@ -1453,6 +1644,7 @@ export async function getM04ResultsReportSpec(
       byProductCatalog,
       productCategorySummaries,
       unclassifiedProductHints,
+      monthlySummaryMatrix,
       pendingActionLeads: paginateArray(
         pendingActionRows,
         params?.page || 1,

@@ -91,6 +91,18 @@ function sanitizeReportHtml(rawHtml: string): string {
   return cleanUntrustedHtmlClient(rawHtml || '');
 }
 
+function escapeHtmlText(raw: string): string {
+  return String(raw || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function formatMatrixPct(val: number): string {
+  return `${Number(val || 0).toFixed(1).replace('.', ',')}%`;
+}
+
 export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocComposerProps) {
   const { unreadCount, setUnreadCountState } = useSession();
   const isDirectorOrAdmin = user?.roleCode === 'BOD' || user?.roleCode === 'ADMIN';
@@ -119,6 +131,199 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
   const periodEnd = m04Data?.scope.endDate || data.toDate;
   const scopeSiteLabel = m04Data?.scope.websiteLabel || data.websiteLabel || 'Tất cả website';
 
+  const buildMonthlyMatrixHtml = useCallback(() => {
+    const matrix = m04Data?.tables?.monthlySummaryMatrix;
+    const periodHeading = (() => {
+      if (matrix?.periodHeading) return matrix.periodHeading;
+      if (periodStart && periodEnd) {
+        const p1 = periodStart.split('-');
+        const p2 = periodEnd.split('-');
+        if (p1.length === 3 && p2.length === 3 && p1[0] === p2[0] && p1[1] === p2[1]) {
+          return `THÁNG ${Number(p1[1])}/${p1[0].slice(-2)}`;
+        }
+        return `KỲ ${periodStart} → ${periodEnd}`;
+      }
+      return 'BÁO CÁO THÁNG';
+    })();
+
+    const rows =
+      matrix?.rows && matrix.rows.length > 0
+        ? matrix.rows
+        : [
+            {
+              groupKey: 'bdt' as const,
+              groupLabel: 'BĐT',
+              newCustomers: 0,
+              noResponseCount: 0,
+              noResponsePct: 0,
+              workingCount: 0,
+              workingPct: 0,
+              pausedOrLostCount: 0,
+              pausedOrLostPct: 0,
+              wonCount: 0,
+              wonPct: 0,
+            },
+            {
+              groupKey: 'indoor' as const,
+              groupLabel: 'Indoor',
+              newCustomers: 0,
+              noResponseCount: 0,
+              noResponsePct: 0,
+              workingCount: 0,
+              workingPct: 0,
+              pausedOrLostCount: 0,
+              pausedOrLostPct: 0,
+              wonCount: 0,
+              wonPct: 0,
+            },
+            {
+              groupKey: 'outdoor' as const,
+              groupLabel: 'Outdoor',
+              newCustomers: 0,
+              noResponseCount: 0,
+              noResponsePct: 0,
+              workingCount: 0,
+              workingPct: 0,
+              pausedOrLostCount: 0,
+              pausedOrLostPct: 0,
+              wonCount: 0,
+              wonPct: 0,
+            },
+          ];
+
+    const totals = matrix?.totals ?? {
+      newCustomers: 0,
+      noResponseCount: 0,
+      noResponsePct: 0,
+      workingCount: 0,
+      workingPct: 0,
+      pausedOrLostCount: 0,
+      pausedOrLostPct: 0,
+      wonCount: 0,
+      wonPct: 0,
+    };
+
+    const details = matrix?.details ?? {
+      noResponseNotes: [],
+      workingNotes: [],
+      pausedOrLostBdt: [],
+      pausedOrLostLed: [],
+      pausedOrLostOther: [],
+      wonItems: [],
+    };
+
+    const renderLines = (items: string[]) =>
+      items.map((line) => `<p class="my-0.5 leading-snug">${escapeHtmlText(line)}</p>`).join('');
+
+    const noResponseHtml =
+      details.noResponseNotes.length > 0
+        ? renderLines(details.noResponseNotes)
+        : '<p class="text-slate-400">—</p>';
+
+    const workingHtml =
+      details.workingNotes.length > 0
+        ? renderLines(details.workingNotes)
+        : '<p class="text-slate-400">—</p>';
+
+    const pausedHtmlParts: string[] = [];
+    if (details.pausedOrLostBdt.length > 0) {
+      pausedHtmlParts.push('<p class="font-bold text-red-600 mb-0.5">Bảng điện tử:</p>');
+      pausedHtmlParts.push(renderLines(details.pausedOrLostBdt));
+    }
+    if (details.pausedOrLostLed.length > 0) {
+      pausedHtmlParts.push(
+        `<p class="font-bold text-red-600 ${pausedHtmlParts.length > 0 ? 'mt-2 ' : ''}mb-0.5">Màn hình LED:</p>`,
+      );
+      pausedHtmlParts.push(renderLines(details.pausedOrLostLed));
+    }
+    if (details.pausedOrLostOther.length > 0) {
+      pausedHtmlParts.push(
+        `<p class="font-bold text-slate-700 ${pausedHtmlParts.length > 0 ? 'mt-2 ' : ''}mb-0.5">Nhóm khác:</p>`,
+      );
+      pausedHtmlParts.push(renderLines(details.pausedOrLostOther));
+    }
+    const pausedHtml =
+      pausedHtmlParts.length > 0
+        ? pausedHtmlParts.join('')
+        : '<p class="text-slate-400">—</p>';
+
+    const wonHtml =
+      details.wonItems.length > 0
+        ? renderLines(details.wonItems)
+        : '<p class="text-slate-400">—</p>';
+
+    const bodyRowsHtml = rows
+      .map(
+        (r) => `
+          <tr>
+            <td class="border border-slate-400 bg-rose-50 px-2.5 py-2 text-center font-bold text-slate-900">${escapeHtmlText(r.groupLabel)}</td>
+            <td class="border border-slate-400 px-2 py-2 text-center tabular-nums text-slate-900">${r.newCustomers}</td>
+            <td class="border border-slate-400 px-2 py-2 text-center tabular-nums text-slate-900">${r.noResponseCount}</td>
+            <td class="border border-slate-400 px-2 py-2 text-center font-bold tabular-nums text-slate-900">${formatMatrixPct(r.noResponsePct)}</td>
+            <td class="border border-slate-400 px-2 py-2 text-center tabular-nums text-slate-900">${r.workingCount}</td>
+            <td class="border border-slate-400 px-2 py-2 text-center font-bold tabular-nums text-slate-900">${formatMatrixPct(r.workingPct)}</td>
+            <td class="border border-slate-400 px-2 py-2 text-center tabular-nums text-slate-900">${r.pausedOrLostCount}</td>
+            <td class="border border-slate-400 px-2 py-2 text-center font-bold tabular-nums text-slate-900">${formatMatrixPct(r.pausedOrLostPct)}</td>
+            <td class="border border-slate-400 px-2 py-2 text-center tabular-nums text-slate-900">${r.wonCount}</td>
+            <td class="border border-slate-400 px-2 py-2 text-center font-bold tabular-nums text-slate-900">${formatMatrixPct(r.wonPct)}</td>
+          </tr>`,
+      )
+      .join('');
+
+    return `
+      <div class="overflow-x-auto my-3">
+        <table class="w-full min-w-[820px] border-collapse border border-slate-700 text-[12px] text-slate-900">
+          <thead>
+            <tr>
+              <th rowspan="2" class="border border-slate-700 bg-slate-100 px-2.5 py-2 text-center font-extrabold text-slate-900 w-24">Nhóm SP</th>
+              <th colspan="9" class="border border-slate-700 bg-sky-100 px-3 py-1.5 text-center font-extrabold text-sm text-slate-900">${escapeHtmlText(periodHeading)}</th>
+            </tr>
+            <tr class="bg-rose-100/80 text-slate-900 font-bold">
+              <th class="border border-slate-700 px-2 py-1.5 text-center">Khách hàng mới</th>
+              <th class="border border-slate-700 px-2 py-1.5 text-center">Không phản hồi</th>
+              <th class="border border-slate-700 px-2 py-1.5 text-center">Tỷ lệ</th>
+              <th class="border border-slate-700 px-2 py-1.5 text-center">Đang làm việc</th>
+              <th class="border border-slate-700 px-2 py-1.5 text-center">Tỷ lệ</th>
+              <th class="border border-slate-700 px-2 py-1.5 text-center">Dừng làm việc/ Tạm hoãn</th>
+              <th class="border border-slate-700 px-2 py-1.5 text-center">Tỷ lệ</th>
+              <th class="border border-slate-700 px-2 py-1.5 text-center">Đã chốt</th>
+              <th class="border border-slate-700 px-2 py-1.5 text-center">Tỷ lệ</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${bodyRowsHtml}
+            <tr class="bg-white align-top text-[11px]">
+              <td class="border border-slate-400 bg-rose-50 px-2.5 py-3 text-center font-bold align-middle text-slate-900">Chi Tiết</td>
+              <td class="border border-slate-400 px-2 py-2.5"></td>
+              <td class="border border-slate-400 px-2.5 py-2.5 text-left">${noResponseHtml}</td>
+              <td class="border border-slate-400 px-2 py-2.5"></td>
+              <td class="border border-slate-400 px-2.5 py-2.5 text-left">${workingHtml}</td>
+              <td class="border border-slate-400 px-2 py-2.5"></td>
+              <td class="border border-slate-400 px-2.5 py-2.5 text-left">${pausedHtml}</td>
+              <td class="border border-slate-400 px-2 py-2.5"></td>
+              <td class="border border-slate-400 px-2.5 py-2.5 text-left">${wonHtml}</td>
+              <td class="border border-slate-400 px-2 py-2.5"></td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr class="bg-white border-t-2 border-slate-700 font-extrabold text-slate-900">
+              <td class="border border-slate-700 bg-rose-50 px-2.5 py-2 text-center">Tổng</td>
+              <td class="border border-slate-700 px-2 py-2 text-center tabular-nums">${totals.newCustomers}</td>
+              <td class="border border-slate-700 px-2 py-2 text-center tabular-nums">${totals.noResponseCount}</td>
+              <td class="border border-slate-700 px-2 py-2 text-center tabular-nums">${formatMatrixPct(totals.noResponsePct)}</td>
+              <td class="border border-slate-700 px-2 py-2 text-center tabular-nums">${totals.workingCount}</td>
+              <td class="border border-slate-700 px-2 py-2 text-center tabular-nums">${formatMatrixPct(totals.workingPct)}</td>
+              <td class="border border-slate-700 px-2 py-2 text-center tabular-nums">${totals.pausedOrLostCount}</td>
+              <td class="border border-slate-700 px-2 py-2 text-center tabular-nums">${formatMatrixPct(totals.pausedOrLostPct)}</td>
+              <td class="border border-slate-700 px-2 py-2 text-center tabular-nums">${totals.wonCount}</td>
+              <td class="border border-slate-700 px-2 py-2 text-center tabular-nums">${formatMatrixPct(totals.wonPct)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    `.trim();
+  }, [m04Data, periodStart, periodEnd]);
+
   const buildScopedHtml = useCallback(() => {
     const f = data.overview;
     const receivedCount =
@@ -132,40 +337,26 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
     const overdueCount = m04Data?.metrics.overdueQuoteCount ?? f.overdue7DaysQuoteCount;
     const adCost = m04Data?.metrics.adCost ?? m04Data?.metrics.attributedAdCost ?? null;
     const cpl = m04Data?.metrics.costPerValidAdLead ?? null;
-    const topProducts =
-      (m04Data?.tables.byProduct || [])
-        .filter((p) => !p.isUnclassifiedProduct)
-        .slice(0, 3)
-        .map((p) => p.productName)
-        .join(', ') ||
-      (data.productInsights || [])
-        .slice(0, 3)
-        .map((p) => p.productName)
-        .join(', ') ||
-      'các dòng sản phẩm chủ lực';
-
     const adCostLine =
       adCost !== null
         ? `<li><strong>Chi phí quảng cáo:</strong> ${Math.round(adCost).toLocaleString('vi-VN')} ₫${cpl !== null ? ` (CPL: ${Math.round(cpl).toLocaleString('vi-VN')} ₫)` : ''}</li>`
         : '';
 
     return `
-      <h2>1. Tóm tắt chỉ số chính</h2>
-      <p>Tổng hợp số liệu kỳ <strong>${periodStart} → ${periodEnd}</strong> · Phạm vi: <strong>${scopeSiteLabel}</strong>.</p>
+      <h2>1. Bảng tổng hợp hiệu quả xử lý theo nhóm sản phẩm</h2>
+      <p>Kỳ báo cáo: <strong>${periodStart} → ${periodEnd}</strong> · Phạm vi: <strong>${scopeSiteLabel}</strong>.</p>
+      ${buildMonthlyMatrixHtml()}
+      <h2>2. Chỉ số điều hành &amp; Đề xuất hành động</h2>
       <ul>
         ${adCostLine}
-        <li><strong>Lead tiếp nhận:</strong> ${receivedCount} hồ sơ</li>
-        <li><strong>Lead hợp lệ:</strong> ${validCount} hồ sơ</li>
+        <li><strong>Tổng tiếp nhận / Lead hợp lệ:</strong> ${receivedCount} / ${validCount} hồ sơ</li>
         <li><strong>Chốt thành công:</strong> ${wonCount} dự án (Tỷ lệ chốt: ${winRateText})</li>
         <li><strong>Báo giá chờ phản hồi quá 7 ngày:</strong> ${overdueCount} hồ sơ</li>
       </ul>
-      <h2>2. Tình hình xử lý &amp; Sản phẩm quan tâm</h2>
-      <p>Hiện có <strong>${f.newLeadCount}</strong> Lead mới, <strong>${f.quotingCount}</strong> hồ sơ đang soạn báo giá và <strong>${f.quoteSentCount}</strong> hồ sơ đã gửi báo giá. Nhóm sản phẩm được hỏi nhiều gồm: <strong>${topProducts}</strong>.</p>
-      <h2>3. Đề xuất hành động trọng tâm</h2>
-      <p>- Đội ngũ Kinh doanh ưu tiên bám sát các hồ sơ đã gửi báo giá quá 7 ngày chưa phản hồi.</p>
-      <p>- Bộ phận Marketing &amp; Ads rà soát phân bổ ngân sách theo website và chiến dịch mang lại Lead hợp lệ tốt nhất.</p>
+      <p>- Đội ngũ Kinh doanh ưu tiên bám sát nhóm hồ sơ đã gửi báo giá chưa phản hồi và làm rõ nguyên nhân các dự án tạm hoãn/dừng.</p>
+      <p>- Bộ phận Marketing &amp; Ads rà soát ngân sách theo nhóm sản phẩm BĐT / Indoor / Outdoor có tỷ lệ chốt tốt nhất.</p>
     `.trim();
-  }, [data, m04Data, periodStart, periodEnd, scopeSiteLabel]);
+  }, [buildMonthlyMatrixHtml, data, m04Data, periodStart, periodEnd, scopeSiteLabel]);
 
   const editorRef = useRef<HTMLDivElement | null>(null);
   const editorBootstrappedRef = useRef<boolean>(false);
@@ -181,6 +372,15 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
       editorRef.current.innerHTML = sanitizeReportHtml(docHtml);
     }
   }, [docHtml]);
+
+  useEffect(() => {
+    if (!m04Data || activeArchivedId || activeDraftId || isDirtyDraftRef.current) return;
+    const nextHtml = sanitizeReportHtml(buildScopedHtml());
+    setDocHtml(nextHtml);
+    if (editorRef.current) {
+      editorRef.current.innerHTML = nextHtml;
+    }
+  }, [m04Data, activeArchivedId, activeDraftId, buildScopedHtml]);
 
   useEffect(() => {
     if (data.dispatchedReports) {
@@ -411,6 +611,15 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
     `;
     if (editorRef.current) {
       editorRef.current.innerHTML += tableHtml;
+      isDirtyDraftRef.current = true;
+      setDocHtml(editorRef.current.innerHTML);
+    }
+  };
+
+  const insertMonthlyMatrixBlock = () => {
+    const matrixHtml = sanitizeReportHtml(buildMonthlyMatrixHtml());
+    if (editorRef.current) {
+      editorRef.current.innerHTML += matrixHtml;
       isDirtyDraftRef.current = true;
       setDocHtml(editorRef.current.innerHTML);
     }
@@ -694,7 +903,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
       )}
 
       {/* Thanh công cụ soạn thảo */}
-      <div className="sticky top-2 z-20 max-w-4xl mx-auto bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl px-3 py-1.5 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="sticky top-2 z-20 max-w-5xl mx-auto bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl px-3 py-1.5 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
@@ -756,6 +965,14 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
           </button>
           <button
             type="button"
+            onClick={insertMonthlyMatrixBlock}
+            className="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#0B1D48] border border-sky-200 font-semibold inline-flex items-center gap-1"
+          >
+            <Table className="w-3.5 h-3.5 text-sky-700" />
+            <span>Chèn bảng mẫu tháng</span>
+          </button>
+          <button
+            type="button"
             onClick={insertKpiTableBlock}
             className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1E3A8A] font-semibold inline-flex items-center gap-1"
           >
@@ -807,7 +1024,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
       <div className="bg-slate-200/70 py-6 px-2 sm:px-6 rounded-2xl overflow-x-auto">
         <div
           style={{ fontSize: `${fontScale}%` }}
-          className="max-w-4xl mx-auto bg-white shadow-lg min-h-[842px] p-6 sm:p-10 md:p-12 border border-slate-200 rounded-sm text-slate-800"
+          className="max-w-5xl mx-auto bg-white shadow-lg min-h-[842px] p-6 sm:p-10 md:p-12 border border-slate-200 rounded-sm text-slate-800"
         >
           <div className="pb-4 mb-5 border-b-2 border-[#1E3A8A] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -895,7 +1112,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 sm:p-10 bg-slate-100">
-              <div className="max-w-3xl mx-auto bg-white p-8 sm:p-12 shadow-lg border border-slate-200">
+              <div className="max-w-5xl mx-auto bg-white p-8 sm:p-12 shadow-lg border border-slate-200">
                 <h1 className="font-display font-extrabold text-lg text-center text-[#1E3A8A] mb-6">
                   {docTitle}
                 </h1>

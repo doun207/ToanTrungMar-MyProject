@@ -569,6 +569,34 @@ export interface M03AdsSeoDashboardDto {
 // M04 — BÁO CÁO KẾT QUẢ KINH DOANH & MARKETING
 // ============================================================================
 
+export interface M04MonthlySummaryMatrixRowDto {
+  groupKey: 'bdt' | 'indoor' | 'outdoor' | 'other';
+  groupLabel: string;
+  newCustomers: number;
+  noResponseCount: number;
+  noResponsePct: number;
+  workingCount: number;
+  workingPct: number;
+  pausedOrLostCount: number;
+  pausedOrLostPct: number;
+  wonCount: number;
+  wonPct: number;
+}
+
+export interface M04MonthlySummaryMatrixDto {
+  periodHeading: string;
+  rows: M04MonthlySummaryMatrixRowDto[];
+  totals: Omit<M04MonthlySummaryMatrixRowDto, 'groupKey' | 'groupLabel'>;
+  details: {
+    noResponseNotes: string[];
+    workingNotes: string[];
+    pausedOrLostBdt: string[];
+    pausedOrLostLed: string[];
+    pausedOrLostOther: string[];
+    wonItems: string[];
+  };
+}
+
 export interface M04ResultsReportDto {
   scope: DashboardScopeDto;
   freshness: DashboardFreshnessDto;
@@ -763,6 +791,7 @@ export interface M04ResultsReportDto {
     byProductCatalog?: M04ProductCatalogRowDto[];
     productCategorySummaries?: M04ProductCategorySummaryDto[];
     unclassifiedProductHints?: M04UnclassifiedProductHintDto[];
+    monthlySummaryMatrix?: M04MonthlySummaryMatrixDto;
     pendingActionLeads: PaginatedTableDto<{
       leadId: number;
       leadCode: string;
