@@ -100,6 +100,8 @@ const {
   parseAuditRowsFromSheetGrid,
   extractSitemapLocations,
   inferPostTypeFromUrlAndSitemap,
+  extractJsonLdSeoMetaFromHtml,
+  parseGscComparisonRowsFromSheetGrid,
   buildWordpressAuditSnippetPhp,
   buildGoogleAppsScriptCode,
 } = require('../wp-audit.service.ts');
@@ -539,4 +541,74 @@ test('M03-12: extractSitemapLocations & inferPostTypeFromUrlAndSitemap parse sit
     inferPostTypeFromUrlAndSitemap('https://bangled.vn/tin-tuc-led/', 'https://bangled.vn/post-sitemap.xml'),
     'Bài viết (Posts)',
   );
+});
+
+test('M03-13: extractJsonLdSeoMetaFromHtml & parseGscComparisonRowsFromSheetGrid extract Rank Math schema keywords and 2-period SAS rows', () => {
+  const html = `
+    <html><head>
+      <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BlogPosting",
+            "headline": "Lap dat man hinh LED",
+            "datePublished": "2026-06-12T10:15:00+07:00",
+            "articleSection": "Tin tức",
+            "keywords": "màn hình led,màn hình led indoor,công ty màn hình LED"
+          }
+        ]
+      }
+      </script>
+    </head><body><h1>Test</h1></body></html>
+  `;
+  const schemaMeta = extractJsonLdSeoMetaFromHtml(html);
+  assert.equal(schemaMeta.schemaFocusKeyword, 'màn hình led,màn hình led indoor,công ty màn hình LED');
+  assert.equal(schemaMeta.schemaCategory, 'Tin tức');
+  assert.equal(schemaMeta.publishedDate, '2026-06-12');
+
+  const sasGrid = [
+    [
+      'Top queries',
+      'Top pages',
+      'Clicks (Last 28 days)',
+      'Clicks (Previous 28 days)',
+      'Clicks Difference',
+      'Impressions (Last 28 days)',
+      'Impressions (Previous 28 days)',
+      'Impressions Difference',
+      'CTR (Last 28 days)',
+      'CTR (Previous 28 days)',
+      'CTR Difference',
+      'Avg Position (Last 28 days)',
+      'Avg Position (Previous 28 days)',
+      'Avg Position Difference',
+    ],
+    [
+      'bang led quang cao',
+      'https://bangled.vn/bang-led-quang-cao/',
+      '25',
+      '10',
+      '15',
+      '1000',
+      '800',
+      '200',
+      '2.50%',
+      '1.25%',
+      '1.25%',
+      '4.2',
+      '7.5',
+      '-3.3',
+    ],
+  ];
+  const sasRows = parseGscComparisonRowsFromSheetGrid(sasGrid, 'bangled.vn');
+  assert.equal(sasRows.length, 1);
+  assert.equal(sasRows[0].website, 'bangled.vn');
+  assert.equal(sasRows[0].query, 'bang led quang cao');
+  assert.equal(sasRows[0].clicksCurrent, 25);
+  assert.equal(sasRows[0].clicksPrevious, 10);
+  assert.equal(sasRows[0].clicksDiff, 15);
+  assert.equal(sasRows[0].ctrCurrentPct, 2.5);
+  assert.equal(sasRows[0].avgPositionCurrent, 4.2);
+  assert.equal(sasRows[0].avgPositionDiff, -3.3);
 });

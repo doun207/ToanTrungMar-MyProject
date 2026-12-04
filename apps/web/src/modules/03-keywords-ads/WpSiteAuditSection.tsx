@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  M03GscQueryPageDiffRowDto,
   M03WpAuditOverviewDto,
   M03WpAuditRowDto,
   M03WpSiteConfigDto,
@@ -47,6 +48,9 @@ type AuditIssueFilter =
   | 'HAS_GSC_TRAFFIC'
   | 'HEALTHY';
 
+type SheetTabId = 'master' | 'sas';
+type SasDiffFilter = 'ALL' | 'GAINED_CLICKS' | 'LOST_CLICKS' | 'RANK_UP' | 'RANK_DOWN';
+
 const PAGE_SIZE = 50;
 
 export function WpSiteAuditSection({
@@ -69,12 +73,15 @@ export function WpSiteAuditSection({
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
-  // Filters
+  // Filters & Sheet Tabs
+  const [activeSheetTab, setActiveSheetTab] = useState<SheetTabId>('master');
   const [query, setQuery] = useState('');
   const [siteFilter, setSiteFilter] = useState<string>('ALL');
   const [postTypeFilter, setPostTypeFilter] = useState<string>('ALL');
   const [issueFilter, setIssueFilter] = useState<AuditIssueFilter>('ALL');
+  const [sasDiffFilter, setSasDiffFilter] = useState<SasDiffFilter>('ALL');
   const [page, setPage] = useState(1);
+  const [sasPage, setSasPage] = useState(1);
 
   // Google Sheet 17-col inline import bar
   const [showSheetBar, setShowSheetBar] = useState(false);
@@ -135,6 +142,45 @@ export function WpSiteAuditSection({
   useEffect(() => {
     setPage(1);
   }, [query, siteFilter, postTypeFilter, issueFilter]);
+
+  useEffect(() => {
+    setSasPage(1);
+  }, [query, siteFilter, sasDiffFilter]);
+
+  const filteredSasRows = useMemo<M03GscQueryPageDiffRowDto[]>(() => {
+    const base = data?.queryPageComparison?.rows || [];
+    const q = query.trim().toLowerCase();
+    return base.filter((row) => {
+      if (siteFilter !== 'ALL' && row.website !== siteFilter) return false;
+      if (sasDiffFilter === 'GAINED_CLICKS' && row.clicksDiff <= 0) return false;
+      if (sasDiffFilter === 'LOST_CLICKS' && row.clicksDiff >= 0) return false;
+      if (
+        sasDiffFilter === 'RANK_UP' &&
+        (row.avgPositionDiff === null || row.avgPositionDiff >= 0)
+      ) {
+        return false;
+      }
+      if (
+        sasDiffFilter === 'RANK_DOWN' &&
+        (row.avgPositionDiff === null || row.avgPositionDiff <= 0)
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        row.query.toLowerCase().includes(q) ||
+        row.page.toLowerCase().includes(q) ||
+        row.website.toLowerCase().includes(q)
+      );
+    });
+  }, [data?.queryPageComparison?.rows, query, siteFilter, sasDiffFilter]);
+
+  const sasTotalPages = Math.max(1, Math.ceil(filteredSasRows.length / PAGE_SIZE));
+  const safeSasPage = Math.min(sasPage, sasTotalPages);
+  const sasPageRows = useMemo(
+    () => filteredSasRows.slice((safeSasPage - 1) * PAGE_SIZE, safeSasPage * PAGE_SIZE),
+    [filteredSasRows, safeSasPage],
+  );
 
   const runChunkedCrawlForSite = async (domain: string): Promise<{ total: number; message: string }> => {
     const prep = await apiRequest<{
@@ -667,8 +713,54 @@ export function WpSiteAuditSection({
         </div>
       </section>
 
-      {/* Bảng danh sách 17 cột + GSC */}
+      {/* Bảng 2 Tab giống Google Sheet: Tab 1 (Master Data 17 cột) + Tab 2 (SAS So sánh GSC 2 kỳ 14 cột) */}
       <section className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
+        {/* Sheet Tabs Bar */}
+        <div className="px-4 pt-2.5 border-b border-slate-200 bg-slate-100/70 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setActiveSheetTab('master')}
+              className={`px-3 py-2 text-xs font-semibold rounded-t-lg border-t border-x transition inline-flex items-center gap-1.5 ${
+                activeSheetTab === 'master'
+                  ? 'bg-white text-[#1E3A8A] border-slate-200 -mb-px border-b-white'
+                  : 'bg-transparent text-slate-600 border-transparent hover:text-slate-900 hover:bg-white/60'
+              }`}
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>Tab 1 · Master Data (17 cột SEO)</span>
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 tabular-nums">
+                {(data?.rows.length ?? 0).toLocaleString('vi-VN')}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSheetTab('sas')}
+              className={`px-3 py-2 text-xs font-semibold rounded-t-lg border-t border-x transition inline-flex items-center gap-1.5 ${
+                activeSheetTab === 'sas'
+                  ? 'bg-white text-[#1E3A8A] border-slate-200 -mb-px border-b-white'
+                  : 'bg-transparent text-slate-600 border-transparent hover:text-slate-900 hover:bg-white/60'
+              }`}
+            >
+              <Globe className="w-3.5 h-3.5" />
+              <span>Tab 2 · SAS So sánh GSC 2 kỳ (14 cột)</span>
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-800 tabular-nums">
+                {(data?.queryPageComparison?.rows?.length ?? 0).toLocaleString('vi-VN')}
+              </span>
+            </button>
+          </div>
+          {data?.queryPageComparison && (
+            <span className="text-[11px] font-medium text-slate-500 pb-1.5">
+              {data.queryPageComparison.source === 'GSC_LIVE'
+                ? `GSC Live: ${data.queryPageComparison.currentLabel} vs ${data.queryPageComparison.previousLabel}`
+                : data.queryPageComparison.source === 'GSHEET_SAS'
+                  ? `Sheet SAS: ${data.queryPageComparison.currentLabel} vs ${data.queryPageComparison.previousLabel}`
+                  : 'Chưa có dữ liệu so sánh 2 kỳ GSC'}
+            </span>
+          )}
+        </div>
+
+        {/* Filters */}
         <div className="px-4 py-2.5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
@@ -677,7 +769,11 @@ export function WpSiteAuditSection({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Tìm URL, tiêu đề, Focus Keyword, H1..."
+                placeholder={
+                  activeSheetTab === 'master'
+                    ? 'Tìm URL, tiêu đề, Focus Keyword, H1...'
+                    : 'Tìm Query GSC hoặc URL trang đích...'
+                }
                 className="h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 w-64 focus:outline-none focus:border-[#1E3A8A]"
               />
             </div>
@@ -694,219 +790,592 @@ export function WpSiteAuditSection({
                 </option>
               ))}
             </select>
-            <select
-              aria-label="Lọc loại nội dung"
-              value={postTypeFilter}
-              onChange={(e) => setPostTypeFilter(e.target.value)}
-              className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700"
-            >
-              <option value="ALL">Mọi loại trang</option>
-              <option value="bài viết">Bài viết (Posts)</option>
-              <option value="sản phẩm">Sản phẩm (Products)</option>
-              <option value="trang">Trang (Pages)</option>
-            </select>
-            <select
-              aria-label="Lọc tình trạng SEO"
-              value={issueFilter}
-              onChange={(e) => setIssueFilter(e.target.value as AuditIssueFilter)}
-              className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700"
-            >
-              <option value="ALL">Mọi tình trạng SEO</option>
-              <option value="MISSING_META">Thiếu Meta (0 ký tự)</option>
-              <option value="LONG_META">Meta dài (&gt;160 ký tự)</option>
-              <option value="LONG_TITLE">Title dài (&gt;60 ký tự)</option>
-              <option value="MISSING_FOCUS_KW">Chưa có Focus Keyword</option>
-              <option value="HAS_GSC_TRAFFIC">Đang có Click từ Google</option>
-              <option value="HEALTHY">Chuẩn SEO Title &amp; Meta</option>
-            </select>
+            {activeSheetTab === 'master' ? (
+              <>
+                <select
+                  aria-label="Lọc loại nội dung"
+                  value={postTypeFilter}
+                  onChange={(e) => setPostTypeFilter(e.target.value)}
+                  className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700"
+                >
+                  <option value="ALL">Mọi loại trang</option>
+                  <option value="bài viết">Bài viết (Posts)</option>
+                  <option value="sản phẩm">Sản phẩm (Products)</option>
+                  <option value="trang">Trang (Pages)</option>
+                </select>
+                <select
+                  aria-label="Lọc tình trạng SEO"
+                  value={issueFilter}
+                  onChange={(e) => setIssueFilter(e.target.value as AuditIssueFilter)}
+                  className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700"
+                >
+                  <option value="ALL">Mọi tình trạng SEO</option>
+                  <option value="MISSING_META">Thiếu Meta (0 ký tự)</option>
+                  <option value="LONG_META">Meta dài (&gt;160 ký tự)</option>
+                  <option value="LONG_TITLE">Title dài (&gt;60 ký tự)</option>
+                  <option value="MISSING_FOCUS_KW">Chưa có Focus Keyword</option>
+                  <option value="HAS_GSC_TRAFFIC">Đang có Click từ Google</option>
+                  <option value="HEALTHY">Chuẩn SEO Title &amp; Meta</option>
+                </select>
+              </>
+            ) : (
+              <select
+                aria-label="Lọc biến động GSC"
+                value={sasDiffFilter}
+                onChange={(e) => setSasDiffFilter(e.target.value as SasDiffFilter)}
+                className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700"
+              >
+                <option value="ALL">Tất cả biến động 2 kỳ</option>
+                <option value="GAINED_CLICKS">Tăng Click (&gt; 0)</option>
+                <option value="LOST_CLICKS">Giảm Click (&lt; 0)</option>
+                <option value="RANK_UP">Tăng thứ hạng (Diff &lt; 0)</option>
+                <option value="RANK_DOWN">Tụt thứ hạng (Diff &gt; 0)</option>
+              </select>
+            )}
           </div>
           <span className="text-[11px] font-medium text-slate-500 tabular-nums">
-            Hiển thị {pageRows.length}/{filteredRows.length} URL
+            {activeSheetTab === 'master'
+              ? `Hiển thị ${pageRows.length}/${filteredRows.length} URL`
+              : `Hiển thị ${sasPageRows.length}/${filteredSasRows.length} dòng so sánh`}
           </span>
         </div>
 
         <MktSpreadsheetCalcBar
-          title="Bảng Kiểm toán SEO Website"
+          title={
+            activeSheetTab === 'master'
+              ? 'Master Data 17 cột SEO Website'
+              : 'SAS So sánh Query × Page GSC 2 kỳ'
+          }
           excelMode={calc.excelMode}
           onToggleExcelMode={calc.toggleExcelMode}
           stats={calc.stats}
           onClear={calc.clearSelection}
         />
 
-        <div className="overflow-x-auto max-h-[65vh]">
-          <table className="w-full text-xs border-separate border-spacing-0 [&_td]:border-r [&_td]:border-b [&_td]:border-slate-200/80 [&_th]:border-r [&_th]:border-b [&_th]:border-slate-200">
-            <thead className="bg-slate-100 text-slate-700 sticky top-0 z-10">
-              <tr>
-                <th className="py-2 px-3 text-left font-semibold">Website / Loại</th>
-                <th className="py-2 px-3 text-left font-semibold min-w-[240px]">Tiêu đề &amp; URL</th>
-                <th className="py-2 px-3 text-left font-semibold min-w-[160px]">Focus Keyword</th>
-                <th className="py-2 px-3 text-left font-semibold min-w-[200px]">SEO Title &amp; Độ dài</th>
-                <th className="py-2 px-3 text-left font-semibold min-w-[220px]">Meta Description</th>
-                <th className="py-2 px-3 text-right font-semibold">Click GSC</th>
-                <th className="py-2 px-3 text-right font-semibold">Vị trí TB</th>
-                <th className="py-2 px-3 text-right font-semibold">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td colSpan={8} className="py-10 text-center text-slate-500">
-                    Đang tải dữ liệu kiểm toán SEO Website...
-                  </td>
-                </tr>
-              ) : pageRows.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-10 text-center text-slate-500">
-                    {(data?.rows.length ?? 0) === 0
-                      ? 'Chưa có dữ liệu kiểm toán website. Nhấn "Đồng bộ Website ngay" hoặc "Nạp Google Sheet 17 cột" ở phía trên.'
-                      : 'Không có URL nào khớp bộ lọc hiện tại.'}
-                  </td>
-                </tr>
-              ) : (
-                pageRows.map((r) => (
-                  <tr key={`${r.website}::${r.permalink}`} className="odd:bg-white even:bg-slate-50/40 hover:bg-blue-50/30 align-top">
-                    <td className="py-2.5 px-3 whitespace-nowrap">
-                      <div className="font-bold text-slate-800">{r.website}</div>
-                      <div className="text-[11px] text-slate-500">{r.postType}</div>
-                    </td>
-                    <td className="py-2.5 px-3 max-w-[280px]">
-                      <div className="font-semibold text-slate-900 line-clamp-2" title={r.title}>
-                        {r.title}
-                      </div>
-                      <a
-                        href={r.permalink}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-mono text-[11px] text-[#1E3A8A] hover:underline max-w-full mt-0.5"
-                        title={r.permalink}
-                      >
-                        <span className="truncate">{r.pathKey}</span>
-                        <ExternalLink className="w-3 h-3 shrink-0" />
-                      </a>
-                    </td>
-                    <td className="py-2.5 px-3 max-w-[210px] space-y-1">
-                      {r.focusKeyword ? (
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded border font-medium text-[11px] ${
-                            r.focusKeywordSource === 'HTML_META_KEYWORDS'
-                              ? 'bg-teal-50 border-teal-200 text-teal-900'
-                              : 'bg-indigo-50 border-indigo-200 text-indigo-900'
-                          }`}
-                          title={r.focusKeyword}
-                        >
-                          {r.focusKeyword}
-                        </span>
-                      ) : (
-                        <span className="inline-block px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-800">
-                          Rank Math bị ẩn (chờ cấp quyền Web)
-                        </span>
-                      )}
-                      {r.gscTopQuery && (
-                        <div className="text-[11px] text-slate-600 truncate" title={`Từ khóa Top GSC: ${r.gscTopQuery}`}>
-                          GSC: <strong className="text-slate-800">{r.gscTopQuery}</strong>
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-3 max-w-[230px]">
-                      <div className="text-slate-700 line-clamp-2" title={r.seoTitle || r.title}>
-                        {r.seoTitle || r.title}
-                      </div>
-                      <span
-                        className={`mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                          r.seoTitleStatus === 'OK'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : r.seoTitleStatus === 'TOO_LONG'
-                              ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                              : 'bg-rose-50 text-rose-700 border border-rose-200'
-                        }`}
-                      >
-                        {r.seoTitleStatus === 'OK'
-                          ? `Chuẩn (${r.seoTitleLength} kt)`
-                          : r.seoTitleStatus === 'TOO_LONG'
-                            ? `Dài (${r.seoTitleLength} > 60)`
-                            : 'Thiếu Title'}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3 max-w-[260px]">
-                      {r.seoDescription ? (
-                        <div className="text-slate-600 line-clamp-2" title={r.seoDescription}>
-                          {r.seoDescription}
-                        </div>
-                      ) : (
-                        <div className="text-rose-600 font-semibold text-[11px]">Chưa có Meta Description</div>
-                      )}
-                      <span
-                        className={`mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                          r.seoMetaStatus === 'OK'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : r.seoMetaStatus === 'TOO_LONG'
-                              ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                              : 'bg-rose-50 text-rose-700 border border-rose-200'
-                        }`}
-                      >
-                        {r.seoMetaStatus === 'OK'
-                          ? `Chuẩn (${r.seoMetaLength} kt)`
-                          : r.seoMetaStatus === 'TOO_LONG'
-                            ? `Dài (${r.seoMetaLength} > 160)`
-                            : 'Thiếu Meta (0)'}
-                      </span>
-                    </td>
-                    <td
-                      onClick={() => calc.toggleCell(`wpa:${r.permalink}:clicks`, 'Click GSC', r.gscClicks)}
-                      className={`py-2.5 px-3 text-right font-semibold text-slate-900 tabular-nums ${calc.cellClass(`wpa:${r.permalink}:clicks`)}`}
-                    >
-                      {r.gscClicks !== null ? r.gscClicks.toLocaleString('vi-VN') : '—'}
-                    </td>
-                    <td
-                      onClick={() => calc.toggleCell(`wpa:${r.permalink}:pos`, 'Vị trí TB', r.gscAvgPosition)}
-                      className={`py-2.5 px-3 text-right text-slate-600 tabular-nums ${calc.cellClass(`wpa:${r.permalink}:pos`)}`}
-                    >
-                      {r.gscAvgPosition !== null ? r.gscAvgPosition : '—'}
-                    </td>
-                    <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                      {canEdit && (
-                        <button
-                          type="button"
-                          disabled={pushingUrl === r.permalink}
-                          onClick={() => void handlePushToContentPlan(r)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-[#0B1D48] hover:text-white border border-blue-200 text-[11px] font-semibold text-[#1E3A8A] transition disabled:opacity-50"
-                        >
-                          <Sparkles className="w-3 h-3" />
-                          <span>{pushingUrl === r.permalink ? 'Đang tạo...' : 'Tối ưu SEO'}</span>
-                        </button>
-                      )}
-                    </td>
+        {activeSheetTab === 'master' ? (
+          <>
+            <div className="overflow-x-auto max-h-[65vh]">
+              <table className="w-full text-xs border-separate border-spacing-0 [&_td]:border-r [&_td]:border-b [&_td]:border-slate-200/80 [&_th]:border-r [&_th]:border-b [&_th]:border-slate-200">
+                <thead className="bg-slate-100 text-slate-700 sticky top-0 z-10">
+                  <tr>
+                    <th className="py-2 px-2.5 text-center font-semibold whitespace-nowrap">STT</th>
+                    <th className="py-2 px-2.5 text-left font-semibold whitespace-nowrap">Website</th>
+                    <th className="py-2 px-2.5 text-left font-semibold whitespace-nowrap">Nguồn dữ liệu</th>
+                    <th className="py-2 px-2.5 text-left font-semibold whitespace-nowrap">Post Type</th>
+                    <th className="py-2 px-2.5 text-left font-semibold min-w-[200px]">Title</th>
+                    <th className="py-2 px-2.5 text-left font-semibold min-w-[180px]">Permalink</th>
+                    <th className="py-2 px-2.5 text-left font-semibold whitespace-nowrap">Date</th>
+                    <th className="py-2 px-2.5 text-left font-semibold min-w-[130px]">Danh mục tổng hợp</th>
+                    <th className="py-2 px-2.5 text-left font-semibold min-w-[130px]">Danh mục sản phẩm</th>
+                    <th className="py-2 px-2.5 text-left font-semibold min-w-[130px]">Danh mục báo giá</th>
+                    <th className="py-2 px-2.5 text-left font-semibold min-w-[190px]">Từ khóa chính</th>
+                    <th className="py-2 px-2.5 text-left font-semibold min-w-[200px]">Tiêu đề SEO</th>
+                    <th className="py-2 px-2.5 text-left font-semibold min-w-[170px]">H1</th>
+                    <th className="py-2 px-2.5 text-left font-semibold min-w-[220px]">Mô tả SEO</th>
+                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Độ dài SEO Title</th>
+                    <th className="py-2 px-2.5 text-left font-semibold whitespace-nowrap">Trạng thái SEO Title</th>
+                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Độ dài SEO Meta</th>
+                    <th className="py-2 px-2.5 text-left font-semibold whitespace-nowrap">Trạng thái SEO Meta</th>
+                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Click GSC</th>
+                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Vị trí TB</th>
+                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Thao tác</th>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {loading ? (
+                    <tr>
+                      <td colSpan={21} className="py-10 text-center text-slate-500">
+                        Đang tải dữ liệu kiểm toán SEO Website...
+                      </td>
+                    </tr>
+                  ) : pageRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={21} className="py-10 text-center text-slate-500">
+                        {(data?.rows.length ?? 0) === 0
+                          ? 'Chưa có dữ liệu kiểm toán website. Nhấn "Quét 3 Website ngay" hoặc "Nạp Google Sheet 17 cột" ở phía trên.'
+                          : 'Không có URL nào khớp bộ lọc hiện tại.'}
+                      </td>
+                    </tr>
+                  ) : (
+                    pageRows.map((r, idx) => {
+                      const rowNum = (safePage - 1) * PAGE_SIZE + idx + 1;
+                      const sourceModeLabel =
+                        r.sourceMode === 'WP_SNIPPET'
+                          ? 'WPCode Snippet'
+                          : r.sourceMode === 'GSHEET_17COL'
+                            ? 'Google Sheet'
+                            : r.sourceMode === 'SITEMAP_HTML'
+                              ? 'Sitemap + HTML'
+                              : 'WP REST + Sitemap';
+                      const focusBadgeClass =
+                        r.focusKeywordSource === 'RANK_MATH'
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                          : r.focusKeywordSource === 'RANK_MATH_SCHEMA'
+                            ? 'bg-indigo-50 border-indigo-200 text-indigo-900'
+                            : 'bg-teal-50 border-teal-200 text-teal-900';
+                      const focusSourceNote =
+                        r.focusKeywordSource === 'RANK_MATH'
+                          ? 'Rank Math'
+                          : r.focusKeywordSource === 'RANK_MATH_SCHEMA'
+                            ? 'Rank Math (Schema JSON-LD)'
+                            : r.focusKeywordSource === 'HTML_META_KEYWORDS'
+                              ? 'Meta Keywords'
+                              : null;
 
-        {totalPages > 1 && (
-          <div className="px-4 py-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
-            <span>
-              Trang {safePage} / {totalPages} ({filteredRows.length.toLocaleString('vi-VN')} URL)
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={safePage <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-medium"
-              >
-                Trước
-              </button>
-              <button
-                type="button"
-                disabled={safePage >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-medium"
-              >
-                Sau
-              </button>
+                      return (
+                        <tr
+                          key={`${r.website}::${r.permalink}`}
+                          className="odd:bg-white even:bg-slate-50/40 hover:bg-blue-50/30 align-top"
+                        >
+                          <td className="py-2 px-2.5 text-center text-slate-500 font-mono tabular-nums whitespace-nowrap">
+                            {rowNum}
+                          </td>
+                          <td className="py-2 px-2.5 font-bold text-slate-800 whitespace-nowrap">
+                            {r.website}
+                          </td>
+                          <td className="py-2 px-2.5 whitespace-nowrap">
+                            <span className="inline-block px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold">
+                              {sourceModeLabel}
+                            </span>
+                          </td>
+                          <td className="py-2 px-2.5 whitespace-nowrap" title={r.postType}>
+                            <span className="font-mono text-[11px] text-slate-700">
+                              {r.postTypeRaw || r.postType}
+                            </span>
+                          </td>
+                          <td className="py-2 px-2.5 max-w-[240px]">
+                            <div className="font-semibold text-slate-900 line-clamp-2" title={r.title}>
+                              {r.title}
+                            </div>
+                          </td>
+                          <td className="py-2 px-2.5 max-w-[220px]">
+                            <a
+                              href={r.permalink}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 font-mono text-[11px] text-[#1E3A8A] hover:underline max-w-full"
+                              title={r.permalink}
+                            >
+                              <span className="truncate">{r.pathKey}</span>
+                              <ExternalLink className="w-3 h-3 shrink-0" />
+                            </a>
+                          </td>
+                          <td className="py-2 px-2.5 text-slate-600 tabular-nums whitespace-nowrap">
+                            {r.publishedDate || '—'}
+                          </td>
+                          <td className="py-2 px-2.5 max-w-[160px] text-slate-700">
+                            <span className="line-clamp-2" title={r.categoriesSummary || ''}>
+                              {r.categoriesSummary || '—'}
+                            </span>
+                          </td>
+                          <td className="py-2 px-2.5 max-w-[160px] text-slate-700">
+                            <span className="line-clamp-2" title={r.productCategories || ''}>
+                              {r.productCategories || '—'}
+                            </span>
+                          </td>
+                          <td className="py-2 px-2.5 max-w-[160px] text-slate-700">
+                            <span className="line-clamp-2" title={r.quoteCategories || ''}>
+                              {r.quoteCategories || '—'}
+                            </span>
+                          </td>
+                          <td className="py-2 px-2.5 max-w-[230px] space-y-1">
+                            {r.focusKeyword ? (
+                              <div>
+                                <span
+                                  className={`inline-block px-2 py-0.5 rounded border font-medium text-[11px] ${focusBadgeClass}`}
+                                  title={r.focusKeyword}
+                                >
+                                  {r.focusKeyword}
+                                </span>
+                                {focusSourceNote && (
+                                  <div className="text-[10px] text-slate-500 mt-0.5">{focusSourceNote}</div>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="inline-block px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-800">
+                                Rank Math bị ẩn (chờ cấp quyền Web)
+                              </span>
+                            )}
+                            {r.gscTopQuery && (
+                              <div
+                                className="text-[11px] text-slate-600 truncate"
+                                title={`Từ khóa Top GSC: ${r.gscTopQuery}`}
+                              >
+                                GSC: <strong className="text-slate-800">{r.gscTopQuery}</strong>
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2 px-2.5 max-w-[230px]">
+                            <div className="text-slate-800 line-clamp-2" title={r.seoTitle || r.title}>
+                              {r.seoTitle || r.title}
+                            </div>
+                          </td>
+                          <td className="py-2 px-2.5 max-w-[200px]">
+                            <div className="text-slate-700 line-clamp-2" title={r.h1 || ''}>
+                              {r.h1 || '—'}
+                            </div>
+                          </td>
+                          <td className="py-2 px-2.5 max-w-[260px]">
+                            {r.seoDescription ? (
+                              <div className="text-slate-600 line-clamp-2" title={r.seoDescription}>
+                                {r.seoDescription}
+                              </div>
+                            ) : (
+                              <div className="text-rose-600 font-semibold text-[11px]">
+                                Chưa có Meta Description
+                              </div>
+                            )}
+                          </td>
+                          <td
+                            onClick={() =>
+                              calc.toggleCell(`wpa:${r.permalink}:titleLen`, 'Độ dài SEO Title', r.seoTitleLength)
+                            }
+                            className={`py-2 px-2.5 text-right font-semibold text-slate-800 tabular-nums whitespace-nowrap ${calc.cellClass(
+                              `wpa:${r.permalink}:titleLen`,
+                            )}`}
+                          >
+                            {r.seoTitleLength}
+                          </td>
+                          <td className="py-2 px-2.5 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                r.seoTitleStatus === 'OK'
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : r.seoTitleStatus === 'TOO_LONG'
+                                    ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                                    : 'bg-rose-50 text-rose-700 border border-rose-200'
+                              }`}
+                            >
+                              {r.seoTitleStatus === 'OK'
+                                ? 'Chuẩn (<=60)'
+                                : r.seoTitleStatus === 'TOO_LONG'
+                                  ? `Quá dài (>60)`
+                                  : 'Thiếu Title'}
+                            </span>
+                          </td>
+                          <td
+                            onClick={() =>
+                              calc.toggleCell(`wpa:${r.permalink}:metaLen`, 'Độ dài SEO Meta', r.seoMetaLength)
+                            }
+                            className={`py-2 px-2.5 text-right font-semibold text-slate-800 tabular-nums whitespace-nowrap ${calc.cellClass(
+                              `wpa:${r.permalink}:metaLen`,
+                            )}`}
+                          >
+                            {r.seoMetaLength}
+                          </td>
+                          <td className="py-2 px-2.5 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                r.seoMetaStatus === 'OK'
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : r.seoMetaStatus === 'TOO_LONG'
+                                    ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                                    : 'bg-rose-50 text-rose-700 border border-rose-200'
+                              }`}
+                            >
+                              {r.seoMetaStatus === 'OK'
+                                ? 'Chuẩn (<=160)'
+                                : r.seoMetaStatus === 'TOO_LONG'
+                                  ? 'Quá dài (>160)'
+                                  : 'Thiếu Meta (0)'}
+                            </span>
+                          </td>
+                          <td
+                            onClick={() => calc.toggleCell(`wpa:${r.permalink}:clicks`, 'Click GSC', r.gscClicks)}
+                            className={`py-2 px-2.5 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap ${calc.cellClass(
+                              `wpa:${r.permalink}:clicks`,
+                            )}`}
+                          >
+                            {r.gscClicks !== null ? r.gscClicks.toLocaleString('vi-VN') : '—'}
+                          </td>
+                          <td
+                            onClick={() =>
+                              calc.toggleCell(`wpa:${r.permalink}:pos`, 'Vị trí TB', r.gscAvgPosition)
+                            }
+                            className={`py-2 px-2.5 text-right text-slate-600 tabular-nums whitespace-nowrap ${calc.cellClass(
+                              `wpa:${r.permalink}:pos`,
+                            )}`}
+                          >
+                            {r.gscAvgPosition !== null ? r.gscAvgPosition : '—'}
+                          </td>
+                          <td className="py-2 px-2.5 text-right whitespace-nowrap">
+                            {canEdit && (
+                              <button
+                                type="button"
+                                disabled={pushingUrl === r.permalink}
+                                onClick={() => void handlePushToContentPlan(r)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-[#0B1D48] hover:text-white border border-blue-200 text-[11px] font-semibold text-[#1E3A8A] transition disabled:opacity-50"
+                              >
+                                <Sparkles className="w-3 h-3" />
+                                <span>{pushingUrl === r.permalink ? 'Đang tạo...' : 'Tối ưu SEO'}</span>
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
             </div>
-          </div>
+
+            {totalPages > 1 && (
+              <div className="px-4 py-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+                <span>
+                  Trang {safePage} / {totalPages} ({filteredRows.length.toLocaleString('vi-VN')} URL)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-medium"
+                  >
+                    Trước
+                  </button>
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    className="px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-medium"
+                  >
+                    Sau
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="overflow-x-auto max-h-[65vh]">
+              <table className="w-full text-xs border-separate border-spacing-0 [&_td]:border-r [&_td]:border-b [&_td]:border-slate-200/80 [&_th]:border-r [&_th]:border-b [&_th]:border-slate-200">
+                <thead className="bg-slate-100 text-slate-700 sticky top-0 z-10">
+                  <tr>
+                    <th className="py-2 px-2.5 text-center font-semibold whitespace-nowrap">STT</th>
+                    <th className="py-2 px-2.5 text-left font-semibold whitespace-nowrap">Website</th>
+                    <th className="py-2 px-2.5 text-left font-semibold min-w-[200px]">Top queries (Từ khóa)</th>
+                    <th className="py-2 px-2.5 text-left font-semibold min-w-[220px]">Top pages (URL)</th>
+                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">
+                      Clicks ({data?.queryPageComparison?.currentLabel || 'Kỳ hiện tại'})
+                    </th>
+                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">
+                      Clicks ({data?.queryPageComparison?.previousLabel || 'Kỳ trước'})
+                    </th>
+                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Chênh lệch Clicks</th>
+                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Impressions (Hiện tại)</th>
+                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Impressions (Kỳ trước)</th>
+                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Chênh lệch Hiển thị</th>
+                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">CTR (Hiện tại)</th>
+                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">CTR (Kỳ trước)</th>
+                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Chênh lệch CTR</th>
+                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Vị trí (Hiện tại)</th>
+                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Vị trí (Kỳ trước)</th>
+                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Chênh lệch Vị trí</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {loading ? (
+                    <tr>
+                      <td colSpan={16} className="py-10 text-center text-slate-500">
+                        Đang tải bảng so sánh GSC 2 kỳ...
+                      </td>
+                    </tr>
+                  ) : sasPageRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={16} className="py-10 text-center text-slate-500">
+                        Chưa có dữ liệu so sánh Query × Page giữa 2 kỳ GSC (hãy kết nối GSC live trong M03 hoặc nạp Google Sheet có Tab SAS).
+                      </td>
+                    </tr>
+                  ) : (
+                    sasPageRows.map((r, idx) => {
+                      const rowNum = (safeSasPage - 1) * PAGE_SIZE + idx + 1;
+                      const rowKey = `sas:${r.website}::${r.query}::${r.page}`;
+                      return (
+                        <tr
+                          key={rowKey}
+                          className="odd:bg-white even:bg-slate-50/40 hover:bg-blue-50/30 align-top"
+                        >
+                          <td className="py-2 px-2.5 text-center text-slate-500 font-mono tabular-nums whitespace-nowrap">
+                            {rowNum}
+                          </td>
+                          <td className="py-2 px-2.5 font-bold text-slate-800 whitespace-nowrap">
+                            {r.website}
+                          </td>
+                          <td className="py-2 px-2.5 font-semibold text-slate-900 max-w-[240px]">
+                            <span className="line-clamp-2" title={r.query}>
+                              {r.query}
+                            </span>
+                          </td>
+                          <td className="py-2 px-2.5 max-w-[260px]">
+                            {r.page.startsWith('http') ? (
+                              <a
+                                href={r.page}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 font-mono text-[11px] text-[#1E3A8A] hover:underline max-w-full"
+                                title={r.page}
+                              >
+                                <span className="truncate">{r.page}</span>
+                                <ExternalLink className="w-3 h-3 shrink-0" />
+                              </a>
+                            ) : (
+                              <span className="font-mono text-[11px] text-slate-600 truncate block">
+                                {r.page}
+                              </span>
+                            )}
+                          </td>
+                          <td
+                            onClick={() => calc.toggleCell(`${rowKey}:cc`, 'Clicks hiện tại', r.clicksCurrent)}
+                            className={`py-2 px-2.5 text-right font-semibold tabular-nums whitespace-nowrap ${calc.cellClass(
+                              `${rowKey}:cc`,
+                            )}`}
+                          >
+                            {r.clicksCurrent.toLocaleString('vi-VN')}
+                          </td>
+                          <td
+                            onClick={() => calc.toggleCell(`${rowKey}:cp`, 'Clicks kỳ trước', r.clicksPrevious)}
+                            className={`py-2 px-2.5 text-right text-slate-600 tabular-nums whitespace-nowrap ${calc.cellClass(
+                              `${rowKey}:cp`,
+                            )}`}
+                          >
+                            {r.clicksPrevious.toLocaleString('vi-VN')}
+                          </td>
+                          <td
+                            onClick={() => calc.toggleCell(`${rowKey}:cd`, 'Chênh lệch Clicks', r.clicksDiff)}
+                            className={`py-2 px-2.5 text-right font-bold tabular-nums whitespace-nowrap ${
+                              r.clicksDiff > 0
+                                ? 'text-emerald-700'
+                                : r.clicksDiff < 0
+                                  ? 'text-rose-600'
+                                  : 'text-slate-500'
+                            } ${calc.cellClass(`${rowKey}:cd`)}`}
+                          >
+                            {r.clicksDiff > 0 ? `+${r.clicksDiff.toLocaleString('vi-VN')}` : r.clicksDiff.toLocaleString('vi-VN')}
+                          </td>
+                          <td
+                            onClick={() => calc.toggleCell(`${rowKey}:ic`, 'Hiển thị hiện tại', r.impressionsCurrent)}
+                            className={`py-2 px-2.5 text-right font-semibold tabular-nums whitespace-nowrap ${calc.cellClass(
+                              `${rowKey}:ic`,
+                            )}`}
+                          >
+                            {r.impressionsCurrent.toLocaleString('vi-VN')}
+                          </td>
+                          <td
+                            onClick={() => calc.toggleCell(`${rowKey}:ip`, 'Hiển thị kỳ trước', r.impressionsPrevious)}
+                            className={`py-2 px-2.5 text-right text-slate-600 tabular-nums whitespace-nowrap ${calc.cellClass(
+                              `${rowKey}:ip`,
+                            )}`}
+                          >
+                            {r.impressionsPrevious.toLocaleString('vi-VN')}
+                          </td>
+                          <td
+                            onClick={() => calc.toggleCell(`${rowKey}:id`, 'Chênh lệch Hiển thị', r.impressionsDiff)}
+                            className={`py-2 px-2.5 text-right font-bold tabular-nums whitespace-nowrap ${
+                              r.impressionsDiff > 0
+                                ? 'text-emerald-700'
+                                : r.impressionsDiff < 0
+                                  ? 'text-rose-600'
+                                  : 'text-slate-500'
+                            } ${calc.cellClass(`${rowKey}:id`)}`}
+                          >
+                            {r.impressionsDiff > 0
+                              ? `+${r.impressionsDiff.toLocaleString('vi-VN')}`
+                              : r.impressionsDiff.toLocaleString('vi-VN')}
+                          </td>
+                          <td
+                            onClick={() => calc.toggleCell(`${rowKey}:rc`, 'CTR hiện tại (%)', r.ctrCurrentPct)}
+                            className={`py-2 px-2.5 text-right tabular-nums whitespace-nowrap ${calc.cellClass(
+                              `${rowKey}:rc`,
+                            )}`}
+                          >
+                            {r.ctrCurrentPct !== null ? `${r.ctrCurrentPct.toFixed(2)}%` : '—'}
+                          </td>
+                          <td
+                            onClick={() => calc.toggleCell(`${rowKey}:rp`, 'CTR kỳ trước (%)', r.ctrPreviousPct)}
+                            className={`py-2 px-2.5 text-right text-slate-600 tabular-nums whitespace-nowrap ${calc.cellClass(
+                              `${rowKey}:rp`,
+                            )}`}
+                          >
+                            {r.ctrPreviousPct !== null ? `${r.ctrPreviousPct.toFixed(2)}%` : '—'}
+                          </td>
+                          <td
+                            onClick={() => calc.toggleCell(`${rowKey}:rd`, 'Chênh lệch CTR (%)', r.ctrDiffPct)}
+                            className={`py-2 px-2.5 text-right font-bold tabular-nums whitespace-nowrap ${
+                              (r.ctrDiffPct ?? 0) > 0
+                                ? 'text-emerald-700'
+                                : (r.ctrDiffPct ?? 0) < 0
+                                  ? 'text-rose-600'
+                                  : 'text-slate-500'
+                            } ${calc.cellClass(`${rowKey}:rd`)}`}
+                          >
+                            {r.ctrDiffPct !== null
+                              ? `${r.ctrDiffPct > 0 ? '+' : ''}${r.ctrDiffPct.toFixed(2)}%`
+                              : '—'}
+                          </td>
+                          <td
+                            onClick={() => calc.toggleCell(`${rowKey}:pc`, 'Vị trí hiện tại', r.avgPositionCurrent)}
+                            className={`py-2 px-2.5 text-right tabular-nums whitespace-nowrap ${calc.cellClass(
+                              `${rowKey}:pc`,
+                            )}`}
+                          >
+                            {r.avgPositionCurrent !== null ? r.avgPositionCurrent.toFixed(1) : '—'}
+                          </td>
+                          <td
+                            onClick={() => calc.toggleCell(`${rowKey}:pp`, 'Vị trí kỳ trước', r.avgPositionPrevious)}
+                            className={`py-2 px-2.5 text-right text-slate-600 tabular-nums whitespace-nowrap ${calc.cellClass(
+                              `${rowKey}:pp`,
+                            )}`}
+                          >
+                            {r.avgPositionPrevious !== null ? r.avgPositionPrevious.toFixed(1) : '—'}
+                          </td>
+                          <td
+                            onClick={() => calc.toggleCell(`${rowKey}:pd`, 'Chênh lệch Vị trí', r.avgPositionDiff)}
+                            className={`py-2 px-2.5 text-right font-bold tabular-nums whitespace-nowrap ${
+                              (r.avgPositionDiff ?? 0) < 0
+                                ? 'text-emerald-700'
+                                : (r.avgPositionDiff ?? 0) > 0
+                                  ? 'text-rose-600'
+                                  : 'text-slate-500'
+                            } ${calc.cellClass(`${rowKey}:pd`)}`}
+                          >
+                            {r.avgPositionDiff !== null
+                              ? `${r.avgPositionDiff > 0 ? '+' : ''}${r.avgPositionDiff.toFixed(1)}`
+                              : '—'}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {sasTotalPages > 1 && (
+              <div className="px-4 py-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+                <span>
+                  Trang {safeSasPage} / {sasTotalPages} ({filteredSasRows.length.toLocaleString('vi-VN')} dòng)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={safeSasPage <= 1}
+                    onClick={() => setSasPage((p) => Math.max(1, p - 1))}
+                    className="px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-medium"
+                  >
+                    Trước
+                  </button>
+                  <button
+                    type="button"
+                    disabled={safeSasPage >= sasTotalPages}
+                    onClick={() => setSasPage((p) => Math.min(sasTotalPages, p + 1))}
+                    className="px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-medium"
+                  >
+                    Sau
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </section>
 

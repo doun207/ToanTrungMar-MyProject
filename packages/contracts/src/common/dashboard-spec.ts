@@ -461,11 +461,17 @@ export interface M03SeoDeviceCountryRowDto {
 
 export type M03WpAuditSourceMode = 'WP_SNIPPET' | 'WP_PUBLIC_REST' | 'SITEMAP_HTML' | 'GSHEET_17COL';
 export type M03WpAuditLengthStatus = 'MISSING' | 'OK' | 'TOO_LONG';
-export type M03WpFocusKwSource = 'RANK_MATH' | 'HTML_META_KEYWORDS' | 'GSC_TOP_QUERY' | 'HIDDEN';
+export type M03WpFocusKwSource =
+  | 'RANK_MATH'
+  | 'RANK_MATH_SCHEMA'
+  | 'HTML_META_KEYWORDS'
+  | 'GSC_TOP_QUERY'
+  | 'HIDDEN';
 
 export interface M03WpAuditRowDto {
   website: string;
   postType: string;
+  postTypeRaw?: string;
   title: string;
   permalink: string;
   pathKey: string;
@@ -488,6 +494,24 @@ export interface M03WpAuditRowDto {
   gscImpressions: number | null;
   gscCtrPct: number | null;
   gscAvgPosition: number | null;
+}
+
+export interface M03GscQueryPageDiffRowDto {
+  website: string;
+  query: string;
+  page: string;
+  clicksCurrent: number;
+  clicksPrevious: number;
+  clicksDiff: number;
+  impressionsCurrent: number;
+  impressionsPrevious: number;
+  impressionsDiff: number;
+  ctrCurrentPct: number | null;
+  ctrPreviousPct: number | null;
+  ctrDiffPct: number | null;
+  avgPositionCurrent: number | null;
+  avgPositionPrevious: number | null;
+  avgPositionDiff: number | null;
 }
 
 export interface M03WpSiteConfigDto {
@@ -515,6 +539,12 @@ export interface M03WpAuditOverviewDto {
     withGscTrafficCount: number;
   };
   rows: M03WpAuditRowDto[];
+  queryPageComparison?: {
+    currentLabel: string;
+    previousLabel: string;
+    source: 'GSC_LIVE' | 'GSHEET_SAS' | 'EMPTY';
+    rows: M03GscQueryPageDiffRowDto[];
+  };
   snippets: {
     wordpressPhp: string;
     googleAppsScript: string;

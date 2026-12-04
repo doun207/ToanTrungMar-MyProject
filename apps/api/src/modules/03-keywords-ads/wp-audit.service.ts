@@ -1,9 +1,11 @@
 import { prisma } from '@toantrung/database';
 import type {
+  M03GscQueryPageDiffRowDto,
   M03WpAuditLengthStatus,
   M03WpAuditOverviewDto,
   M03WpAuditRowDto,
   M03WpAuditSourceMode,
+  M03WpFocusKwSource,
   M03WpSiteConfigDto,
   SessionUserDto,
 } from '@toantrung/contracts';
@@ -27,6 +29,7 @@ import { assertMarketingEditorRole, createSeoKeyword, generateSeoArticleDraftByA
 const CONFIG_SETTING_KEY = 'm03_wp_audit_config_v1';
 const ROWS_KEY_PREFIX = 'm03_wp_audit_rows_v1_';
 const QUEUE_KEY_PREFIX = 'm03_wp_audit_queue_v1_';
+const SAS_COMPARISON_KEY = 'm03_wp_audit_sas_v1';
 const MAX_ROWS_PER_SITE = 1200;
 const ACTIVE_3_COMPANY_DOMAINS = [
   { domain: 'toantrung.com.vn', shortName: 'Website Toàn Trung' },
@@ -56,7 +59,7 @@ interface RawAuditRecord {
   productCategories?: string | null;
   quoteCategories?: string | null;
   focusKeyword?: string | null;
-  focusKeywordSource?: 'RANK_MATH' | 'HTML_META_KEYWORDS' | 'GSC_TOP_QUERY' | 'HIDDEN';
+  focusKeywordSource?: M03WpFocusKwSource;
   gscTopQuery?: string | null;
   seoTitle?: string | null;
   h1?: string | null;
@@ -146,6 +149,62 @@ function extractPublishedDateFromHtml(html: string): string | null {
     /article:published_time["'][^>]*content=["'](\d{4}-\d{2}-\d{2})/i,
   );
   return m && m[1] ? m[1] : null;
+}
+
+export function extractJsonLdSeoMetaFromHtml(html: string): {
+  schemaFocusKeyword: string | null;
+  schemaCategory: string | null;
+  publishedDate: string | null;
+} {
+  let schemaFocusKeyword: string | null = null;
+  let schemaCategory: string | null = null;
+  let publishedDate: string | null = null;
+
+  const scripts = String(html || '').matchAll(
+    /<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi,
+  );
+  for (const m of scripts) {
+    if (!m[1]) continue;
+    try {
+      const parsed = JSON.parse(m[1].trim()) as Record<string, unknown>;
+      const nodes: Array<Record<string, unknown>> = Array.isArray(parsed['@graph'])
+        ? (parsed['@graph'] as Array<Record<string, unknown>>)
+        : [parsed];
+      for (const node of nodes) {
+        if (!node || typeof node !== 'object') continue;
+        if (!schemaFocusKeyword && node.keywords) {
+          if (typeof node.keywords === 'string' && node.keywords.trim()) {
+            schemaFocusKeyword = decodeHtmlEntities(node.keywords.trim());
+          } else if (Array.isArray(node.keywords) && node.keywords.length > 0) {
+            const joined = node.keywords
+              .map((k) => String(k || '').trim())
+              .filter(Boolean)
+              .join(', ');
+            if (joined) schemaFocusKeyword = decodeHtmlEntities(joined);
+          }
+        }
+        if (!schemaCategory && node.articleSection) {
+          if (typeof node.articleSection === 'string' && node.articleSection.trim()) {
+            schemaCategory = decodeHtmlEntities(node.articleSection.trim());
+          } else if (Array.isArray(node.articleSection)) {
+            const joined = node.articleSection
+              .map((s) => String(s || '').trim())
+              .filter(Boolean)
+              .join(', ');
+            if (joined) schemaCategory = decodeHtmlEntities(joined);
+          }
+        }
+        if (!publishedDate && typeof node.datePublished === 'string') {
+          const dMatch = node.datePublished.match(/^(\d{4}-\d{2}-\d{2})/);
+          if (dMatch) publishedDate = dMatch[1];
+        }
+      }
+    } catch {
+      // ignore malformed JSON-LD block
+    }
+  }
+
+  return { schemaFocusKeyword, schemaCategory, publishedDate };
 }
 
 export function extractSitemapLocations(xmlText: string): {
@@ -557,6 +616,8 @@ async function fetchHtmlHeadAudit(
   h1: string | null;
   seoDescription: string | null;
   metaKeywords: string | null;
+  schemaFocusKeyword: string | null;
+  schemaCategory: string | null;
   publishedDate: string | null;
 } | null> {
   const controller = new AbortController();
@@ -571,13 +632,16 @@ async function fetchHtmlHeadAudit(
       signal: controller.signal,
     });
     if (!res.ok) return null;
-    const html = (await res.text()).slice(0, 140_000);
+    const html = (await res.text()).slice(0, 180_000);
+    const jsonLd = extractJsonLdSeoMetaFromHtml(html);
     return {
       seoTitle: extractTitleTagFromHtml(html),
       h1: extractFirstH1FromHtml(html),
       seoDescription: extractMetaDescriptionFromHtml(html),
       metaKeywords: extractMetaKeywordsFromHtml(html),
-      publishedDate: extractPublishedDateFromHtml(html),
+      schemaFocusKeyword: jsonLd.schemaFocusKeyword,
+      schemaCategory: jsonLd.schemaCategory,
+      publishedDate: extractPublishedDateFromHtml(html) || jsonLd.publishedDate,
     };
   } catch {
     return null;
@@ -952,19 +1016,28 @@ export async function crawlWpSiteBatch(
         const nextH1 = head.h1 || item.h1;
         const nextDesc = head.seoDescription ?? item.seoDescription;
         const nextTitle = nextH1 || head.seoTitle || item.title;
-        const nextFocusKw = item.focusKeyword || head.metaKeywords || null;
-        const nextKwSource = item.focusKeyword
-          ? item.focusKeywordSource
-          : head.metaKeywords
-            ? ('HTML_META_KEYWORDS' as const)
-            : ('HIDDEN' as const);
+        const nextCategories = item.categoriesSummary || head.schemaCategory || null;
+        const nextFocusKw =
+          (item.focusKeywordSource === 'RANK_MATH' ? item.focusKeyword : null) ||
+          head.schemaFocusKeyword ||
+          head.metaKeywords ||
+          item.focusKeyword ||
+          null;
+        const nextKwSource =
+          item.focusKeyword && item.focusKeywordSource === 'RANK_MATH'
+            ? ('RANK_MATH' as const)
+            : head.schemaFocusKeyword
+              ? ('RANK_MATH_SCHEMA' as const)
+              : head.metaKeywords
+                ? ('HTML_META_KEYWORDS' as const)
+                : ('HIDDEN' as const);
 
         queue[qIdx] = sanitizeNormalizedRow(targetSite.domain, {
           postType: item.postType,
           title: nextTitle,
           permalink: item.permalink,
           publishedDate: head.publishedDate || item.publishedDate,
-          categoriesSummary: item.categoriesSummary,
+          categoriesSummary: nextCategories,
           productCategories: item.productCategories,
           quoteCategories: item.quoteCategories,
           focusKeyword: nextFocusKw,
@@ -1027,17 +1100,18 @@ export function parseAuditRowsFromSheetGrid(
   const colIdx = (patterns: string[]) =>
     headerRow.findIndex((h) => patterns.some((p) => h === p || h.includes(p)));
 
-  const iPostType = colIdx(['post type', 'loại trang', 'nguồn dữ liệu']);
-  const iTitle = colIdx(['title', 'tiêu đề']);
+  const iPostType = colIdx(['post type', 'loại trang']);
+  const iSourceLabel = colIdx(['nguồn dữ liệu']);
+  const iTitle = colIdx(['title']);
   const iPermalink = colIdx(['permalink', 'url', 'link']);
   const iDate = colIdx(['date', 'ngày đăng']);
   const iCatSum = colIdx(['danh mục tổng hợp', 'categories']);
   const iProdCat = colIdx(['danh mục sản phẩm', 'product categories']);
   const iQuoteCat = colIdx(['danh mục báo giá']);
-  const iFocusKw = colIdx(['rank_math_focus_keyword', 'focus keyword', 'từ khóa trọng tâm']);
-  const iSeoTitle = colIdx(['rank_math_title', 'seo title']);
+  const iFocusKw = colIdx(['rank_math_focus_keyword', 'từ khóa chính', 'focus keyword', 'từ khóa trọng tâm']);
+  const iSeoTitle = colIdx(['rank_math_title', 'tiêu đề', 'seo title']);
   const iH1 = colIdx(['h1']);
-  const iSeoDesc = colIdx(['rank_math_description', 'meta description', 'seo meta']);
+  const iSeoDesc = colIdx(['rank_math_description', 'mô tả', 'meta description', 'seo meta']);
 
   if (iPermalink < 0 && iTitle < 0) return [];
 
@@ -1054,9 +1128,14 @@ export function parseAuditRowsFromSheetGrid(
       siteDomain = normalizeDomainKey(permalink) || siteDomain;
     }
 
+    const rawPostType =
+      (iSourceLabel >= 0 && row[iSourceLabel]) ||
+      (iPostType >= 0 && row[iPostType]) ||
+      'Bài viết (Posts)';
+
     rows.push(
       sanitizeNormalizedRow(siteDomain, {
-        postType: iPostType >= 0 ? row[iPostType] : 'Bài viết (Posts)',
+        postType: rawPostType,
         title,
         permalink,
         publishedDate: iDate >= 0 ? row[iDate] || null : null,
@@ -1072,6 +1151,136 @@ export function parseAuditRowsFromSheetGrid(
     );
   }
   return rows;
+}
+
+export function parseGscComparisonRowsFromSheetGrid(
+  grid: string[][],
+  fallbackDomain: string,
+): M03GscQueryPageDiffRowDto[] {
+  if (!Array.isArray(grid) || grid.length < 2) return [];
+  const headerRow = grid[0].map((h) => String(h || '').trim().toLowerCase().replace(/\s+/g, ' '));
+  const iQuery = headerRow.findIndex(
+    (h) => h === 'query' || h === 'top queries' || h.includes('từ khóa'),
+  );
+  const iPage = headerRow.findIndex(
+    (h) => h === 'page' || h === 'top pages' || h.includes('trang đích'),
+  );
+  if (iQuery < 0 || iPage < 0) return [];
+
+  const clickCols = headerRow
+    .map((h, i) => (h.startsWith('clicks') ? i : -1))
+    .filter((i) => i >= 0);
+  const imprCols = headerRow
+    .map((h, i) => (h.startsWith('impressions') ? i : -1))
+    .filter((i) => i >= 0);
+  const ctrCols = headerRow
+    .map((h, i) => (h.startsWith('ctr') ? i : -1))
+    .filter((i) => i >= 0);
+  const posCols = headerRow
+    .map((h, i) => (h.startsWith('avg position') || h.startsWith('position') ? i : -1))
+    .filter((i) => i >= 0);
+
+  const toNum = (v: string | undefined) => {
+    const n = Number(String(v || '').replace(/,/g, '.').trim());
+    return Number.isFinite(n) ? n : 0;
+  };
+  const toCtrPct = (v: string | undefined) => {
+    const raw = String(v || '').trim();
+    if (!raw) return null;
+    const n = Number(raw.replace('%', '').replace(/,/g, '.').trim());
+    if (!Number.isFinite(n)) return null;
+    return !raw.includes('%') && Math.abs(n) <= 1 ? Number((n * 100).toFixed(2)) : Number(n.toFixed(2));
+  };
+
+  const out: M03GscQueryPageDiffRowDto[] = [];
+  for (let r = 1; r < grid.length && out.length < 1500; r++) {
+    const row = grid[r];
+    if (!row) continue;
+    const query = (row[iQuery] || '').trim();
+    const page = (row[iPage] || '').trim();
+    if (!query || !page) continue;
+
+    const website = /^https?:\/\//i.test(page)
+      ? normalizeDomainKey(page) || fallbackDomain
+      : fallbackDomain;
+    const clicksCur = clickCols[0] !== undefined ? Math.round(toNum(row[clickCols[0]])) : 0;
+    const clicksPrev = clickCols[1] !== undefined ? Math.round(toNum(row[clickCols[1]])) : 0;
+    const clicksDiff =
+      clickCols[2] !== undefined ? Math.round(toNum(row[clickCols[2]])) : clicksCur - clicksPrev;
+
+    const imprCur = imprCols[0] !== undefined ? Math.round(toNum(row[imprCols[0]])) : 0;
+    const imprPrev = imprCols[1] !== undefined ? Math.round(toNum(row[imprCols[1]])) : 0;
+    const imprDiff =
+      imprCols[2] !== undefined ? Math.round(toNum(row[imprCols[2]])) : imprCur - imprPrev;
+
+    const ctrCur = ctrCols[0] !== undefined ? toCtrPct(row[ctrCols[0]]) : null;
+    const ctrPrev = ctrCols[1] !== undefined ? toCtrPct(row[ctrCols[1]]) : null;
+    const ctrDiff =
+      ctrCols[2] !== undefined
+        ? toCtrPct(row[ctrCols[2]])
+        : ctrCur !== null && ctrPrev !== null
+          ? Number((ctrCur - ctrPrev).toFixed(2))
+          : null;
+
+    const posCur = posCols[0] !== undefined && row[posCols[0]] ? Number(toNum(row[posCols[0]]).toFixed(2)) : null;
+    const posPrev = posCols[1] !== undefined && row[posCols[1]] ? Number(toNum(row[posCols[1]]).toFixed(2)) : null;
+    const posDiff =
+      posCols[2] !== undefined && row[posCols[2]]
+        ? Number(toNum(row[posCols[2]]).toFixed(2))
+        : posCur !== null && posPrev !== null
+          ? Number((posCur - posPrev).toFixed(2))
+          : null;
+
+    out.push({
+      website,
+      query,
+      page,
+      clicksCurrent: clicksCur,
+      clicksPrevious: clicksPrev,
+      clicksDiff,
+      impressionsCurrent: imprCur,
+      impressionsPrevious: imprPrev,
+      impressionsDiff: imprDiff,
+      ctrCurrentPct: ctrCur,
+      ctrPreviousPct: ctrPrev,
+      ctrDiffPct: ctrDiff,
+      avgPositionCurrent: posCur,
+      avgPositionPrevious: posPrev,
+      avgPositionDiff: posDiff,
+    });
+  }
+  return out;
+}
+
+async function readStoredSasRows(): Promise<M03GscQueryPageDiffRowDto[]> {
+  try {
+    const row = await prisma.systemSetting.findUnique({ where: { key: SAS_COMPARISON_KEY } });
+    if (row?.value) {
+      const parsed = JSON.parse(row.value) as M03GscQueryPageDiffRowDto[];
+      return Array.isArray(parsed) ? parsed : [];
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+async function writeStoredSasRows(
+  rows: M03GscQueryPageDiffRowDto[],
+  userId?: number,
+): Promise<void> {
+  await prisma.systemSetting.upsert({
+    where: { key: SAS_COMPARISON_KEY },
+    create: {
+      key: SAS_COMPARISON_KEY,
+      value: JSON.stringify(rows.slice(0, 1500)),
+      updatedById: userId ?? null,
+    },
+    update: {
+      value: JSON.stringify(rows.slice(0, 1500)),
+      updatedById: userId ?? null,
+    },
+  });
 }
 
 export async function saveWpAuditSiteConfig(
@@ -1210,6 +1419,11 @@ export async function syncWpAuditFromGoogleSheet(
       const sheetRows = parseAuditRowsFromSheetGrid(grid, fallbackDom);
       if (sheetRows.length > 0) {
         parsedRows.push(...sheetRows);
+      } else {
+        const sasRows = parseGscComparisonRowsFromSheetGrid(grid, fallbackDom);
+        if (sasRows.length > 0) {
+          await writeStoredSasRows(sasRows, user.id);
+        }
       }
     }
   }
@@ -1343,11 +1557,16 @@ export async function getWpAuditOverviewForScope(params?: {
     ? [normalizeDomainKey(scope.selectedWebsite.domain)]
     : catalog.map((c) => c.domain);
 
-  const [domainRowLists, gscLiveSnaps, gscDbRows] = await Promise.all([
+  const [domainRowLists, gscLiveSnaps, gscPrevLiveSnaps, gscDbRows, storedSasRows] = await Promise.all([
     Promise.all(targetDomains.map((dom) => readStoredRowsForDomain(dom))),
     getGscLiveSnapshotsForSites(scope.gscSiteUrls, scope.startDateStr, scope.endDateStr).catch(
       () => [],
     ),
+    getGscLiveSnapshotsForSites(
+      scope.gscSiteUrls,
+      scope.prevStartDateStr,
+      scope.prevEndDateStr,
+    ).catch(() => []),
     scope.gscSiteUrls.length > 0
       ? prisma.platformDailyMetric.findMany({
           where: {
@@ -1365,6 +1584,7 @@ export async function getWpAuditOverviewForScope(params?: {
           },
         })
       : Promise.resolve([]),
+    readStoredSasRows(),
   ]);
 
   // Build 1-1 lookup map: `<domain>|<pathKey>` AND fallback `<pathKey>` -> GSC metrics
@@ -1476,6 +1696,123 @@ export async function getWpAuditOverviewForScope(params?: {
   ).length;
   const withGscTrafficCount = combinedRows.filter((r) => (r.gscClicks ?? 0) > 0).length;
 
+  // Build Tab 2 (SAS Query x Page 2-period comparison) directly from GSC Live or imported Sheet SAS fallback
+  const hasLiveQp = gscLiveSnaps.some((s) => (s.queryPages || []).length > 0);
+  let sasRowsOut: M03GscQueryPageDiffRowDto[] = [];
+  let sasSource: 'GSC_LIVE' | 'GSHEET_SAS' | 'EMPTY' = 'EMPTY';
+
+  if (hasLiveQp) {
+    sasSource = 'GSC_LIVE';
+    const pairMap = new Map<
+      string,
+      {
+        website: string;
+        query: string;
+        page: string;
+        clicksCur: number;
+        imprCur: number;
+        posWCur: number;
+        clicksPrev: number;
+        imprPrev: number;
+        posWPrev: number;
+      }
+    >();
+
+    for (const snap of gscLiveSnaps) {
+      const dom = normalizeDomainKey(snap.siteUrl);
+      for (const qp of snap.queryPages || []) {
+        const cleanPath = sanitizeLandingPageUrl(qp.page);
+        const fullUrl = /^https?:\/\//i.test(qp.page) ? qp.page : `https://${dom}${cleanPath}`;
+        const key = `${dom}|${qp.query.toLowerCase()}|${cleanPath.toLowerCase()}`;
+        const cur = pairMap.get(key) || {
+          website: dom,
+          query: qp.query,
+          page: fullUrl,
+          clicksCur: 0,
+          imprCur: 0,
+          posWCur: 0,
+          clicksPrev: 0,
+          imprPrev: 0,
+          posWPrev: 0,
+        };
+        cur.clicksCur += qp.clicks || 0;
+        cur.imprCur += qp.impressions || 0;
+        if (qp.averagePosition !== null && (qp.impressions || 0) > 0) {
+          cur.posWCur += qp.averagePosition * qp.impressions;
+        }
+        pairMap.set(key, cur);
+      }
+    }
+
+    for (const prevSnap of gscPrevLiveSnaps) {
+      const dom = normalizeDomainKey(prevSnap.siteUrl);
+      for (const qp of prevSnap.queryPages || []) {
+        const cleanPath = sanitizeLandingPageUrl(qp.page);
+        const fullUrl = /^https?:\/\//i.test(qp.page) ? qp.page : `https://${dom}${cleanPath}`;
+        const key = `${dom}|${qp.query.toLowerCase()}|${cleanPath.toLowerCase()}`;
+        const cur = pairMap.get(key) || {
+          website: dom,
+          query: qp.query,
+          page: fullUrl,
+          clicksCur: 0,
+          imprCur: 0,
+          posWCur: 0,
+          clicksPrev: 0,
+          imprPrev: 0,
+          posWPrev: 0,
+        };
+        cur.clicksPrev += qp.clicks || 0;
+        cur.imprPrev += qp.impressions || 0;
+        if (qp.averagePosition !== null && (qp.impressions || 0) > 0) {
+          cur.posWPrev += qp.averagePosition * qp.impressions;
+        }
+        pairMap.set(key, cur);
+      }
+    }
+
+    sasRowsOut = Array.from(pairMap.values())
+      .map((x) => {
+        const ctrCur = x.imprCur > 0 ? Number(((x.clicksCur / x.imprCur) * 100).toFixed(2)) : null;
+        const ctrPrev =
+          x.imprPrev > 0 ? Number(((x.clicksPrev / x.imprPrev) * 100).toFixed(2)) : null;
+        const posCur =
+          x.imprCur > 0 && x.posWCur > 0 ? Number((x.posWCur / x.imprCur).toFixed(2)) : null;
+        const posPrev =
+          x.imprPrev > 0 && x.posWPrev > 0 ? Number((x.posWPrev / x.imprPrev).toFixed(2)) : null;
+
+        return {
+          website: x.website,
+          query: x.query,
+          page: x.page,
+          clicksCurrent: x.clicksCur,
+          clicksPrevious: x.clicksPrev,
+          clicksDiff: x.clicksCur - x.clicksPrev,
+          impressionsCurrent: x.imprCur,
+          impressionsPrevious: x.imprPrev,
+          impressionsDiff: x.imprCur - x.imprPrev,
+          ctrCurrentPct: ctrCur,
+          ctrPreviousPct: ctrPrev,
+          ctrDiffPct:
+            ctrCur !== null && ctrPrev !== null ? Number((ctrCur - ctrPrev).toFixed(2)) : null,
+          avgPositionCurrent: posCur,
+          avgPositionPrevious: posPrev,
+          avgPositionDiff:
+            posCur !== null && posPrev !== null ? Number((posCur - posPrev).toFixed(2)) : null,
+        };
+      })
+      .sort(
+        (a, b) =>
+          b.clicksCurrent - a.clicksCurrent ||
+          b.impressionsCurrent - a.impressionsCurrent ||
+          b.clicksDiff - a.clicksDiff,
+      )
+      .slice(0, 1200);
+  } else if (storedSasRows.length > 0) {
+    sasSource = 'GSHEET_SAS';
+    const domainSet = new Set(targetDomains);
+    sasRowsOut = storedSasRows.filter((r) => domainSet.has(normalizeDomainKey(r.website)));
+  }
+
   return {
     sites,
     summary: {
@@ -1488,6 +1825,12 @@ export async function getWpAuditOverviewForScope(params?: {
       withGscTrafficCount,
     },
     rows: combinedRows,
+    queryPageComparison: {
+      currentLabel: `${scope.startDateStr} → ${scope.endDateStr}`,
+      previousLabel: `${scope.prevStartDateStr} → ${scope.prevEndDateStr}`,
+      source: sasSource,
+      rows: sasRowsOut,
+    },
     snippets: {
       wordpressPhp: buildWordpressAuditSnippetPhp(),
       googleAppsScript: buildGoogleAppsScriptCode(),
@@ -1535,14 +1878,33 @@ export async function buildWpAuditXlsxBuffer(params?: {
     gscAvgPosition: r.gscAvgPosition ?? '',
   }));
 
+  const sasCmp = overview.queryPageComparison;
+  const sasRows = (sasCmp?.rows || []).map((r) => ({
+    website: r.website,
+    query: r.query,
+    page: r.page,
+    clicksCur: r.clicksCurrent,
+    clicksPrev: r.clicksPrevious,
+    clicksDiff: r.clicksDiff,
+    imprCur: r.impressionsCurrent,
+    imprPrev: r.impressionsPrevious,
+    imprDiff: r.impressionsDiff,
+    ctrCur: r.ctrCurrentPct !== null ? `${r.ctrCurrentPct}%` : '',
+    ctrPrev: r.ctrPreviousPct !== null ? `${r.ctrPreviousPct}%` : '',
+    ctrDiff: r.ctrDiffPct !== null ? `${r.ctrDiffPct > 0 ? '+' : ''}${r.ctrDiffPct}%` : '',
+    posCur: r.avgPositionCurrent ?? '',
+    posPrev: r.avgPositionPrevious ?? '',
+    posDiff: r.avgPositionDiff ?? '',
+  }));
+
   const dateStamp = new Date().toISOString().slice(0, 10);
   const siteTag = (params?.websiteId || '3web').replace(/[^a-zA-Z0-9.-]/g, '_');
 
   const buffer = buildStandardXlsxBuffer([
     {
-      name: 'KiemToan_SEO_Web',
-      title: `BÁO CÁO KIỂM TOÁN SEO 3 WEBSITE TOÀN TRUNG (${siteTag})`,
-      subtitle: `Xuất trực tiếp từ CRM M03 ngày ${dateStamp} · Đối chiếu 1-1 Google Search Console`,
+      name: 'Master_All_Data',
+      title: `KIỂM TOÁN SEO 17 CỘT — 3 WEBSITE TOÀN TRUNG (${siteTag})`,
+      subtitle: `Xuất từ CRM M03 ngày ${dateStamp} · Đối chiếu 1-1 Google Search Console`,
       kpiSummary: [
         { label: 'Tổng URL', value: overview.summary.totalUrls },
         { label: 'Thiếu Meta', value: overview.summary.missingMetaCount },
@@ -1551,7 +1913,7 @@ export async function buildWpAuditXlsxBuffer(params?: {
       ],
       columns: [
         { header: 'STT', key: 'stt', width: 7, type: 'number' },
-        { header: 'Website', key: 'website', width: 20, type: 'string' },
+        { header: 'Nguồn dữ liệu', key: 'sourceLabel', width: 20, type: 'string' },
         { header: 'Post Type', key: 'postType', width: 20, type: 'string' },
         { header: 'Title', key: 'title', width: 42, type: 'string' },
         { header: 'Permalink', key: 'permalink', width: 48, type: 'string' },
@@ -1559,8 +1921,7 @@ export async function buildWpAuditXlsxBuffer(params?: {
         { header: 'Danh mục tổng hợp', key: 'categoriesSummary', width: 24, type: 'string' },
         { header: 'Danh mục sản phẩm', key: 'productCategories', width: 24, type: 'string' },
         { header: 'Danh mục báo giá', key: 'quoteCategories', width: 20, type: 'string' },
-        { header: 'rank_math_focus_keyword', key: 'focusKeyword', width: 32, type: 'string' },
-        { header: 'Từ khóa Top GSC', key: 'gscTopQuery', width: 28, type: 'string' },
+        { header: 'rank_math_focus_keyword', key: 'focusKeyword', width: 34, type: 'string' },
         { header: 'rank_math_title', key: 'seoTitle', width: 42, type: 'string' },
         { header: 'H1', key: 'h1', width: 38, type: 'string' },
         { header: 'rank_math_description', key: 'seoDescription', width: 50, type: 'string' },
@@ -1568,10 +1929,35 @@ export async function buildWpAuditXlsxBuffer(params?: {
         { header: 'Trạng thái SEO Title', key: 'seoTitleStatus', width: 18, type: 'string' },
         { header: 'Độ dài SEO Meta', key: 'seoMetaLength', width: 16, type: 'number' },
         { header: 'Trạng thái SEO Meta', key: 'seoMetaStatus', width: 18, type: 'string' },
+        { header: 'Website', key: 'website', width: 18, type: 'string' },
+        { header: 'Từ khóa Top GSC', key: 'gscTopQuery', width: 28, type: 'string' },
         { header: 'Click GSC', key: 'gscClicks', width: 12, type: 'number' },
         { header: 'Vị trí TB GSC', key: 'gscAvgPosition', width: 14, type: 'number' },
       ],
       rows,
+    },
+    {
+      name: 'SAS_GSC_SoSanh_2Ky',
+      title: `ĐỐI CHIẾU TỪ KHÓA × TRANG ĐÍCH GSC (${siteTag})`,
+      subtitle: `Kỳ hiện tại: ${sasCmp?.currentLabel || '—'} · So với kỳ trước: ${sasCmp?.previousLabel || '—'}`,
+      columns: [
+        { header: 'Website', key: 'website', width: 18, type: 'string' },
+        { header: 'Query', key: 'query', width: 34, type: 'string' },
+        { header: 'Page', key: 'page', width: 48, type: 'string' },
+        { header: `Clicks (${sasCmp?.currentLabel || 'Hiện tại'})`, key: 'clicksCur', width: 16, type: 'number' },
+        { header: `Clicks (${sasCmp?.previousLabel || 'Kỳ trước'})`, key: 'clicksPrev', width: 16, type: 'number' },
+        { header: 'Clicks Difference', key: 'clicksDiff', width: 16, type: 'number' },
+        { header: `Impressions (${sasCmp?.currentLabel || 'Hiện tại'})`, key: 'imprCur', width: 18, type: 'number' },
+        { header: `Impressions (${sasCmp?.previousLabel || 'Kỳ trước'})`, key: 'imprPrev', width: 18, type: 'number' },
+        { header: 'Impressions Difference', key: 'imprDiff', width: 18, type: 'number' },
+        { header: 'CTR (Hiện tại)', key: 'ctrCur', width: 14, type: 'string' },
+        { header: 'CTR (Kỳ trước)', key: 'ctrPrev', width: 14, type: 'string' },
+        { header: 'CTR Difference', key: 'ctrDiff', width: 14, type: 'string' },
+        { header: 'Avg Position (Hiện tại)', key: 'posCur', width: 18, type: 'number' },
+        { header: 'Avg Position (Kỳ trước)', key: 'posPrev', width: 18, type: 'number' },
+        { header: 'Avg Position Difference', key: 'posDiff', width: 18, type: 'number' },
+      ],
+      rows: sasRows,
     },
   ]);
 
