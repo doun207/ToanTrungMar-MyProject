@@ -1,1 +1,1 @@
-export { POST } from '@api/app/api/v1/tracking/touchpoint/route';
+export { GET, POST } from '@api/app/api/v1/tracking/touchpoint/route';

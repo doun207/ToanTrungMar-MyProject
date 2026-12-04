@@ -783,6 +783,57 @@ export async function recordTrackingTouchpoint(input: {
   });
 }
 
+export interface RecentTouchpointSuggestion {
+  sourceWebsite: string;
+  eventType: 'contact_click' | 'form_submit_success' | 'product_view';
+  pageUrl: string | null;
+  occurredAt: string;
+  minutesAgo: number;
+}
+
+export async function listRecentTouchpointSuggestions(): Promise<{
+  suggestions: RecentTouchpointSuggestion[];
+  totalRecentClicks: number;
+}> {
+  const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const rows = await prisma.trackingTouchpoint.findMany({
+    where: {
+      occurredAt: { gte: since24h },
+      eventType: { in: ['contact_click', 'form_submit_success'] },
+    },
+    orderBy: { occurredAt: 'desc' },
+    take: 40,
+  });
+
+  const nowMs = Date.now();
+  const seenSites = new Set<string>();
+  const suggestions: RecentTouchpointSuggestion[] = [];
+  for (const r of rows) {
+    const site = (r.sourceWebsite || '').trim().toLowerCase();
+    if (!site || seenSites.has(site)) continue;
+    seenSites.add(site);
+    const diffMin = Math.max(1, Math.round((nowMs - r.occurredAt.getTime()) / 60_000));
+    suggestions.push({
+      sourceWebsite: site,
+      eventType:
+        r.eventType === 'form_submit_success'
+          ? 'form_submit_success'
+          : r.eventType === 'contact_click'
+            ? 'contact_click'
+            : 'product_view',
+      pageUrl: r.pageUrl || null,
+      occurredAt: r.occurredAt.toISOString(),
+      minutesAgo: diffMin,
+    });
+    if (suggestions.length >= 6) break;
+  }
+
+  return {
+    suggestions,
+    totalRecentClicks: rows.length,
+  };
+}
+
 export async function resolveLeadReconciliationAlert(
   actor: SessionUserDto,
   input: ResolveReconciliationDto,

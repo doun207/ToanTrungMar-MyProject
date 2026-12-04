@@ -154,51 +154,48 @@ function formatDateTimeBadge(iso: string): string {
   return `${time} · ${date}`;
 }
 
+const SYSTEM_ACTOR_LABELS = new Set([
+  'Hệ thống',
+  'Hệ thống tự động',
+  'Đồng bộ Gmail',
+  'Form Website',
+  'Google Lead Form',
+]);
+
 export function LeadActivityTimeline({ activities }: { activities: LeadActivityDto[] }) {
   const [searchText, setSearchText] = useState('');
-  const [actionFilter, setActionFilter] = useState<string>('ALL');
   const [actorFilter, setActorFilter] = useState<string>('ALL');
-  const [timeFilter, setTimeFilter] = useState<'ALL' | 'TODAY' | '7D' | '30D'>('ALL');
 
-  const actors = useMemo(() => {
+  const humanActors = useMemo(() => {
     const set = new Set<string>();
     for (const a of activities) {
-      if (a.actorName && a.actorName.trim()) set.add(a.actorName.trim());
+      const humanName = formatHumanActorName(a.actorName);
+      if (humanName && !SYSTEM_ACTOR_LABELS.has(humanName)) {
+        set.add(humanName);
+      }
+      if (a.fromSalesName && a.fromSalesName.trim()) {
+        set.add(a.fromSalesName.trim());
+      }
+      if (a.toSalesName && a.toSalesName.trim()) {
+        set.add(a.toSalesName.trim());
+      }
     }
     return Array.from(set);
   }, [activities]);
 
   const filteredActivities = useMemo(() => {
-    const now = Date.now();
     const q = searchText.trim().toLowerCase();
 
     return activities
       .toSorted((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .filter((act) => {
-        if (actionFilter !== 'ALL') {
-          if (actionFilter === 'spam_risk') {
-            if (
-              act.actionType !== 'mark_spam' &&
-              act.actionType !== 'review_spam' &&
-              act.actionType !== 'price_check_alert'
-            ) {
-              return false;
-            }
-          } else if (act.actionType !== actionFilter) {
-            return false;
-          }
-        }
-
-        if (actorFilter !== 'ALL' && act.actorName !== actorFilter) {
-          return false;
-        }
-
-        if (timeFilter !== 'ALL') {
-          const createdMs = new Date(act.createdAt).getTime();
-          const diffHours = (now - createdMs) / 3600000;
-          if (timeFilter === 'TODAY' && diffHours > 24) return false;
-          if (timeFilter === '7D' && diffHours > 24 * 7) return false;
-          if (timeFilter === '30D' && diffHours > 24 * 30) return false;
+        if (actorFilter !== 'ALL') {
+          const actorName = formatHumanActorName(act.actorName);
+          const matchesActor =
+            actorName === actorFilter ||
+            act.fromSalesName?.trim() === actorFilter ||
+            act.toSalesName?.trim() === actorFilter;
+          if (!matchesActor) return false;
         }
 
         if (q) {
@@ -223,7 +220,7 @@ export function LeadActivityTimeline({ activities }: { activities: LeadActivityD
 
         return true;
       });
-  }, [activities, searchText, actionFilter, actorFilter, timeFilter]);
+  }, [activities, searchText, actorFilter]);
 
   return (
     <div className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 space-y-4">
@@ -238,84 +235,55 @@ export function LeadActivityTimeline({ activities }: { activities: LeadActivityD
         </span>
       </div>
 
-      {/* Filter Strip (Theo đúng chuẩn Ảnh 4) */}
-      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-        <div className="sm:col-span-4 relative">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+      {/* Thanh tìm kiếm & lọc nhanh theo Sales (chỉ hiện khi có >= 2 nhân sự tham gia/bàn giao) */}
+      <div className="space-y-2.5">
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
-            placeholder="Tìm kiếm trong lịch sử..."
-            className="w-full h-9 pl-8 pr-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+            placeholder="Tìm kiếm trong lịch sử (tên khách, công ty, ghi chú, chuyển giao)..."
+            className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
           />
         </div>
 
-        <div className="sm:col-span-3">
-          <label className="block text-[11px] font-medium text-slate-500 mb-1">Loại hoạt động</label>
-          <select
-            value={actionFilter}
-            onChange={(e) => setActionFilter(e.target.value)}
-            className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-          >
-            <option value="ALL">Tất cả</option>
-            <option value="status_change">Cập nhật trạng thái</option>
-            <option value="create_lead">Tiếp nhận Lead mới</option>
-            <option value="confirm_receive">Xác nhận tiếp nhận</option>
-            <option value="update_info">Cập nhật thông tin</option>
-            <option value="add_note">Ghi chú phối hợp</option>
-            <option value="reassign_sales">Bàn giao Sales</option>
-            <option value="upload_attachment">Tải tệp đính kèm</option>
-            <option value="spam_risk">Cảnh báo / Spam</option>
-          </select>
-        </div>
-
-        <div className="sm:col-span-2">
-          <label className="block text-[11px] font-medium text-slate-500 mb-1">Người thực hiện</label>
-          <select
-            value={actorFilter}
-            onChange={(e) => setActorFilter(e.target.value)}
-            className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-          >
-            <option value="ALL">Tất cả</option>
-            {actors.map((actor) => (
-              <option key={actor} value={actor}>
-                {actor}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="sm:col-span-2">
-          <label className="block text-[11px] font-medium text-slate-500 mb-1">Khoảng thời gian</label>
-          <select
-            value={timeFilter}
-            onChange={(e) => setTimeFilter(e.target.value as 'ALL' | 'TODAY' | '7D' | '30D')}
-            className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-          >
-            <option value="ALL">Tất cả</option>
-            <option value="TODAY">Hôm nay</option>
-            <option value="7D">7 ngày qua</option>
-            <option value="30D">30 ngày qua</option>
-          </select>
-        </div>
-
-        <div className="sm:col-span-1">
-          <button
-            type="button"
-            onClick={() => {
-              setSearchText('');
-              setActionFilter('ALL');
-              setActorFilter('ALL');
-              setTimeFilter('ALL');
-            }}
-            className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-[#1E3A8A] inline-flex items-center justify-center gap-1 whitespace-nowrap transition"
-            title="Đặt lại bộ lọc lịch sử"
-          >
-            <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-            <span className="sm:hidden lg:inline">Đặt lại</span>
-          </button>
-        </div>
+        {humanActors.length >= 2 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <span className="text-xs font-semibold text-slate-500 mr-1">
+              Lọc nhanh theo nhân sự:
+            </span>
+            <button
+              type="button"
+              onClick={() => setActorFilter('ALL')}
+              className={`h-8 px-3 rounded-full border text-xs font-semibold transition ${
+                actorFilter === 'ALL'
+                  ? 'bg-[#1E3A8A] border-[#1E3A8A] text-white shadow-2xs'
+                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              Tất cả ({activities.length})
+            </button>
+            {humanActors.map((actor) => {
+              const isSelected = actorFilter === actor;
+              return (
+                <button
+                  key={actor}
+                  type="button"
+                  onClick={() => setActorFilter(isSelected ? 'ALL' : actor)}
+                  className={`h-8 px-3 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 transition ${
+                    isSelected
+                      ? 'bg-[#1E3A8A] border-[#1E3A8A] text-white shadow-2xs'
+                      : 'bg-white border-slate-200 text-slate-700 hover:bg-blue-50/60 hover:border-blue-300'
+                  }`}
+                >
+                  {isSelected && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
+                  <span>{actor}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Timeline List */}

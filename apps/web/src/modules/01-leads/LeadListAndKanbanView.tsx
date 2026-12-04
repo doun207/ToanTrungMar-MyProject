@@ -185,7 +185,7 @@ export function LeadListAndKanbanView({
     return (
       <>
         {/* Mobile Card-View Alternative (< 768px) */}
-        <div className="md:hidden space-y-3.5">
+        <div className="md:hidden space-y-4">
           {paginatedLeads.length === 0 ? (
             <div className="rounded-2xl border border-slate-200 bg-white py-10 px-4 text-center text-sm text-slate-500">
               Không có hồ sơ Lead nào khớp bộ lọc đang chọn.
@@ -325,10 +325,10 @@ export function LeadListAndKanbanView({
           )}
         </div>
 
-        {/* Bảng 7 cột gọn với bộ lọc thả xuống kiểu Excel lọc đồng thời nhiều cột */}
-        <div className="hidden md:block bg-white border border-slate-200/90 rounded-[12px] overflow-visible shadow-2xs">
+        {/* Bảng 7 cột dạng hàng thẻ tách biệt rõ từng Lead (border-spacing-y-2.5 trên nền slate-100/80) */}
+        <div className="hidden md:block bg-slate-100/80 border border-slate-200/90 rounded-2xl p-2.5 overflow-visible shadow-2xs">
           {hasAnyActiveFilter && onResetAllFilters && (
-            <div className="px-3.5 py-2 bg-blue-50/70 border-b border-blue-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="px-3.5 py-2 mb-2 rounded-xl bg-blue-50/90 border border-blue-200 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-[#0F275C] font-medium">
                 Đang áp dụng bộ lọc đa cột — còn <strong>{totalFilteredCount}</strong> hồ sơ Lead khớp điều kiện.
               </span>
@@ -348,14 +348,14 @@ export function LeadListAndKanbanView({
             aria-label="Bảng danh sách Lead"
             className="overflow-x-auto overflow-y-visible"
           >
-            <table className="w-full min-w-[980px] xl:min-w-0 xl:table-fixed text-left border-collapse text-sm">
+            <table className="w-full min-w-[980px] xl:min-w-0 xl:table-fixed text-left border-separate border-spacing-y-2.5 text-sm">
               <thead
                 ref={tableHeaderRef}
-                className="bg-slate-50 text-slate-600 border-b border-slate-200 text-xs font-semibold sticky top-0 z-20"
+                className="text-slate-600 text-xs font-semibold sticky top-0 z-20"
               >
-                <tr>
-                  <th scope="col" className="py-2.5 px-3 w-[25%]">Khách hàng / dự án</th>
-                  <th scope="col" className="py-2.5 px-2.5 w-[15%] relative">
+                <tr className="bg-white/95 shadow-2xs">
+                  <th scope="col" className="py-3 px-3.5 w-[25%] bg-white/95 border-y border-l border-slate-200 rounded-l-xl">Khách hàng / dự án</th>
+                  <th scope="col" className="py-3 px-2.5 w-[15%] bg-white/95 border-y border-slate-200 relative">
                     {renderColHeaderBtn(
                       'website',
                       'Liên hệ & nguồn',
@@ -391,7 +391,7 @@ export function LeadListAndKanbanView({
                       </div>
                     )}
                   </th>
-                  <th scope="col" className="py-2.5 px-2.5 w-[15%] relative">
+                  <th scope="col" className="py-3 px-2.5 w-[15%] bg-white/95 border-y border-slate-200 relative">
                     {renderColHeaderBtn(
                       'product',
                       'Sản phẩm',
@@ -447,7 +447,7 @@ export function LeadListAndKanbanView({
                       </div>
                     )}
                   </th>
-                  <th scope="col" className="py-2.5 px-2.5 w-[16%] relative">
+                  <th scope="col" className="py-3 px-2.5 w-[16%] bg-white/95 border-y border-slate-200 relative">
                     {renderColHeaderBtn(
                       'status',
                       'Trạng thái / lịch theo dõi',
@@ -494,7 +494,7 @@ export function LeadListAndKanbanView({
                       </div>
                     )}
                   </th>
-                  <th scope="col" className="py-2.5 px-2.5 w-[13%] relative">
+                  <th scope="col" className="py-3 px-2.5 w-[13%] bg-white/95 border-y border-slate-200 relative">
                     {renderColHeaderBtn(
                       'sales',
                       'Sales phụ trách',
@@ -559,7 +559,7 @@ export function LeadListAndKanbanView({
                       </div>
                     )}
                   </th>
-                  <th scope="col" className="py-2.5 px-2 w-[92px] relative">
+                  <th scope="col" className="py-3 px-2 w-[92px] bg-white/95 border-y border-slate-200 relative">
                     {renderColHeaderBtn(
                       'date',
                       'Ngày nhận',
@@ -599,15 +599,15 @@ export function LeadListAndKanbanView({
                       </div>
                     )}
                   </th>
-                  <th scope="col" className="py-2.5 px-3 text-right w-[128px]">Liên hệ</th>
+                  <th scope="col" className="py-3 px-3 text-right w-[128px] bg-white/95 border-y border-r border-slate-200 rounded-r-xl">Liên hệ</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200/80">
+              <tbody>
                 {paginatedLeads.length === 0 ? (
                   <tr>
                     <td
                       colSpan={7}
-                      className="py-12 px-4 text-center text-slate-500 text-sm"
+                      className="py-12 px-4 text-center text-slate-500 text-sm bg-white rounded-xl border border-slate-200"
                     >
                       Không có hồ sơ Lead nào khớp bộ lọc đang chọn.
                     </td>
@@ -710,10 +710,10 @@ export function LeadListAndKanbanView({
                       <tr
                         key={lead.id}
                         onClick={() => onOpenLeadDetail(lead.id)}
-                        className={`group cursor-pointer transition-colors min-h-[84px] hover:bg-blue-50/45 ${STATUS_ROW_ACCENTS[lead.pipelineStatus]}`}
+                        className="group cursor-pointer transition-all shadow-[0_1px_3px_rgba(15,23,42,0.07)] hover:shadow-md rounded-xl"
                       >
                         {/* Cột 1: Khách hàng / dự án + dấu hiệu Nghi trùng / Quay lại ngay tại tên khách & mã gọn */}
-                        <th scope="row" className={`sticky start-0 z-[1] bg-white group-hover:bg-blue-50/45 py-4 px-3.5 align-middle font-normal ${STATUS_ROW_ACCENTS[lead.pipelineStatus]}`}>
+                        <th scope="row" className={`sticky start-0 z-[1] bg-white group-hover:bg-blue-50/50 border-y border-slate-200/90 rounded-l-xl py-4 px-3.5 align-middle font-normal ${STATUS_ROW_ACCENTS[lead.pipelineStatus].replace('border-l-2', 'border-l-4')}`}>
                           <div className="space-y-1.5">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <button
@@ -759,7 +759,7 @@ export function LeadListAndKanbanView({
                         </th>
 
                         {/* Cột 2: Liên hệ & Nguồn gộp gọn (SĐT + Web toantrung.com.vn / bangled.vn / Zalo / SĐT...) */}
-                        <td className="py-4 px-3 align-middle">
+                        <td className="py-4 px-3 align-middle bg-white group-hover:bg-blue-50/50 border-y border-slate-200/90">
                           <div className="space-y-1">
                           <div className="font-semibold text-slate-900 tabular-nums whitespace-nowrap">
                             {lead.phone}
@@ -779,7 +779,7 @@ export function LeadListAndKanbanView({
                         </td>
 
                         {/* Cột 3: Sản phẩm ("Chưa phân loại" thay câu dài lặp) */}
-                        <td className="py-4 px-3 align-middle">
+                        <td className="py-4 px-3 align-middle bg-white group-hover:bg-blue-50/50 border-y border-slate-200/90">
                           {primaryProduct ? (
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="px-2.5 py-1 rounded-md bg-blue-50 text-[#1E3A8A] border border-blue-200/80 text-xs font-medium truncate max-w-full">
@@ -799,7 +799,7 @@ export function LeadListAndKanbanView({
                         </td>
 
                         {/* Cột 4: Trạng thái / lịch theo dõi */}
-                        <td className="py-4 px-3 align-middle">
+                        <td className="py-4 px-3 align-middle bg-white group-hover:bg-blue-50/50 border-y border-slate-200/90">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span
                               className={`inline-flex items-center whitespace-nowrap min-h-6 px-2.5 py-0.5 rounded-full border text-xs ${STATUS_BADGE_STYLES[lead.pipelineStatus]}`}
@@ -819,7 +819,7 @@ export function LeadListAndKanbanView({
                         </td>
 
                         {/* Cột 5: Sales phụ trách */}
-                        <td className="py-4 px-3 align-middle">
+                        <td className="py-4 px-3 align-middle bg-white group-hover:bg-blue-50/50 border-y border-slate-200/90">
                           <div className="text-xs font-semibold text-slate-900 truncate max-w-full">
                             {lead.assignedSalesName || 'Chưa phân bổ'}
                           </div>
@@ -839,7 +839,7 @@ export function LeadListAndKanbanView({
                         </td>
 
                         {/* Cột 6: Ngày nhận */}
-                        <td className="py-4 px-2.5 align-middle whitespace-nowrap tabular-nums">
+                        <td className="py-4 px-2.5 align-middle whitespace-nowrap tabular-nums bg-white group-hover:bg-blue-50/50 border-y border-slate-200/90">
                           <div className="text-xs font-medium text-slate-800">
                             {receivedDateObj.toLocaleDateString('vi-VN')}
                           </div>
@@ -853,7 +853,7 @@ export function LeadListAndKanbanView({
 
                         {/* Cột 7: Liên hệ nhanh */}
                         <td
-                          className="py-4 px-3 align-middle text-right whitespace-nowrap"
+                          className="py-4 px-3 align-middle text-right whitespace-nowrap bg-white group-hover:bg-blue-50/50 border-y border-r border-slate-200/90 rounded-r-xl"
                           onClick={(e) => e.stopPropagation()}
                         >
                           {!lead.isAnonymized && cleanDigits.length >= 9 ? (

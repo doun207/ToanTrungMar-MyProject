@@ -262,18 +262,42 @@ export function LeadDetailInfoTab({
                   <option value="Hồ sơ Đấu thầu">Hồ sơ Đấu thầu</option>
                 </select>
               </div>
-              <div className="md:col-span-2">
-                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
-                  Từ Website nào đổ vào (Ads / GA4)
+              <div className="md:col-span-2 space-y-2">
+                <label className="block text-[13px] font-medium text-slate-700">
+                  Từ Website nào đổ vào (GA4 / Quảng cáo / Click liên hệ)
                 </label>
                 <input
                   type="text"
                   list="lead-detail-website-presets"
                   value={editSourceWebsite}
                   onChange={(e) => setEditSourceWebsite(e.target.value)}
-                  placeholder="Chọn hoặc tự nhập domain (VD: bangled.vn)..."
+                  placeholder="Chọn bên dưới hoặc nhập domain web (VD: bangled.vn)..."
                   className="w-full h-10 px-3.5 rounded-lg border border-slate-200 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                 />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    'toantrung.com.vn',
+                    'bangled.vn',
+                    'manhinhled.net.vn',
+                    'bangdientu.com.vn',
+                  ].map((domain) => {
+                    const active = editSourceWebsite.trim().toLowerCase() === domain;
+                    return (
+                      <button
+                        key={domain}
+                        type="button"
+                        onClick={() => setEditSourceWebsite(active ? '' : domain)}
+                        className={`h-7 px-2.5 rounded-full border text-xs font-semibold transition ${
+                          active
+                            ? 'bg-[#1E3A8A] border-[#1E3A8A] text-white'
+                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-blue-50 hover:border-blue-300'
+                        }`}
+                      >
+                        {domain}
+                      </button>
+                    );
+                  })}
+                </div>
                 <datalist id="lead-detail-website-presets">
                   <option value="toantrung.com.vn" />
                   <option value="bangled.vn" />

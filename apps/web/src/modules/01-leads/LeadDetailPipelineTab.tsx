@@ -387,25 +387,25 @@ export function LeadDetailPipelineTab({
               {/* Cảnh báo nghi dò giá */}
               <form
                 onSubmit={(e) => void onCreatePriceAlert(e)}
-                className="space-y-1.5"
+                className="space-y-2"
               >
                 <label className="text-xs font-bold text-orange-900 flex items-center gap-1.5">
-                  <AlertTriangle className="w-3.5 h-3.5 text-orange-600" />
+                  <AlertTriangle className="w-3.5 h-3.5 text-orange-600 shrink-0" />
                   <span>Cảnh báo nghi dò giá</span>
                 </label>
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <div className="flex flex-col gap-2">
                   <input
                     type="text"
                     required
                     value={priceCheckReason}
                     onChange={(e) => setPriceCheckReason(e.target.value)}
                     placeholder="Căn cứ xác định đối thủ khảo giá..."
-                    className="flex-1 h-9 px-3 rounded-xl border border-orange-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-orange-500"
+                    className="w-full min-w-0 h-9 px-3 rounded-xl border border-orange-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-orange-500"
                   />
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="h-9 px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shrink-0 shadow-2xs transition"
+                    className="w-full sm:w-auto sm:self-end h-9 px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shrink-0 shadow-2xs transition"
                   >
                     Phát cảnh báo
                   </button>
@@ -415,19 +415,19 @@ export function LeadDetailPipelineTab({
               {/* Đánh dấu Spam */}
               <form
                 onSubmit={(e) => void onMarkSpam(e)}
-                className="space-y-1.5 pt-2 border-t border-orange-200/60"
+                className="space-y-2 pt-2.5 border-t border-orange-200/60"
               >
                 <label className="text-xs font-bold text-orange-900 flex items-center gap-1.5">
-                  <Ban className="w-3.5 h-3.5 text-orange-600" />
+                  <Ban className="w-3.5 h-3.5 text-orange-600 shrink-0" />
                   <span>Đánh dấu Spam</span>
                 </label>
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <div className="flex flex-col gap-2">
                   <select
                     value={spamReason}
                     onChange={(e) =>
                       setSpamReason(e.target.value as (typeof SPAM_REASONS)[number])
                     }
-                    className="flex-1 h-9 px-3 rounded-xl border border-orange-200 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-orange-500"
+                    className="w-full min-w-0 h-9 px-3 rounded-xl border border-orange-200 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-orange-500"
                   >
                     {SPAM_REASONS.map((r) => (
                       <option key={r} value={r}>
@@ -438,7 +438,7 @@ export function LeadDetailPipelineTab({
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="h-9 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shrink-0 shadow-2xs transition"
+                    className="w-full sm:w-auto sm:self-end h-9 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shrink-0 shadow-2xs transition"
                   >
                     Gắn cờ Spam
                   </button>

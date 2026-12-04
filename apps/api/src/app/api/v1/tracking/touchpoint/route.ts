@@ -1,8 +1,28 @@
 import { TrackingTouchpointSchema } from '@toantrung/contracts';
 import { getConfiguredWebhookSecret } from '../../../../../core/config';
 import { checkRateLimit, getClientIp, jsonError, jsonSuccess, safeSecretEquals } from '../../../../../core/http';
+import { requirePermissionSession } from '../../../../../core/permissions';
 import { bumpDomainRevisions } from '../../../../../core/cache/server-data-cache';
-import { recordTrackingTouchpoint } from '../../../../../modules/02-tracking-sync/service';
+import {
+  listRecentTouchpointSuggestions,
+  recordTrackingTouchpoint,
+} from '../../../../../modules/02-tracking-sync/service';
+
+export async function GET(req: Request) {
+  const auth = await requirePermissionSession(req, 'LEAD_CREATE');
+  if (!auth.ok) return auth.response;
+
+  try {
+    const data = await listRecentTouchpointSuggestions();
+    return jsonSuccess(data);
+  } catch (err) {
+    return jsonError(
+      'TOUCHPOINT_SUGGESTIONS_FAILED',
+      err instanceof Error ? err.message : 'Không thể tải gợi ý hành vi từ GA4 / Tracking.',
+      500,
+    );
+  }
+}
 
 export async function POST(req: Request) {
   try {

@@ -402,6 +402,18 @@ export function ManualLeadModal({
   const [selectedSource, setSelectedSource] = useState<string>('SĐT / Hotline');
   const [websiteSelect, setWebsiteSelect] = useState<string>('');
   const [customWebsiteInput, setCustomWebsiteInput] = useState<string>('');
+  const [sourceConfidence, setSourceConfidence] = useState<
+    'ga4_matched' | 'customer_reported' | 'unknown'
+  >('customer_reported');
+  const [ga4Suggestions, setGa4Suggestions] = useState<
+    Array<{
+      sourceWebsite: string;
+      eventType: 'contact_click' | 'form_submit_success' | 'product_view';
+      pageUrl: string | null;
+      occurredAt: string;
+      minutesAgo: number;
+    }>
+  >([]);
   const [province, setProvince] = useState<string>('TP. Hồ Chí Minh');
   const [district, setDistrict] = useState<string>('');
   const [ward, setWard] = useState<string>('');
@@ -473,12 +485,36 @@ export function ManualLeadModal({
       setSelectedSource('SĐT / Hotline');
       setWebsiteSelect('');
       setCustomWebsiteInput('');
+      setSourceConfidence('customer_reported');
       setTickReassign(false);
       setReassignSalesId('');
       setReassignCustomReason('');
       setTickSuspect(false);
       setSuspectReason('');
+      return;
     }
+
+    let active = true;
+    apiRequest<{
+      suggestions?: Array<{
+        sourceWebsite: string;
+        eventType: 'contact_click' | 'form_submit_success' | 'product_view';
+        pageUrl: string | null;
+        occurredAt: string;
+        minutesAgo: number;
+      }>;
+    }>('/api/v1/tracking/touchpoint')
+      .then((res) => {
+        if (!active) return;
+        setGa4Suggestions(Array.isArray(res?.suggestions) ? res.suggestions : []);
+      })
+      .catch(() => {
+        // Bỏ qua nếu chưa có dữ liệu GA4 touchpoint
+      });
+
+    return () => {
+      active = false;
+    };
   }, [open]);
 
   const liveMatches = useMemo(() => {
@@ -577,6 +613,15 @@ export function ManualLeadModal({
       websiteSelect === '__custom__'
         ? customWebsiteInput.trim() || undefined
         : websiteSelect.trim() || matchedSource.sourceWebsite || undefined;
+    const confidenceTag =
+      sourceConfidence === 'ga4_matched'
+        ? 'GA4 khớp hành vi'
+        : sourceConfidence === 'customer_reported'
+          ? 'Khách tự báo'
+          : '';
+    const resolvedSelfReportedSource = confidenceTag
+      ? `${matchedSource.label} · ${confidenceTag}`
+      : matchedSource.label;
     const effectiveReassignReason = reassignCustomReason.trim();
 
     const rawPayload = {
@@ -587,7 +632,7 @@ export function ManualLeadModal({
       projectName,
       email,
       sourceWebsite: resolvedWebsite,
-      selfReportedSource: matchedSource.label,
+      selfReportedSource: resolvedSelfReportedSource,
       contactedAt,
       areaType: inferAreaTypeFromProvince(province),
       hcmDistrict: composeLeadDistrictField(ward, district) || undefined,
@@ -648,7 +693,7 @@ export function ManualLeadModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4">
-      <div className="bg-white w-full sm:max-w-3xl lg:max-w-4xl max-h-[92vh] rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200/80 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200">
+      <div className="bg-white w-full sm:max-w-4xl lg:max-w-[1020px] max-h-[94vh] rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200/80 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200">
         {/* Fixed Header */}
         <div className="px-6 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -1094,56 +1139,176 @@ export function ManualLeadModal({
                 />
               </div>
 
-              <div>
-                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
-                  Nguồn dự án *
-                </label>
-                <select
-                  value={selectedSource}
-                  onChange={(e) => {
-                    const nextVal = e.target.value;
-                    setSelectedSource(nextVal);
-                    const matched = UNIFIED_LEAD_SOURCES.find((s) => s.label === nextVal);
-                    if (matched?.sourceWebsite) {
-                      setWebsiteSelect(matched.sourceWebsite);
-                    }
-                  }}
-                  className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-                >
-                  {UNIFIED_LEAD_SOURCES.map((src) => (
-                    <option key={src.label} value={src.label}>
-                      {src.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <div className="md:col-span-2 p-4 rounded-xl bg-blue-50/40 border border-blue-200/80 space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[13px] font-bold text-[#1E3A8A] block">
+                      Nguồn khách hàng &amp; Hành vi liên hệ (Đối chiếu GA4) *
+                    </span>
+                    <span className="text-[11px] text-slate-600">
+                      Gắn nhanh kênh khách liên hệ và website khách đã bấm nút Gọi / Zalo / Form để báo cáo GA4 nhận diện chuẩn ~70–80%.
+                    </span>
+                  </div>
 
-              <div className="md:col-span-2">
-                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
-                  Từ Website nào đổ vào (Ads / GA4)
-                </label>
-                <select
-                  aria-label="Chọn Website nguồn Ads/GA4"
-                  value={websiteSelect}
-                  onChange={(e) => setWebsiteSelect(e.target.value)}
-                  className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-                >
-                  <option value="">-- Chưa xác định / Trực tiếp --</option>
-                  <option value="toantrung.com.vn">toantrung.com.vn</option>
-                  <option value="bangled.vn">bangled.vn</option>
-                  <option value="manhinhled.net.vn">manhinhled.net.vn</option>
-                  <option value="bangdientu.com.vn">bangdientu.com.vn</option>
-                  <option value="__custom__">Tự nhập tên web khác (Ads/GA4)...</option>
-                </select>
-                {websiteSelect === '__custom__' && (
-                  <input
-                    type="text"
-                    value={customWebsiteInput}
-                    onChange={(e) => setCustomWebsiteInput(e.target.value)}
-                    placeholder="Nhập domain web (VD: manhinhledgiare.vn)..."
-                    className="mt-2 w-full h-10 px-3.5 rounded-lg border border-blue-300 bg-blue-50/40 focus:bg-white text-sm font-medium text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
-                  />
-                )}
+                  <div className="inline-flex rounded-lg border border-blue-200 bg-white p-0.5 text-[11px] font-semibold">
+                    {(
+                      [
+                        { id: 'ga4_matched', label: 'GA4 khớp hành vi' },
+                        { id: 'customer_reported', label: 'Khách tự báo' },
+                        { id: 'unknown', label: 'Chưa rõ' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setSourceConfidence(opt.id)}
+                        className={`px-2.5 py-1 rounded-md transition ${
+                          sourceConfidence === opt.id
+                            ? 'bg-[#1E3A8A] text-white shadow-2xs'
+                            : 'text-slate-600 hover:bg-slate-100'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Lớp 1: Hành vi / Kênh khách liên hệ */}
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    1. Kênh / Hành vi khách liên hệ *
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { value: 'SĐT / Hotline', short: 'Gọi Hotline' },
+                      { value: 'Zalo', short: 'Nhắn Zalo' },
+                      { value: 'Website Toàn Trung (toantrung.com.vn)', short: 'Điền Form Web' },
+                      { value: 'Google Ads', short: 'Google Ads' },
+                      { value: 'Fanpage Facebook', short: 'Fanpage Facebook' },
+                      { value: 'Email Dự án', short: 'Email Dự án' },
+                      { value: 'Khách cũ / Giới thiệu', short: 'Khách cũ / Giới thiệu' },
+                      { value: 'Hồ sơ Đấu thầu', short: 'Hồ sơ Đấu thầu' },
+                    ].map((src) => {
+                      const active = selectedSource === src.value;
+                      return (
+                        <button
+                          key={src.value}
+                          type="button"
+                          onClick={() => {
+                            setSelectedSource(src.value);
+                            const matched = UNIFIED_LEAD_SOURCES.find((s) => s.label === src.value);
+                            if (matched?.sourceWebsite) {
+                              setWebsiteSelect(matched.sourceWebsite);
+                            } else if (src.value === 'Fanpage Facebook') {
+                              setWebsiteSelect('facebook.com');
+                            }
+                          }}
+                          className={`h-8 px-3 rounded-lg border text-xs font-semibold transition ${
+                            active
+                              ? 'bg-[#1E3A8A] border-[#1E3A8A] text-white shadow-2xs'
+                              : 'bg-white border-slate-200 text-slate-700 hover:border-blue-300 hover:bg-blue-50/50'
+                          }`}
+                        >
+                          {src.short}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Lớp 2: Website / Nền tảng khách truy cập trước khi gọi / nhắn / gửi form */}
+                <div className="space-y-2 pt-2 border-t border-blue-200/60">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    2. Khách đi từ Website / Nền tảng nào? (Chọn nhanh từ GA4 hoặc chọn tay)
+                  </label>
+
+                  {ga4Suggestions.length > 0 && (
+                    <div className="p-2.5 rounded-lg bg-emerald-50/90 border border-emerald-200 space-y-1.5">
+                      <span className="text-[11px] font-bold text-emerald-900 block">
+                        ⚡ GA4 vừa ghi nhận lượt click gọi / Zalo / form gần đây:
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {ga4Suggestions.map((sg) => {
+                          const active =
+                            websiteSelect.trim().toLowerCase() === sg.sourceWebsite.toLowerCase();
+                          const actionText =
+                            sg.eventType === 'form_submit_success'
+                              ? 'Gửi form'
+                              : 'Click liên hệ';
+                          return (
+                            <button
+                              key={`${sg.sourceWebsite}-${sg.occurredAt}`}
+                              type="button"
+                              onClick={() => {
+                                setWebsiteSelect(sg.sourceWebsite);
+                                setSourceConfidence('ga4_matched');
+                              }}
+                              title={sg.pageUrl || sg.sourceWebsite}
+                              className={`h-7 px-2.5 rounded-md border text-[11px] font-bold inline-flex items-center gap-1 transition ${
+                                active
+                                  ? 'bg-emerald-700 border-emerald-700 text-white'
+                                  : 'bg-white border-emerald-300 text-emerald-900 hover:bg-emerald-100'
+                              }`}
+                            >
+                              <span>{sg.sourceWebsite}</span>
+                              <span className="opacity-80 font-normal">
+                                ({actionText} · {sg.minutesAgo}p trước)
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { value: 'toantrung.com.vn', label: 'toantrung.com.vn' },
+                      { value: 'bangled.vn', label: 'bangled.vn' },
+                      { value: 'manhinhled.net.vn', label: 'manhinhled.net.vn' },
+                      { value: 'bangdientu.com.vn', label: 'bangdientu.com.vn' },
+                      { value: 'facebook.com', label: 'Facebook / Fanpage' },
+                      { value: '', label: 'Chưa rõ web' },
+                      { value: '__custom__', label: '+ Web khác...' },
+                    ].map((opt) => {
+                      const active = websiteSelect === opt.value;
+                      return (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          onClick={() => {
+                            setWebsiteSelect(opt.value);
+                            if (opt.value && opt.value !== '__custom__') {
+                              setSourceConfidence((prev) =>
+                                prev === 'unknown' ? 'ga4_matched' : prev,
+                              );
+                            } else if (!opt.value) {
+                              setSourceConfidence('unknown');
+                            }
+                          }}
+                          className={`h-8 px-3 rounded-full border text-xs font-semibold transition ${
+                            active
+                              ? 'bg-[#0F275C] border-[#0F275C] text-white shadow-2xs'
+                              : 'bg-white border-slate-200 text-slate-700 hover:border-blue-300 hover:bg-blue-50/40'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {websiteSelect === '__custom__' && (
+                    <input
+                      type="text"
+                      value={customWebsiteInput}
+                      onChange={(e) => setCustomWebsiteInput(e.target.value)}
+                      placeholder="Nhập domain web khác (VD: manhinhledgiare.vn)..."
+                      className="w-full h-10 px-3.5 rounded-lg border border-blue-300 bg-white text-sm font-medium text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
+                    />
+                  )}
+                </div>
               </div>
 
               {/* Row 3: Địa chỉ hành chính (Tỉnh/TP, Quận/Huyện, Phường/Xã, Thôn/Số nhà) - Hỗ trợ tên cũ & mới */}
