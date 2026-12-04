@@ -458,7 +458,7 @@ export default function DashboardPage() {
   const maxSalesLeads = Math.max(1, ...salesRows.map((s) => s.totalLeads));
 
   return (
-    <div className="max-w-[1600px] mx-auto space-y-4">
+    <div className="max-w-[1600px] mx-auto space-y-3">
       {/* ===================================================================== */}
       {/* THANH CÔNG CỤ GỌN (Lọc ngày + Thao tác nhanh, bỏ khung chào thừa)     */}
       {/* ===================================================================== */}
@@ -744,7 +744,7 @@ export default function DashboardPage() {
       {/* ===================================================================== */}
       {/* TẦNG 2: KHÔNG GIAN CÁ NHÂN — BENTO 8 / 4 (Gọn gàng, tinh tế)          */}
       {/* ===================================================================== */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
         {/* TRÁI (8/12): Trung tâm Bàn giao Lead 2 chiều dạng Tab gọn */}
         <section
           aria-labelledby="personal-handover-heading"
@@ -1135,7 +1135,7 @@ export default function DashboardPage() {
       {/* ===================================================================== */}
       {/* TẦNG 3A: BIỂU ĐỒ TƯƠNG TÁC + PHỄU CHUYỂN ĐỔI (12/12)                  */}
       {/* ===================================================================== */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
         {/* Biểu đồ Lead theo ngày có hover tooltip + Thanh phễu chuyển đổi */}
         <section
           aria-labelledby="analytics-trend-heading"

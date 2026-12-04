@@ -284,9 +284,9 @@ export function SalesActivityWorkspace() {
   const kpis = data?.kpis;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* HEADER & FILTERS */}
-      <section className="rounded-2xl bg-white border border-slate-200/75 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <section className="rounded-2xl bg-white border border-slate-200/75 p-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
         <div className="flex items-start gap-3">
           <span className="w-10 h-10 rounded-xl bg-[#EEF2FF] text-[#1E3A8A] grid place-items-center shrink-0">
             <UserCheck className="w-5 h-5" />
@@ -446,7 +446,7 @@ export function SalesActivityWorkspace() {
       </div>
 
       {/* CHARTS ROW */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
         {/* LEFT: Bar chart by Sales */}
         <section className="xl:col-span-7 rounded-2xl bg-white border border-slate-200/75 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col justify-between">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">

@@ -281,9 +281,9 @@ export function GoogleAdsDateRangePicker({
   const [endInputText, setEndInputText] = useState('');
   const [nDaysToday, setNDaysToday] = useState(30);
   const [nDaysYesterday, setNDaysYesterday] = useState(30);
-  const [viewBaseYm, setViewBaseYm] = useState<{ year: number; month: number }>(() => {
+  const [viewYm, setViewYm] = useState<{ year: number; month: number }>(() => {
     const [y, m] = todayStr.split('-').map(Number);
-    return shiftYearMonth(y, m, -2);
+    return { year: y, month: m };
   });
 
   // Drag & 2-Click Selection state
@@ -294,7 +294,6 @@ export function GoogleAdsDateRangePicker({
   const dragAnchorRef = useRef<string | null>(null);
   const didDragMoveRef = useRef(false);
   const stageAtMouseDownRef = useRef<'start' | 'end'>('start');
-  const scrollPaneRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
   const syncDraftFromProps = useCallback(() => {
@@ -308,7 +307,7 @@ export function GoogleAdsDateRangePicker({
     setEndInputText(cur.menuKey === 'ALL_TIME' && allowAll ? '' : formatDisplayDate(e));
     const refEnd = e || todayStr;
     const [y, m] = refEnd.split('-').map(Number);
-    setViewBaseYm(shiftYearMonth(y, m, -2));
+    setViewYm({ year: y, month: m });
     setClickStage('start');
     setHoverDate(null);
   }, [allowAll, resolveCurrentRange, todayStr]);
@@ -318,9 +317,6 @@ export function GoogleAdsDateRangePicker({
       setPopoverShiftX(0);
       syncDraftFromProps();
       requestAnimationFrame(() => {
-        if (scrollPaneRef.current) {
-          scrollPaneRef.current.scrollTop = scrollPaneRef.current.scrollHeight;
-        }
         if (dialogRef.current && typeof window !== 'undefined') {
           const rect = dialogRef.current.getBoundingClientRect();
           const pad = 12;
@@ -353,14 +349,7 @@ export function GoogleAdsDateRangePicker({
     return () => window.removeEventListener('mouseup', onGlobalMouseUp);
   }, []);
 
-  const months = useMemo(() => {
-    const list: MonthGrid[] = [];
-    for (let i = 0; i < 3; i++) {
-      const ym = shiftYearMonth(viewBaseYm.year, viewBaseYm.month, i);
-      list.push(buildMonthGrid(ym.year, ym.month));
-    }
-    return list;
-  }, [viewBaseYm]);
+  const activeMonth = useMemo(() => buildMonthGrid(viewYm.year, viewYm.month), [viewYm]);
 
   const monthSelectOptions = useMemo(() => {
     const opts: Array<{ year: number; month: number; label: string; value: string }> = [];
@@ -400,12 +389,7 @@ export function GoogleAdsDateRangePicker({
     setEndInputText(r.to ? formatDisplayDate(r.to) : '');
     if (r.to) {
       const [y, m] = r.to.split('-').map(Number);
-      setViewBaseYm(shiftYearMonth(y, m, -2));
-      requestAnimationFrame(() => {
-        if (scrollPaneRef.current) {
-          scrollPaneRef.current.scrollTop = scrollPaneRef.current.scrollHeight;
-        }
-      });
+      setViewYm({ year: y, month: m });
     }
     if (autoApply) {
       onApply({ preset: r.outPreset, from: r.from, to: r.to });
@@ -515,7 +499,7 @@ export function GoogleAdsDateRangePicker({
     );
   }, [allowAll, draftEnd, draftStart, menuKey]);
 
-  const focusYmValue = `${months[2]?.year || viewBaseYm.year}-${String(months[2]?.month || viewBaseYm.month).padStart(2, '0')}`;
+  const focusYmValue = `${viewYm.year}-${String(viewYm.month).padStart(2, '0')}`;
   const currentStepDays =
     currentInfo.menuKey !== 'ALL_TIME' && currentInfo.startDate && currentInfo.endDate
       ? Math.max(1, countInclusiveDays(currentInfo.startDate, currentInfo.endDate))
@@ -615,7 +599,7 @@ export function GoogleAdsDateRangePicker({
             style={popoverShiftX ? { transform: `translateX(${popoverShiftX}px)` } : undefined}
             className={`absolute ${
               align === 'left' ? 'left-0' : 'right-0'
-            } mt-2 z-50 w-[min(calc(100vw-24px),540px)] bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden text-xs text-slate-700`}
+            } mt-1.5 z-50 w-[min(calc(100vw-24px),480px)] bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden text-xs text-slate-700`}
           >
             <div className="flex flex-col sm:flex-row">
               {/* Cột trái: Presets ngày gọn nhất quán toàn hệ thống */}
@@ -724,19 +708,15 @@ export function GoogleAdsDateRangePicker({
                   </div>
                 </div>
 
-                {/* Thanh điều hướng Tháng + < > */}
-                <div className="px-3 py-2 flex items-center justify-between">
+                {/* Thanh điều hướng 1 tháng + < > (chọn rộng hơn qua Tuỳ chọn hoặc đổi tháng) */}
+                <div className="px-3 py-1.5 flex items-center justify-between">
                   <select
                     aria-label="Chọn tháng hiển thị"
                     value={focusYmValue}
                     onChange={(e) => {
                       const [y, m] = e.target.value.split('-').map(Number);
-                      setViewBaseYm(shiftYearMonth(y, m, -2));
-                      requestAnimationFrame(() => {
-                        if (scrollPaneRef.current) {
-                          scrollPaneRef.current.scrollTop = scrollPaneRef.current.scrollHeight;
-                        }
-                      });
+                      setMenuKey('CUSTOM');
+                      setViewYm({ year: y, month: m });
                     }}
                     className="text-xs font-bold text-slate-700 bg-transparent border border-transparent hover:border-slate-200 rounded-md px-1.5 py-1 cursor-pointer focus:outline-none"
                   >
@@ -751,7 +731,10 @@ export function GoogleAdsDateRangePicker({
                     <button
                       type="button"
                       aria-label="Tháng trước"
-                      onClick={() => setViewBaseYm((prev) => shiftYearMonth(prev.year, prev.month, -1))}
+                      onClick={() => {
+                        setMenuKey('CUSTOM');
+                        setViewYm((prev) => shiftYearMonth(prev.year, prev.month, -1));
+                      }}
                       className="w-7 h-7 rounded-full hover:bg-slate-100 grid place-items-center text-slate-600"
                     >
                       <ChevronLeft className="w-4 h-4" />
@@ -761,10 +744,10 @@ export function GoogleAdsDateRangePicker({
                       aria-label="Tháng sau"
                       onClick={() => {
                         const [curY, curM] = todayStr.split('-').map(Number);
-                        const nextBase = shiftYearMonth(viewBaseYm.year, viewBaseYm.month, 1);
-                        const lastShown = shiftYearMonth(nextBase.year, nextBase.month, 2);
-                        if (lastShown.year * 12 + lastShown.month <= curY * 12 + curM) {
-                          setViewBaseYm(nextBase);
+                        const nextYm = shiftYearMonth(viewYm.year, viewYm.month, 1);
+                        if (nextYm.year * 12 + nextYm.month <= curY * 12 + curM) {
+                          setMenuKey('CUSTOM');
+                          setViewYm(nextYm);
                         }
                       }}
                       className="w-7 h-7 rounded-full hover:bg-slate-100 grid place-items-center text-slate-600"
@@ -783,18 +766,16 @@ export function GoogleAdsDateRangePicker({
                   ))}
                 </div>
 
-                {/* Lịch cuộn 3 tháng liền kề — Hỗ trợ bấm kéo (Drag) hoặc chọn 2 đầu ngày */}
-                <div
-                  ref={scrollPaneRef}
-                  className="flex-1 min-h-[260px] max-h-[310px] overflow-y-auto px-3 py-2 space-y-3 select-none"
-                >
-                  {months.map((mg) => {
+                {/* Lịch 1 tháng gọn rõ ràng — Hỗ trợ kéo (Drag) hoặc bấm 2 ngày */}
+                <div className="px-3 py-2 select-none">
+                  {(() => {
+                    const mg = activeMonth;
                     const rows: Array<Array<{ ymd: string; day: number } | null>> = [];
                     for (let i = 0; i < mg.cells.length; i += 7) {
                       rows.push(mg.cells.slice(i, i + 7));
                     }
                     return (
-                      <div key={mg.key} className="space-y-1">
+                      <div key={mg.key} className="space-y-0.5">
                         {rows.map((week, wIdx) => (
                           <div key={`${mg.key}-w-${wIdx}`} className="grid grid-cols-7 items-center">
                             {week.map((cell, cIdx) => {
@@ -811,7 +792,6 @@ export function GoogleAdsDateRangePicker({
                                   cell.ymd >= activeVisualRange.s &&
                                   cell.ymd <= activeVisualRange.e,
                               );
-                              const isFirstOfMonth = cell.day === 1;
 
                               return (
                                 <div
@@ -826,11 +806,6 @@ export function GoogleAdsDateRangePicker({
                                       : ''
                                   }`}
                                 >
-                                  {isFirstOfMonth && cIdx <= 4 && (
-                                    <span className="sr-only">
-                                      {MONTH_SHORT_VI[mg.month - 1]} {mg.year}
-                                    </span>
-                                  )}
                                   <button
                                     type="button"
                                     disabled={isFuture}
@@ -859,14 +834,9 @@ export function GoogleAdsDateRangePicker({
                             })}
                           </div>
                         ))}
-                        <div className="flex items-center justify-between pt-0.5 px-1 text-[10px] font-bold text-slate-400">
-                          <span>
-                            {MONTH_SHORT_VI[mg.month - 1]} {mg.year}
-                          </span>
-                        </div>
                       </div>
                     );
-                  })}
+                  })()}
                 </div>
 
                 {/* Chân hộp lịch: tóm tắt số ngày + Huỷ / Áp dụng */}

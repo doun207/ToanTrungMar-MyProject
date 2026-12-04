@@ -13,7 +13,6 @@ import {
   Globe,
   KeyRound,
   RefreshCw,
-  Search,
   Sparkles,
   Wrench,
   X,
@@ -25,6 +24,7 @@ import type {
   M03WpSiteConfigDto,
 } from '@toantrung/contracts';
 import { apiRequest } from '@/core/http/client';
+import { ExcelGoogleSheetMenuButton } from '@/components/common/ExcelGoogleSheetMenuButton';
 import { MktSpreadsheetCalcBar, useMktExcelSelection } from '@/components/common/MktSpreadsheetCalcBar';
 
 interface WpSiteAuditSectionProps {
@@ -461,9 +461,9 @@ export function WpSiteAuditSection({
   }, [data?.rows, siteFilter]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       {statusBanner && (
-        <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs text-emerald-900 flex items-center justify-between gap-2">
+        <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-900 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-medium">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>{statusBanner}</span>
@@ -475,7 +475,7 @@ export function WpSiteAuditSection({
       )}
 
       {errorBanner && (
-        <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs text-rose-800 flex items-center justify-between gap-2">
+        <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-800 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-medium">
             <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
             <span>{errorBanner}</span>
@@ -486,19 +486,19 @@ export function WpSiteAuditSection({
         </div>
       )}
 
-      {/* KPI tổng quan kiểm toán SEO 4 Website */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* KPI tổng quan kiểm toán SEO Website */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <button
           type="button"
           onClick={() => setIssueFilter('ALL')}
-          className={`text-left rounded-xl border p-3.5 transition ${
+          className={`text-left rounded-xl border p-3 transition ${
             issueFilter === 'ALL'
               ? 'border-[#1E3A8A] bg-blue-50/40 shadow-2xs'
               : 'border-slate-200 bg-white hover:bg-slate-50'
           }`}
         >
           <div className="text-[11px] font-semibold text-slate-500">Tổng URL đã đồng bộ</div>
-          <div className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
+          <div className="mt-0.5 text-xl font-extrabold text-slate-900 tabular-nums">
             {(summary?.totalUrls ?? 0).toLocaleString('vi-VN')}
           </div>
           <div className="mt-0.5 text-[11px] text-emerald-700 font-medium">
@@ -509,14 +509,14 @@ export function WpSiteAuditSection({
         <button
           type="button"
           onClick={() => setIssueFilter((cur) => (cur === 'MISSING_META' ? 'ALL' : 'MISSING_META'))}
-          className={`text-left rounded-xl border p-3.5 transition ${
+          className={`text-left rounded-xl border p-3 transition ${
             issueFilter === 'MISSING_META'
               ? 'border-rose-500 bg-rose-50/60 shadow-2xs'
               : 'border-slate-200 bg-white hover:bg-slate-50'
           }`}
         >
           <div className="text-[11px] font-semibold text-slate-500">Thiếu Meta Description</div>
-          <div className="mt-1 text-2xl font-extrabold text-rose-700 tabular-nums">
+          <div className="mt-0.5 text-xl font-extrabold text-rose-700 tabular-nums">
             {(summary?.missingMetaCount ?? 0).toLocaleString('vi-VN')}
           </div>
           <div className="mt-0.5 text-[11px] text-slate-500">Bấm để lọc danh sách cần bổ sung</div>
@@ -525,14 +525,14 @@ export function WpSiteAuditSection({
         <button
           type="button"
           onClick={() => setIssueFilter((cur) => (cur === 'LONG_TITLE' ? 'ALL' : 'LONG_TITLE'))}
-          className={`text-left rounded-xl border p-3.5 transition ${
+          className={`text-left rounded-xl border p-3 transition ${
             issueFilter === 'LONG_TITLE'
               ? 'border-amber-500 bg-amber-50/60 shadow-2xs'
               : 'border-slate-200 bg-white hover:bg-slate-50'
           }`}
         >
           <div className="text-[11px] font-semibold text-slate-500">SEO Title dài (&gt;60 ký tự)</div>
-          <div className="mt-1 text-2xl font-extrabold text-amber-700 tabular-nums">
+          <div className="mt-0.5 text-xl font-extrabold text-amber-700 tabular-nums">
             {(summary?.longTitleCount ?? 0).toLocaleString('vi-VN')}
           </div>
           <div className="mt-0.5 text-[11px] text-slate-500">
@@ -543,14 +543,14 @@ export function WpSiteAuditSection({
         <button
           type="button"
           onClick={() => setIssueFilter((cur) => (cur === 'HAS_GSC_TRAFFIC' ? 'ALL' : 'HAS_GSC_TRAFFIC'))}
-          className={`text-left rounded-xl border p-3.5 transition ${
+          className={`text-left rounded-xl border p-3 transition ${
             issueFilter === 'HAS_GSC_TRAFFIC'
               ? 'border-emerald-600 bg-emerald-50/50 shadow-2xs'
               : 'border-slate-200 bg-white hover:bg-slate-50'
           }`}
         >
           <div className="text-[11px] font-semibold text-slate-500">URL có Click Google (GSC)</div>
-          <div className="mt-1 text-2xl font-extrabold text-[#1E3A8A] tabular-nums">
+          <div className="mt-0.5 text-xl font-extrabold text-[#1E3A8A] tabular-nums">
             {(summary?.withGscTrafficCount ?? 0).toLocaleString('vi-VN')}
           </div>
           <div className="mt-0.5 text-[11px] text-slate-500">
@@ -559,51 +559,51 @@ export function WpSiteAuditSection({
         </button>
       </div>
 
-      {/* Trạng thái 3 Website + Thanh thao tác Quét không cần cài lên web */}
-      <section className="bg-white border border-slate-200 rounded-xl p-4 space-y-3 shadow-2xs">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">
-              Kiểm toán SEO 3 Website công ty (Sitemap + HTML Crawler + GSC 1-1)
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Quét trực tiếp không cần cài plugin lên 3 website (<code className="font-mono text-[11px] bg-slate-100 px-1 rounded">toantrung.com.vn</code>, <code className="font-mono text-[11px] bg-slate-100 px-1 rounded">bangled.vn</code>, <code className="font-mono text-[11px] bg-slate-100 px-1 rounded">manhinhled.net.vn</code>). Cột <code className="font-mono text-[11px] bg-slate-100 px-1 rounded">rank_math_focus_keyword</code> bị ẩn tạm thời vẫn giữ nguyên trên bảng để đối chiếu với Từ khóa Top GSC.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={`/api/v1/ads/wp-audit?export=xlsx&websiteId=${encodeURIComponent(siteFilter === 'ALL' ? 'all' : siteFilter)}&preset=${encodeURIComponent(scope.preset || '7D')}${scope.preset === 'CUSTOM' && scope.from && scope.to ? `&from=${encodeURIComponent(scope.from)}&to=${encodeURIComponent(scope.to)}` : ''}`}
-              className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
-            >
-              <Download className="w-3.5 h-3.5 text-[#1E3A8A]" />
-              <span>Xuất Excel</span>
-            </a>
+      {/* Thanh trạng thái 3 Website + thao tác gọn (đồng bộ nút Excel / Google Sheet) */}
+      <section className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-bold text-slate-700">
+            3 Website công ty (Sitemap + HTML + GSC 1-1)
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <ExcelGoogleSheetMenuButton
+              items={[
+                {
+                  id: 'export-wp-audit-xlsx',
+                  label: 'Xuất Excel 2 Tab (.xlsx)',
+                  kind: 'export_xlsx',
+                  href: `/api/v1/ads/wp-audit?export=xlsx&websiteId=${encodeURIComponent(siteFilter === 'ALL' ? 'all' : siteFilter)}&preset=${encodeURIComponent(scope.preset || '7D')}${scope.preset === 'CUSTOM' && scope.from && scope.to ? `&from=${encodeURIComponent(scope.from)}&to=${encodeURIComponent(scope.to)}` : ''}`,
+                },
+                ...(canEdit
+                  ? [
+                      {
+                        id: 'sync-gsheet-17col',
+                        label: 'Nạp Google Sheet (2 Tab)',
+                        kind: 'sync_gsheet' as const,
+                        onClick: () => setShowSheetBar((v) => !v),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
             {canEdit && (
               <>
-                <button
-                  type="button"
-                  onClick={() => setShowSheetBar((v) => !v)}
-                  className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
-                >
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
-                  <span>Nạp Google Sheet 17 cột</span>
-                </button>
                 <button
                   type="button"
                   onClick={() => {
                     setSetupTab('php');
                     setShowSetupModal(true);
                   }}
-                  className="h-8 px-3 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-xs font-semibold text-[#1E3A8A] inline-flex items-center gap-1.5"
+                  className="h-8 px-3 rounded-[10px] border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-xs font-semibold text-[#1E3A8A] inline-flex items-center gap-1.5"
                 >
                   <Code2 className="w-3.5 h-3.5" />
-                  <span>Cấu hình WPCode (khi cần)</span>
+                  <span>Cấu hình WPCode</span>
                 </button>
                 <button
                   type="button"
                   disabled={syncingAll}
                   onClick={() => void handleSyncAll()}
-                  className="h-8 px-3.5 rounded-lg bg-[#0B1D48] hover:bg-[#172D6E] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                  className="h-8 px-3.5 rounded-[10px] bg-[#0B1D48] hover:bg-[#172D6E] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${syncingAll ? 'animate-spin' : ''}`} />
                   <span>{syncingAll ? 'Đang quét 3 website...' : 'Quét 3 Website ngay'}</span>
@@ -761,95 +761,41 @@ export function WpSiteAuditSection({
               </span>
             </button>
           </div>
-          {data?.queryPageComparison && (
-            <span className="text-[11px] font-medium text-slate-500 pb-1.5">
-              {data.queryPageComparison.source === 'GSC_LIVE'
-                ? `GSC Live: ${data.queryPageComparison.currentLabel} vs ${data.queryPageComparison.previousLabel}`
-                : data.queryPageComparison.source === 'GSHEET_SAS'
-                  ? `Sheet SAS: ${data.queryPageComparison.currentLabel} vs ${data.queryPageComparison.previousLabel}`
-                  : 'Chưa có dữ liệu so sánh 2 kỳ GSC'}
+          <div className="flex flex-wrap items-center gap-2 pb-1.5">
+            {data?.queryPageComparison && (
+              <span className="text-[11px] font-medium text-slate-500">
+                {data.queryPageComparison.source === 'GSC_LIVE'
+                  ? `GSC Live: ${data.queryPageComparison.currentLabel} vs ${data.queryPageComparison.previousLabel}`
+                  : data.queryPageComparison.source === 'GSHEET_SAS'
+                    ? `Sheet SAS: ${data.queryPageComparison.currentLabel} vs ${data.queryPageComparison.previousLabel}`
+                    : 'Chưa có dữ liệu so sánh 2 kỳ GSC'}
+              </span>
+            )}
+            <span className="text-[11px] font-semibold text-slate-600 tabular-nums">
+              · {activeSheetTab === 'master'
+                ? `${pageRows.length}/${filteredRows.length} URL`
+                : `${sasPageRows.length}/${filteredSasRows.length} dòng`}
             </span>
-          )}
-        </div>
-
-        {/* Filters */}
-        <div className="px-4 py-2.5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={
-                  activeSheetTab === 'master'
-                    ? 'Tìm URL, tiêu đề, Focus Keyword, H1...'
-                    : 'Tìm Query GSC hoặc URL trang đích...'
-                }
-                className="h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 w-64 focus:outline-none focus:border-[#1E3A8A]"
-              />
-            </div>
-            <select
-              aria-label="Lọc Website"
-              value={siteFilter}
-              onChange={(e) => setSiteFilter(e.target.value)}
-              className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700"
-            >
-              <option value="ALL">Tất cả website</option>
-              {(data?.sites || []).map((s) => (
-                <option key={s.domain} value={s.domain}>
-                  {s.domain} ({s.totalItems})
-                </option>
-              ))}
-            </select>
-            {activeSheetTab === 'master' ? (
-              <>
-                <select
-                  aria-label="Lọc loại nội dung"
-                  value={postTypeFilter}
-                  onChange={(e) => setPostTypeFilter(e.target.value)}
-                  className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700"
-                >
-                  <option value="ALL">Mọi loại trang</option>
-                  <option value="bài viết">Bài viết (Posts)</option>
-                  <option value="sản phẩm">Sản phẩm (Products)</option>
-                  <option value="trang">Trang (Pages)</option>
-                </select>
-                <select
-                  aria-label="Lọc tình trạng SEO"
-                  value={issueFilter}
-                  onChange={(e) => setIssueFilter(e.target.value as AuditIssueFilter)}
-                  className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700"
-                >
-                  <option value="ALL">Mọi tình trạng SEO</option>
-                  <option value="MISSING_META">Thiếu Meta (0 ký tự)</option>
-                  <option value="LONG_META">Meta dài (&gt;160 ký tự)</option>
-                  <option value="LONG_TITLE">Title dài (&gt;60 ký tự)</option>
-                  <option value="MISSING_FOCUS_KW">Chưa có Focus Keyword</option>
-                  <option value="HAS_GSC_TRAFFIC">Đang có Click từ Google</option>
-                  <option value="HEALTHY">Chuẩn SEO Title &amp; Meta</option>
-                </select>
-              </>
-            ) : (
-              <select
-                aria-label="Lọc biến động GSC"
-                value={sasDiffFilter}
-                onChange={(e) => setSasDiffFilter(e.target.value as SasDiffFilter)}
-                className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700"
+            {(query ||
+              siteFilter !== 'ALL' ||
+              postTypeFilter !== 'ALL' ||
+              issueFilter !== 'ALL' ||
+              sasDiffFilter !== 'ALL') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  setSiteFilter('ALL');
+                  setPostTypeFilter('ALL');
+                  setIssueFilter('ALL');
+                  setSasDiffFilter('ALL');
+                }}
+                className="text-[11px] font-semibold text-[#1E3A8A] hover:underline"
               >
-                <option value="ALL">Tất cả biến động 2 kỳ</option>
-                <option value="GAINED_CLICKS">Tăng Click (&gt; 0)</option>
-                <option value="LOST_CLICKS">Giảm Click (&lt; 0)</option>
-                <option value="RANK_UP">Tăng thứ hạng (Diff &lt; 0)</option>
-                <option value="RANK_DOWN">Tụt thứ hạng (Diff &gt; 0)</option>
-              </select>
+                Xoá lọc
+              </button>
             )}
           </div>
-          <span className="text-[11px] font-medium text-slate-500 tabular-nums">
-            {activeSheetTab === 'master'
-              ? `Hiển thị ${pageRows.length}/${filteredRows.length} URL`
-              : `Hiển thị ${sasPageRows.length}/${filteredSasRows.length} dòng so sánh`}
-          </span>
         </div>
 
         <MktSpreadsheetCalcBar
@@ -866,31 +812,125 @@ export function WpSiteAuditSection({
 
         {activeSheetTab === 'master' ? (
           <>
-            <div className="overflow-x-auto max-h-[65vh]">
+            <div className="overflow-x-auto max-h-[68vh]">
               <table className="w-full text-xs border-separate border-spacing-0 [&_td]:border-r [&_td]:border-b [&_td]:border-slate-200/80 [&_th]:border-r [&_th]:border-b [&_th]:border-slate-200">
                 <thead className="bg-slate-100 text-slate-700 sticky top-0 z-10">
-                  <tr>
-                    <th className="py-2 px-2.5 text-center font-semibold whitespace-nowrap">STT</th>
-                    <th className="py-2 px-2.5 text-left font-semibold whitespace-nowrap">Website</th>
-                    <th className="py-2 px-2.5 text-left font-semibold whitespace-nowrap">Nguồn dữ liệu</th>
-                    <th className="py-2 px-2.5 text-left font-semibold whitespace-nowrap">Post Type</th>
-                    <th className="py-2 px-2.5 text-left font-semibold min-w-[200px]">Title</th>
-                    <th className="py-2 px-2.5 text-left font-semibold min-w-[180px]">Permalink</th>
-                    <th className="py-2 px-2.5 text-left font-semibold whitespace-nowrap">Date</th>
-                    <th className="py-2 px-2.5 text-left font-semibold min-w-[130px]">Danh mục tổng hợp</th>
-                    <th className="py-2 px-2.5 text-left font-semibold min-w-[130px]">Danh mục sản phẩm</th>
-                    <th className="py-2 px-2.5 text-left font-semibold min-w-[130px]">Danh mục báo giá</th>
-                    <th className="py-2 px-2.5 text-left font-semibold min-w-[190px]">Từ khóa chính</th>
-                    <th className="py-2 px-2.5 text-left font-semibold min-w-[200px]">Tiêu đề SEO</th>
-                    <th className="py-2 px-2.5 text-left font-semibold min-w-[170px]">H1</th>
-                    <th className="py-2 px-2.5 text-left font-semibold min-w-[220px]">Mô tả SEO</th>
-                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Độ dài SEO Title</th>
-                    <th className="py-2 px-2.5 text-left font-semibold whitespace-nowrap">Trạng thái SEO Title</th>
-                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Độ dài SEO Meta</th>
-                    <th className="py-2 px-2.5 text-left font-semibold whitespace-nowrap">Trạng thái SEO Meta</th>
-                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Click GSC</th>
-                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Vị trí TB</th>
-                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Thao tác</th>
+                  <tr className="align-top">
+                    <th className="py-1.5 px-2 text-center font-semibold whitespace-nowrap">STT</th>
+                    <th className="py-1.5 px-2 text-left font-semibold whitespace-nowrap min-w-[140px]">
+                      <div>Website</div>
+                      <select
+                        aria-label="Lọc Website"
+                        value={siteFilter}
+                        onChange={(e) => setSiteFilter(e.target.value)}
+                        className="mt-1 w-full h-6 px-1 rounded border border-slate-300 bg-white text-[11px] font-medium text-slate-700"
+                      >
+                        <option value="ALL">Tất cả web</option>
+                        {(data?.sites || []).map((s) => (
+                          <option key={s.domain} value={s.domain}>
+                            {s.domain} ({s.totalItems})
+                          </option>
+                        ))}
+                      </select>
+                    </th>
+                    <th className="py-1.5 px-2 text-left font-semibold whitespace-nowrap">Nguồn dữ liệu</th>
+                    <th className="py-1.5 px-2 text-left font-semibold whitespace-nowrap min-w-[115px]">
+                      <div>Post Type</div>
+                      <select
+                        aria-label="Lọc loại nội dung"
+                        value={postTypeFilter}
+                        onChange={(e) => setPostTypeFilter(e.target.value)}
+                        className="mt-1 w-full h-6 px-1 rounded border border-slate-300 bg-white text-[11px] font-medium text-slate-700"
+                      >
+                        <option value="ALL">Mọi loại</option>
+                        <option value="bài viết">Bài viết</option>
+                        <option value="sản phẩm">Sản phẩm</option>
+                        <option value="trang">Trang</option>
+                      </select>
+                    </th>
+                    <th className="py-1.5 px-2 text-left font-semibold min-w-[210px]">
+                      <div>Title</div>
+                      <input
+                        type="search"
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        placeholder="Lọc URL, tiêu đề, từ khóa..."
+                        className="mt-1 w-full h-6 px-1.5 rounded border border-slate-300 bg-white text-[11px] font-normal text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                      />
+                    </th>
+                    <th className="py-1.5 px-2 text-left font-semibold min-w-[180px]">Permalink</th>
+                    <th className="py-1.5 px-2 text-left font-semibold whitespace-nowrap">Date</th>
+                    <th className="py-1.5 px-2 text-left font-semibold min-w-[130px]">Danh mục tổng hợp</th>
+                    <th className="py-1.5 px-2 text-left font-semibold min-w-[130px]">Danh mục sản phẩm</th>
+                    <th className="py-1.5 px-2 text-left font-semibold min-w-[130px]">Danh mục báo giá</th>
+                    <th className="py-1.5 px-2 text-left font-semibold min-w-[190px]">
+                      <div>Từ khóa chính</div>
+                      <select
+                        aria-label="Lọc Focus Keyword"
+                        value={issueFilter === 'MISSING_FOCUS_KW' ? 'MISSING_FOCUS_KW' : 'ALL'}
+                        onChange={(e) => setIssueFilter(e.target.value as AuditIssueFilter)}
+                        className="mt-1 w-full h-6 px-1 rounded border border-slate-300 bg-white text-[11px] font-medium text-slate-700"
+                      >
+                        <option value="ALL">Tất cả</option>
+                        <option value="MISSING_FOCUS_KW">Chưa có (Ẩn)</option>
+                      </select>
+                    </th>
+                    <th className="py-1.5 px-2 text-left font-semibold min-w-[200px]">Tiêu đề SEO</th>
+                    <th className="py-1.5 px-2 text-left font-semibold min-w-[170px]">H1</th>
+                    <th className="py-1.5 px-2 text-left font-semibold min-w-[220px]">Mô tả SEO</th>
+                    <th className="py-1.5 px-2 text-right font-semibold whitespace-nowrap">Độ dài SEO Title</th>
+                    <th className="py-1.5 px-2 text-left font-semibold whitespace-nowrap min-w-[110px]">
+                      <div>Trạng thái SEO Title</div>
+                      <select
+                        aria-label="Lọc trạng thái SEO Title"
+                        value={
+                          issueFilter === 'LONG_TITLE' || issueFilter === 'HEALTHY'
+                            ? issueFilter
+                            : 'ALL'
+                        }
+                        onChange={(e) => setIssueFilter(e.target.value as AuditIssueFilter)}
+                        className="mt-1 w-full h-6 px-1 rounded border border-slate-300 bg-white text-[11px] font-medium text-slate-700"
+                      >
+                        <option value="ALL">Tất cả</option>
+                        <option value="LONG_TITLE">Dài (&gt;60)</option>
+                        <option value="HEALTHY">Chuẩn</option>
+                      </select>
+                    </th>
+                    <th className="py-1.5 px-2 text-right font-semibold whitespace-nowrap">Độ dài SEO Meta</th>
+                    <th className="py-1.5 px-2 text-left font-semibold whitespace-nowrap min-w-[115px]">
+                      <div>Trạng thái SEO Meta</div>
+                      <select
+                        aria-label="Lọc trạng thái SEO Meta"
+                        value={
+                          issueFilter === 'MISSING_META' ||
+                          issueFilter === 'LONG_META' ||
+                          issueFilter === 'HEALTHY'
+                            ? issueFilter
+                            : 'ALL'
+                        }
+                        onChange={(e) => setIssueFilter(e.target.value as AuditIssueFilter)}
+                        className="mt-1 w-full h-6 px-1 rounded border border-slate-300 bg-white text-[11px] font-medium text-slate-700"
+                      >
+                        <option value="ALL">Tất cả</option>
+                        <option value="MISSING_META">Thiếu Meta</option>
+                        <option value="LONG_META">Dài (&gt;160)</option>
+                        <option value="HEALTHY">Chuẩn</option>
+                      </select>
+                    </th>
+                    <th className="py-1.5 px-2 text-right font-semibold whitespace-nowrap min-w-[95px]">
+                      <div>Click GSC</div>
+                      <select
+                        aria-label="Lọc Click GSC"
+                        value={issueFilter === 'HAS_GSC_TRAFFIC' ? 'HAS_GSC_TRAFFIC' : 'ALL'}
+                        onChange={(e) => setIssueFilter(e.target.value as AuditIssueFilter)}
+                        className="mt-1 w-full h-6 px-1 rounded border border-slate-300 bg-white text-[11px] font-medium text-slate-700"
+                      >
+                        <option value="ALL">Tất cả</option>
+                        <option value="HAS_GSC_TRAFFIC">Có Click</option>
+                      </select>
+                    </th>
+                    <th className="py-1.5 px-2 text-right font-semibold whitespace-nowrap">Vị trí TB</th>
+                    <th className="py-1.5 px-2 text-right font-semibold whitespace-nowrap">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1162,27 +1202,65 @@ export function WpSiteAuditSection({
             <div className="overflow-x-auto max-h-[65vh]">
               <table className="w-full text-xs border-separate border-spacing-0 [&_td]:border-r [&_td]:border-b [&_td]:border-slate-200/80 [&_th]:border-r [&_th]:border-b [&_th]:border-slate-200">
                 <thead className="bg-slate-100 text-slate-700 sticky top-0 z-10">
-                  <tr>
-                    <th className="py-2 px-2.5 text-center font-semibold whitespace-nowrap">STT</th>
-                    <th className="py-2 px-2.5 text-left font-semibold whitespace-nowrap">Website</th>
-                    <th className="py-2 px-2.5 text-left font-semibold min-w-[200px]">Top queries (Từ khóa)</th>
-                    <th className="py-2 px-2.5 text-left font-semibold min-w-[220px]">Top pages (URL)</th>
-                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">
+                  <tr className="align-top">
+                    <th className="py-1.5 px-2 text-center font-semibold whitespace-nowrap">STT</th>
+                    <th className="py-1.5 px-2 text-left font-semibold whitespace-nowrap min-w-[140px]">
+                      <div>Website</div>
+                      <select
+                        aria-label="Lọc Website"
+                        value={siteFilter}
+                        onChange={(e) => setSiteFilter(e.target.value)}
+                        className="mt-1 w-full h-6 px-1 rounded border border-slate-300 bg-white text-[11px] font-medium text-slate-700"
+                      >
+                        <option value="ALL">Tất cả web</option>
+                        {(data?.sites || []).map((s) => (
+                          <option key={s.domain} value={s.domain}>
+                            {s.domain}
+                          </option>
+                        ))}
+                      </select>
+                    </th>
+                    <th className="py-1.5 px-2 text-left font-semibold min-w-[210px]">
+                      <div>Top queries (Từ khóa)</div>
+                      <input
+                        type="search"
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        placeholder="Lọc Query hoặc URL..."
+                        className="mt-1 w-full h-6 px-1.5 rounded border border-slate-300 bg-white text-[11px] font-normal text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                      />
+                    </th>
+                    <th className="py-1.5 px-2 text-left font-semibold min-w-[220px]">Top pages (URL)</th>
+                    <th className="py-1.5 px-2 text-right font-semibold whitespace-nowrap">
                       Clicks ({data?.queryPageComparison?.currentLabel || 'Kỳ hiện tại'})
                     </th>
-                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">
+                    <th className="py-1.5 px-2 text-right font-semibold whitespace-nowrap">
                       Clicks ({data?.queryPageComparison?.previousLabel || 'Kỳ trước'})
                     </th>
-                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Chênh lệch Clicks</th>
-                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Impressions (Hiện tại)</th>
-                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Impressions (Kỳ trước)</th>
-                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Chênh lệch Hiển thị</th>
-                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">CTR (Hiện tại)</th>
-                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">CTR (Kỳ trước)</th>
-                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Chênh lệch CTR</th>
-                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Vị trí (Hiện tại)</th>
-                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Vị trí (Kỳ trước)</th>
-                    <th className="py-2 px-2.5 text-right font-semibold whitespace-nowrap">Chênh lệch Vị trí</th>
+                    <th className="py-1.5 px-2 text-right font-semibold whitespace-nowrap min-w-[125px]">
+                      <div>Chênh lệch Clicks</div>
+                      <select
+                        aria-label="Lọc biến động GSC"
+                        value={sasDiffFilter}
+                        onChange={(e) => setSasDiffFilter(e.target.value as SasDiffFilter)}
+                        className="mt-1 w-full h-6 px-1 rounded border border-slate-300 bg-white text-[11px] font-medium text-slate-700"
+                      >
+                        <option value="ALL">Tất cả</option>
+                        <option value="GAINED_CLICKS">Tăng Click</option>
+                        <option value="LOST_CLICKS">Giảm Click</option>
+                        <option value="RANK_UP">Tăng hạng</option>
+                        <option value="RANK_DOWN">Tụt hạng</option>
+                      </select>
+                    </th>
+                    <th className="py-1.5 px-2 text-right font-semibold whitespace-nowrap">Impressions (Hiện tại)</th>
+                    <th className="py-1.5 px-2 text-right font-semibold whitespace-nowrap">Impressions (Kỳ trước)</th>
+                    <th className="py-1.5 px-2 text-right font-semibold whitespace-nowrap">Chênh lệch Hiển thị</th>
+                    <th className="py-1.5 px-2 text-right font-semibold whitespace-nowrap">CTR (Hiện tại)</th>
+                    <th className="py-1.5 px-2 text-right font-semibold whitespace-nowrap">CTR (Kỳ trước)</th>
+                    <th className="py-1.5 px-2 text-right font-semibold whitespace-nowrap">Chênh lệch CTR</th>
+                    <th className="py-1.5 px-2 text-right font-semibold whitespace-nowrap">Vị trí (Hiện tại)</th>
+                    <th className="py-1.5 px-2 text-right font-semibold whitespace-nowrap">Vị trí (Kỳ trước)</th>
+                    <th className="py-1.5 px-2 text-right font-semibold whitespace-nowrap">Chênh lệch Vị trí</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">

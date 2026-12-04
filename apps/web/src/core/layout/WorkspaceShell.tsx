@@ -1390,7 +1390,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         className={
           isFullBleed
             ? 'flex-1 min-h-0 w-full overflow-y-auto flex flex-col p-0 pb-16 md:pb-0 bg-[#F8FAFC] focus:outline-none'
-            : 'flex-1 w-full px-3 sm:px-4 lg:px-5 py-4 pb-20 md:pb-8 bg-[#F8FAFC] focus:outline-none'
+            : 'flex-1 w-full px-2.5 sm:px-3.5 py-2.5 pb-14 md:pb-4 bg-[#F8FAFC] focus:outline-none'
         }
       >
         <SectionErrorBoundary key={pathname} sectionTitle={currentBreadcrumb}>

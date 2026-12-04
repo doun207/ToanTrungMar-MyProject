@@ -205,7 +205,7 @@ export function WebsiteDashboardHeader({
   return (
     <section
       aria-label="Thanh ngữ cảnh website và thời gian"
-      className="w-full rounded-2xl bg-white border border-slate-200/90 px-4 py-3 shadow-2xs space-y-2.5"
+      className="w-full rounded-2xl bg-white border border-slate-200/90 px-3.5 py-2.5 shadow-2xs space-y-2"
     >
       {/* Hàng 1: Tiêu đề trang + Đang xem + Trạng thái dữ liệu + Thao tác */}
       <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5">

@@ -8,7 +8,6 @@ import {
   ArrowRight,
   CalendarDays,
   ChevronDown,
-  Download,
   ExternalLink,
   FileText,
   Layers,
@@ -35,6 +34,7 @@ import { loadRouteState, saveRouteState } from '@/core/http/route-state';
 import { useSession } from '@/core/session/SessionContext';
 import { useDashboardScope } from '@/core/dashboard/useDashboardScope';
 import { WebsiteDashboardHeader } from '@/components/common/WebsiteDashboardHeader';
+import { ExcelGoogleSheetMenuButton } from '@/components/common/ExcelGoogleSheetMenuButton';
 import { AnimatedMetricNumber } from '@/components/common/AnimatedMetricNumber';
 import { VerticalSectionNav } from '@/components/common/VerticalSectionNav';
 import { MktSpreadsheetCalcBar, useMktExcelSelection } from '@/components/common/MktSpreadsheetCalcBar';
@@ -444,7 +444,7 @@ export function TrackingWorkspace() {
     activeSection === 'ads_breakdowns';
 
   return (
-    <div className="space-y-4 text-sm">
+    <div className="space-y-3 text-sm">
       <WebsiteDashboardHeader
         title={UI_VOCABULARY.menu.campaigns}
         scope={scope}
@@ -484,16 +484,20 @@ export function TrackingWorkspace() {
         onChangeScope={updateScope}
         actions={
           <>
-            <a
-              href={`/api/v1/tracking/export?websiteId=${encodeURIComponent(scope.websiteId)}&preset=${encodeURIComponent(scope.preset)}${scope.preset === 'CUSTOM' && scope.from && scope.to
-                ? `&from=${encodeURIComponent(scope.from)}&to=${encodeURIComponent(scope.to)}`
-                : ''
-                }`}
-              className="min-h-8 px-3 rounded-[10px] bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-            >
-              <Download aria-hidden="true" className="w-3.5 h-3.5" />
-              <span>{UI_VOCABULARY.actions.exportExcel}</span>
-            </a>
+            <ExcelGoogleSheetMenuButton
+              items={[
+                {
+                  id: 'export-tracking-xlsx',
+                  label: `${UI_VOCABULARY.actions.exportExcel} (.xlsx)`,
+                  kind: 'export_xlsx',
+                  href: `/api/v1/tracking/export?websiteId=${encodeURIComponent(scope.websiteId)}&preset=${encodeURIComponent(scope.preset)}${
+                    scope.preset === 'CUSTOM' && scope.from && scope.to
+                      ? `&from=${encodeURIComponent(scope.from)}&to=${encodeURIComponent(scope.to)}`
+                      : ''
+                  }`,
+                },
+              ]}
+            />
             {user && hasBaPermission(user.roleCode, 'LEAD_VIEW_OWN') && (
               <button
                 type="button"

@@ -25,7 +25,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  FileSpreadsheet,
   FileText,
   FolderOpen,
   Globe,
@@ -36,7 +35,6 @@ import {
   Search,
   Send,
   Sparkles,
-  Upload,
   Users,
   X,
 } from 'lucide-react';
@@ -46,6 +44,7 @@ import { loadRouteState, saveRouteState } from '@/core/http/route-state';
 import { useSession } from '@/core/session/SessionContext';
 import { useDashboardScope } from '@/core/dashboard/useDashboardScope';
 import { WebsiteDashboardHeader } from '@/components/common/WebsiteDashboardHeader';
+import { ExcelGoogleSheetMenuButton } from '@/components/common/ExcelGoogleSheetMenuButton';
 import { AnimatedMetricNumber } from '@/components/common/AnimatedMetricNumber';
 import { MktSpreadsheetCalcBar, useMktExcelSelection } from '@/components/common/MktSpreadsheetCalcBar';
 import {
@@ -996,7 +995,7 @@ export function ReportsWorkspace() {
   };
 
   return (
-    <div className="space-y-4 pb-8">
+    <div className="space-y-3 pb-3">
       <WebsiteDashboardHeader
         title="Báo cáo"
         scope={scope}
@@ -1042,31 +1041,27 @@ export function ReportsWorkspace() {
             </button>
             {canExport && (
               <>
-                <button
-                  type="button"
-                  onClick={() => setImportModalOpen(true)}
-                  className="h-8 px-3 rounded-lg border border-blue-200 bg-blue-50/75 hover:bg-blue-100/75 text-xs font-semibold text-[#0F275C] inline-flex items-center gap-1.5"
-                >
-                  <Upload className="h-3.5 w-3.5 text-[#1553A2]" />
-                  <span>Import Excel</span>
-                  {importBatchesCount > 0 && (
-                    <span className="rounded-full bg-[#1553A2] text-white px-1.5 py-0.2 text-[10px] font-bold tabular-nums">
-                      {importBatchesCount}
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportExcel}
-                  className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
-                >
-                  <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700" />
-                  <span>{UI_VOCABULARY.actions.exportExcel}</span>
-                </button>
+                <ExcelGoogleSheetMenuButton
+                  items={[
+                    {
+                      id: 'import-report-excel',
+                      label: 'Nhập Excel / Google Sheet (.xlsx / .csv)',
+                      kind: 'import',
+                      badge: importBatchesCount > 0 ? importBatchesCount : undefined,
+                      onClick: () => setImportModalOpen(true),
+                    },
+                    {
+                      id: 'export-report-excel',
+                      label: `${UI_VOCABULARY.actions.exportExcel} (.xlsx)`,
+                      kind: 'export_xlsx',
+                      onClick: handleExportExcel,
+                    },
+                  ]}
+                />
                 <button
                   type="button"
                   onClick={handleExportWord}
-                  className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
+                  className="h-8 px-3 rounded-[10px] border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
                 >
                   <FileText className="h-3.5 w-3.5 text-blue-700" />
                   <span>{UI_VOCABULARY.actions.exportWord}</span>

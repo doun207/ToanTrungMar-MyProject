@@ -7,7 +7,6 @@ import {
   AlertCircle,
   ArrowDownRight,
   ArrowUpRight,
-  Download,
   ExternalLink,
   FilePlus2,
   FileText,
@@ -34,6 +33,7 @@ import { loadRouteState, saveRouteState } from '@/core/http/route-state';
 import { useSession } from '@/core/session/SessionContext';
 import { useDashboardScope } from '@/core/dashboard/useDashboardScope';
 import { WebsiteDashboardHeader } from '@/components/common/WebsiteDashboardHeader';
+import { ExcelGoogleSheetMenuButton } from '@/components/common/ExcelGoogleSheetMenuButton';
 import { AnimatedMetricNumber } from '@/components/common/AnimatedMetricNumber';
 import { VerticalSectionNav } from '@/components/common/VerticalSectionNav';
 import { MktSpreadsheetCalcBar, useMktExcelSelection } from '@/components/common/MktSpreadsheetCalcBar';
@@ -530,7 +530,7 @@ export function SeoKeywordsWorkspace() {
   const totalPages = Math.max(1, Math.ceil(activeTotalRows / 20));
 
   return (
-    <div className="space-y-4 pb-8">
+    <div className="space-y-3 pb-3">
       <WebsiteDashboardHeader
         title="Từ khóa & SEO"
         scope={scope}
@@ -574,13 +574,22 @@ export function SeoKeywordsWorkspace() {
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               {UI_VOCABULARY.actions.refresh}
             </button>
-            <a
-              href="/api/v1/ads/export"
-              className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
-            >
-              <Download className="w-3.5 h-3.5" />
-              {UI_VOCABULARY.actions.exportExcel}
-            </a>
+            <ExcelGoogleSheetMenuButton
+              items={[
+                {
+                  id: 'export-ads-seo-xlsx',
+                  label: `${UI_VOCABULARY.actions.exportExcel} (.xlsx)`,
+                  kind: 'export_xlsx',
+                  href: '/api/v1/ads/export',
+                },
+                {
+                  id: 'export-wp-audit-xlsx',
+                  label: 'Xuất Kiểm toán 3 Web 2 Tab (.xlsx)',
+                  kind: 'export_xlsx',
+                  href: `/api/v1/ads/wp-audit?export=xlsx&websiteId=${encodeURIComponent(scope.websiteId || 'all')}&preset=${encodeURIComponent(scope.preset || '7D')}${scope.preset === 'CUSTOM' && scope.from && scope.to ? `&from=${encodeURIComponent(scope.from)}&to=${encodeURIComponent(scope.to)}` : ''}`,
+                },
+              ]}
+            />
             <button
               type="button"
               onClick={() => setShowAiPanel((prev) => !prev)}
