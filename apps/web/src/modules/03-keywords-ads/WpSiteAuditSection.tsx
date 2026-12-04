@@ -25,7 +25,6 @@ import type {
   M03WpSiteConfigDto,
 } from '@toantrung/contracts';
 import { apiRequest } from '@/core/http/client';
-import { ExcelGoogleSheetMenuButton } from '@/components/common/ExcelGoogleSheetMenuButton';
 import { MktSpreadsheetCalcBar, useMktExcelSelection } from '@/components/common/MktSpreadsheetCalcBar';
 
 interface WpSiteAuditSectionProps {
@@ -37,6 +36,7 @@ interface WpSiteAuditSectionProps {
   };
   csrfToken?: string;
   canEdit: boolean;
+  openSheetImportSignal?: number;
   onCreatedContentPlan?: () => void;
 }
 
@@ -58,6 +58,7 @@ export function WpSiteAuditSection({
   scope,
   csrfToken,
   canEdit,
+  openSheetImportSignal = 0,
   onCreatedContentPlan,
 }: WpSiteAuditSectionProps) {
   const [data, setData] = useState<M03WpAuditOverviewDto | null>(null);
@@ -135,6 +136,12 @@ export function WpSiteAuditSection({
   useEffect(() => {
     void fetchOverview();
   }, [fetchOverview]);
+
+  useEffect(() => {
+    if (openSheetImportSignal > 0) {
+      setShowSheetBar(true);
+    }
+  }, [openSheetImportSignal]);
 
   useEffect(() => {
     setPage(1);
@@ -556,171 +563,52 @@ export function WpSiteAuditSection({
         </button>
       </div>
 
-      {/* Thanh trạng thái 3 Website + thao tác gọn (đồng bộ nút Excel / Google Sheet) */}
-      <section className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5 shadow-2xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-bold text-slate-700">
-            3 Website công ty (Sitemap + HTML + GSC 1-1)
-          </span>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <ExcelGoogleSheetMenuButton
-              items={[
-                {
-                  id: 'export-wp-audit-xlsx',
-                  label: 'Xuất Excel 2 Tab (.xlsx)',
-                  kind: 'export_xlsx',
-                  href: `/api/v1/ads/wp-audit?export=xlsx&websiteId=${encodeURIComponent(siteFilter === 'ALL' ? 'all' : siteFilter)}&preset=${encodeURIComponent(scope.preset || '7D')}${scope.preset === 'CUSTOM' && scope.from && scope.to ? `&from=${encodeURIComponent(scope.from)}&to=${encodeURIComponent(scope.to)}` : ''}`,
-                },
-                ...(canEdit
-                  ? [
-                      {
-                        id: 'sync-gsheet-17col',
-                        label: 'Nạp Google Sheet (2 Tab)',
-                        kind: 'sync_gsheet' as const,
-                        onClick: () => setShowSheetBar((v) => !v),
-                      },
-                    ]
-                  : []),
-              ]}
-            />
-            {canEdit && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSetupTab('php');
-                    setShowSetupModal(true);
-                  }}
-                  className="h-8 px-3 rounded-[10px] border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-xs font-semibold text-[#1E3A8A] inline-flex items-center gap-1.5"
-                >
-                  <Code2 className="w-3.5 h-3.5" />
-                  <span>Cấu hình WPCode</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={syncingAll}
-                  onClick={() => void handleSyncAll()}
-                  className="h-8 px-3.5 rounded-[10px] bg-[#0B1D48] hover:bg-[#172D6E] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${syncingAll ? 'animate-spin' : ''}`} />
-                  <span>{syncingAll ? 'Đang quét 3 website...' : 'Quét 3 Website ngay'}</span>
-                </button>
-              </>
-            )}
+      {crawlProgress && (
+        <div className="p-2.5 rounded-xl bg-blue-50/80 border border-blue-200 space-y-1.5">
+          <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#1E3A8A]">
+            <span>{crawlProgress.message}</span>
+            <span className="tabular-nums">{crawlProgress.percent}%</span>
           </div>
-        </div>
-
-        {crawlProgress && (
-          <div className="p-3 rounded-xl bg-blue-50/80 border border-blue-200 space-y-1.5">
-            <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#1E3A8A]">
-              <span>{crawlProgress.message}</span>
-              <span className="tabular-nums">{crawlProgress.percent}%</span>
-            </div>
-            <div className="h-2 w-full rounded-full bg-blue-100 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-[#1E3A8A] transition-all duration-300"
-                style={{ width: `${crawlProgress.percent}%` }}
-              />
-            </div>
-          </div>
-        )}
-
-        {showSheetBar && canEdit && (
-          <form
-            onSubmit={(e) => void handleSyncGoogleSheet(e)}
-            className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 flex flex-wrap items-center gap-2"
-          >
-            <FileSpreadsheet className="w-4 h-4 text-emerald-700 shrink-0" />
-            <input
-              type="url"
-              required
-              value={sheetUrlInput}
-              onChange={(e) => setSheetUrlInput(e.target.value)}
-              placeholder="Dán link Google Sheets chuẩn 17 cột (VD: https://docs.google.com/spreadsheets/d/...)"
-              className="flex-1 min-w-[260px] h-8 px-3 rounded-lg border border-emerald-300 bg-white text-xs"
-            />
-            <button
-              type="submit"
-              disabled={syncingSheet}
-              className="h-8 px-3.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold disabled:opacity-50"
-            >
-              {syncingSheet ? 'Đang nhập...' : 'Đọc & Đồng bộ'}
-            </button>
-          </form>
-        )}
-
-        {/* Chips trạng thái 3 website */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-          {(data?.sites || []).map((site) => (
+          <div className="h-1.5 w-full rounded-full bg-blue-100 overflow-hidden">
             <div
-              key={site.domain}
-              className="rounded-xl border border-slate-200/90 bg-slate-50/60 p-2.5 flex flex-col justify-between gap-2"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <Globe className="w-3.5 h-3.5 text-[#1E3A8A] shrink-0" />
-                    <span className="text-xs font-bold text-slate-900 truncate">{site.domain}</span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-0.5 truncate" title={site.lastSyncMessage || ''}>
-                    {site.totalItems > 0
-                      ? `${site.totalItems} URL · ${
-                          site.lastSyncMode === 'WP_SNIPPET'
-                            ? 'WPCode Snippet'
-                            : site.lastSyncMode === 'GSHEET_17COL'
-                              ? 'Google Sheet'
-                              : site.lastSyncMode === 'SITEMAP_HTML'
-                                ? 'Sitemap + HTML'
-                                : 'WP REST + Sitemap'
-                        }`
-                      : site.lastSyncMessage || 'Chưa đồng bộ'}
-                  </p>
-                </div>
-                <span
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
-                    site.hasSecretToken
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-slate-200 text-slate-600'
-                  }`}
-                >
-                  {site.hasSecretToken ? 'Có Token' : 'Public'}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-slate-200/70 text-[11px]">
-                <span className="text-slate-400 truncate">
-                  {site.lastSyncedAt
-                    ? new Date(site.lastSyncedAt).toLocaleString('vi-VN')
-                    : 'Chưa chạy'}
-                </span>
-                {canEdit && (
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSetupTab('config');
-                        setShowSetupModal(true);
-                      }}
-                      className="text-slate-600 hover:text-slate-900 font-semibold"
-                    >
-                      Cài đặt
-                    </button>
-                    <span className="text-slate-300">·</span>
-                    <button
-                      type="button"
-                      disabled={syncingDomain === site.domain}
-                      onClick={() => void handleSyncSingleSite(site.domain)}
-                      className="text-[#1E3A8A] hover:underline font-semibold disabled:opacity-50"
-                    >
-                      {syncingDomain === site.domain ? 'Đang quét...' : 'Quét'}
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
+              className="h-full rounded-full bg-[#1E3A8A] transition-all duration-300"
+              style={{ width: `${crawlProgress.percent}%` }}
+            />
+          </div>
         </div>
-      </section>
+      )}
+
+      {showSheetBar && canEdit && (
+        <form
+          onSubmit={(e) => void handleSyncGoogleSheet(e)}
+          className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex flex-wrap items-center gap-2"
+        >
+          <FileSpreadsheet className="w-4 h-4 text-emerald-700 shrink-0" />
+          <input
+            type="url"
+            required
+            value={sheetUrlInput}
+            onChange={(e) => setSheetUrlInput(e.target.value)}
+            placeholder="Dán link Google Sheets chuẩn 2 Tab (VD: https://docs.google.com/spreadsheets/d/...)"
+            className="flex-1 min-w-[260px] h-8 px-3 rounded-lg border border-emerald-300 bg-white text-xs"
+          />
+          <button
+            type="submit"
+            disabled={syncingSheet}
+            className="h-8 px-3.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold disabled:opacity-50"
+          >
+            {syncingSheet ? 'Đang nhập...' : 'Đọc & Đồng bộ'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowSheetBar(false)}
+            className="p-1 text-slate-400 hover:text-slate-700"
+            aria-label="Đóng thanh nhập Google Sheet"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </form>
+      )}
 
       {/* Bảng 2 Tab giống Google Sheet: Tab 1 (Master Data 17 cột) + Tab 2 (SAS So sánh GSC 2 kỳ 14 cột) */}
       <section className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
@@ -845,11 +733,50 @@ export function WpSiteAuditSection({
               </button>
             )}
           </div>
-          <span className="text-[11px] font-medium text-slate-500 tabular-nums">
-            {activeSheetTab === 'master'
-              ? `Hiển thị ${pageRows.length}/${filteredRows.length} URL`
-              : `Hiển thị ${sasPageRows.length}/${filteredSasRows.length} dòng`}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-medium text-slate-500 tabular-nums">
+              {activeSheetTab === 'master'
+                ? `Hiển thị ${pageRows.length}/${filteredRows.length} URL`
+                : `Hiển thị ${sasPageRows.length}/${filteredSasRows.length} dòng`}
+            </span>
+            {canEdit && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSetupTab('php');
+                    setShowSetupModal(true);
+                  }}
+                  className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
+                  title="Cấu hình kết nối WPCode / Token (khi cần mở khóa Focus Keyword sản phẩm)"
+                >
+                  <Code2 className="w-3.5 h-3.5 text-[#1E3A8A]" />
+                  <span>WPCode</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={syncingAll || Boolean(syncingDomain)}
+                  onClick={() =>
+                    siteFilter !== 'ALL'
+                      ? void handleSyncSingleSite(siteFilter)
+                      : void handleSyncAll()
+                  }
+                  className="h-8 px-3 rounded-lg bg-[#0B1D48] hover:bg-[#172D6E] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${syncingAll || syncingDomain ? 'animate-spin' : ''}`}
+                  />
+                  <span>
+                    {syncingAll || syncingDomain
+                      ? 'Đang quét...'
+                      : siteFilter !== 'ALL'
+                        ? `Quét ${siteFilter}`
+                        : 'Quét 3 Website'}
+                  </span>
+                </button>
+              </>
+            )}
+          </div>
         </div>
 
         <MktSpreadsheetCalcBar

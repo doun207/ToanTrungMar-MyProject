@@ -182,6 +182,7 @@ export function SeoKeywordsWorkspace() {
   const [showAiPanel, setShowAiPanel] = useState(false);
   const [showUrlInspect, setShowUrlInspect] = useState(false);
   const [showCreateContentForm, setShowCreateContentForm] = useState(false);
+  const [wpSheetImportSignal, setWpSheetImportSignal] = useState(0);
 
   const [queriesPage, setQueriesPage] = useState(
     () => loadRouteState<{ queriesPage?: number }>('ads')?.queriesPage || 1,
@@ -577,16 +578,29 @@ export function SeoKeywordsWorkspace() {
             <ExcelGoogleSheetMenuButton
               items={[
                 {
-                  id: 'export-ads-seo-xlsx',
-                  label: `${UI_VOCABULARY.actions.exportExcel} (.xlsx)`,
-                  kind: 'export_xlsx',
-                  href: '/api/v1/ads/export',
-                },
-                {
                   id: 'export-wp-audit-xlsx',
-                  label: 'Xuất Kiểm toán 3 Web 2 Tab (.xlsx)',
+                  label: 'Xuất Kiểm toán Web 2 Tab (.xlsx)',
                   kind: 'export_xlsx',
                   href: `/api/v1/ads/wp-audit?export=xlsx&websiteId=${encodeURIComponent(scope.websiteId || 'all')}&preset=${encodeURIComponent(scope.preset || '7D')}${scope.preset === 'CUSTOM' && scope.from && scope.to ? `&from=${encodeURIComponent(scope.from)}&to=${encodeURIComponent(scope.to)}` : ''}`,
+                },
+                ...(canEditContent
+                  ? [
+                      {
+                        id: 'sync-wp-gsheet',
+                        label: 'Nạp Google Sheet (2 Tab)',
+                        kind: 'sync_gsheet' as const,
+                        onClick: () => {
+                          setActiveTab('wp_audit');
+                          setWpSheetImportSignal((n) => n + 1);
+                        },
+                      },
+                    ]
+                  : []),
+                {
+                  id: 'export-ads-seo-xlsx',
+                  label: `${UI_VOCABULARY.actions.exportExcel} Từ khóa & Ads (.xlsx)`,
+                  kind: 'export_xlsx',
+                  href: '/api/v1/ads/export',
                 },
               ]}
             />
@@ -713,7 +727,7 @@ export function SeoKeywordsWorkspace() {
           ]}
         />
 
-        <div className="flex-1 min-w-0 w-full space-y-4">
+        <div className="flex-1 min-w-0 w-full space-y-2.5">
           {/* Thanh tiêu đề phân mục hiện tại + tìm kiếm nhanh + nút thao tác mục */}
           <div className="bg-white border border-slate-200/90 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
             <div className="min-w-0 flex items-center gap-2">
@@ -1112,6 +1126,7 @@ export function SeoKeywordsWorkspace() {
           scope={scope}
           csrfToken={user?.csrfToken}
           canEdit={canEditContent}
+          openSheetImportSignal={wpSheetImportSignal}
           onCreatedContentPlan={() => {
             void fetchDashboard(true);
           }}
