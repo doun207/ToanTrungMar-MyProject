@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useId } from 'react';
+import React, { useId, useMemo, useState } from 'react';
+import { Search } from 'lucide-react';
 import type { M04PeriodBreakdownDto } from '@toantrung/contracts';
 import { MktSpreadsheetCalcBar, useMktExcelSelection } from '@/components/common/MktSpreadsheetCalcBar';
 
@@ -16,7 +17,18 @@ function formatVndCell(val: number | null | undefined): string {
 export function PeriodBreakdownTable({ periodBreakdown }: PeriodBreakdownTableProps) {
   const captionId = useId();
   const calc = useMktExcelSelection();
+  const [periodQuery, setPeriodQuery] = useState('');
   const { buckets, totals, granularityLabel, timezone } = periodBreakdown;
+
+  const filteredBuckets = useMemo(() => {
+    const q = periodQuery.trim().toLowerCase();
+    if (!q) return buckets;
+    return buckets.filter(
+      (b) =>
+        b.label.toLowerCase().includes(q) ||
+        b.bucketKey.toLowerCase().includes(q),
+    );
+  }, [buckets, periodQuery]);
 
   const totalWinRateText =
     totals.winRatePct !== null && totals.winRatePct !== undefined
@@ -28,15 +40,27 @@ export function PeriodBreakdownTable({ periodBreakdown }: PeriodBreakdownTablePr
       <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-bold text-[#0F172A]">
-            Bảng chốt số liệu chính xác — {granularityLabel} ({buckets.length} mốc)
+            Bảng chốt số liệu chính xác — {granularityLabel} ({filteredBuckets.length}/{buckets.length} mốc)
           </h2>
           <p className="text-xs text-slate-500">
             Cộng tổng các mốc thời gian khớp 100% số liệu kỳ đang lọc · Múi giờ {timezone}
           </p>
         </div>
-        <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-          Khớp tổng tuyệt đối (Độ lệch = 0)
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={periodQuery}
+              onChange={(e) => setPeriodQuery(e.target.value)}
+              placeholder="Tìm mốc thời gian..."
+              className="h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 w-44 sm:w-52 focus:outline-none focus:border-blue-400"
+            />
+          </div>
+          <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+            Khớp tổng tuyệt đối (Độ lệch = 0)
+          </span>
+        </div>
       </div>
 
       <MktSpreadsheetCalcBar
@@ -89,14 +113,16 @@ export function PeriodBreakdownTable({ periodBreakdown }: PeriodBreakdownTablePr
             </tr>
           </thead>
           <tbody>
-            {buckets.length === 0 ? (
+            {filteredBuckets.length === 0 ? (
               <tr>
                 <td colSpan={9} className="px-4 py-8 text-center text-slate-500">
-                  Không có mốc thời gian nào trong phạm vi đang chọn.
+                  {buckets.length === 0
+                    ? 'Không có mốc thời gian nào trong phạm vi đang chọn.'
+                    : 'Không tìm thấy mốc thời gian khớp từ khóa lọc.'}
                 </td>
               </tr>
             ) : (
-              buckets.map((b) => (
+              filteredBuckets.map((b) => (
                 <tr
                   key={b.bucketKey}
                   className="odd:bg-white even:bg-slate-50/40 hover:bg-blue-50/35"

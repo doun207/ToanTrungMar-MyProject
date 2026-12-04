@@ -57,8 +57,9 @@ export function normalizeDomainKey(raw: string | null | undefined): string {
     .toLowerCase()
     .replace(/^https?:\/\//, '')
     .replace(/^www\./, '')
-    .replace(/\/+$/, '')
-    .split('/')[0];
+    .split(/[/?#]/)[0]
+    .split(':')[0]
+    .replace(/\.+$/, '');
 }
 
 const FRIENDLY_DOMAIN_NAMES: Record<string, string> = {
@@ -309,6 +310,10 @@ export function matchesWebsiteDomain(
   if (!leadSourceWebsite) return false;
   const normLead = normalizeDomainKey(leadSourceWebsite);
   const normTarget = normalizeDomainKey(selectedWebsite.domain);
-  return normLead === normTarget || normLead === selectedWebsite.websiteId.toLowerCase();
+  return (
+    normLead === normTarget ||
+    normLead.endsWith(`.${normTarget}`) ||
+    normLead === selectedWebsite.websiteId.toLowerCase()
+  );
 }
 

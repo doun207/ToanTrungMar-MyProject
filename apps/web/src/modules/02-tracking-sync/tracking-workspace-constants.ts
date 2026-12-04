@@ -1,10 +1,9 @@
 export type MainBusinessTab = 'traffic' | 'ads';
-export type TrafficTableSubTab = 'channels' | 'landing_pages' | 'actions';
+export type TrafficTableSubTab = 'channels' | 'landing_pages';
 export type TrackingSectionId =
   | 'overview'
   | 'landing_pages'
   | 'channels'
-  | 'actions'
   | 'ads_campaigns'
   | 'ads_daily'
   | 'ads_landing_pages'
@@ -15,7 +14,6 @@ export const VALID_TRACKING_SECTIONS: ReadonlySet<string> = new Set([
   'overview',
   'landing_pages',
   'channels',
-  'actions',
   'ads_campaigns',
   'ads_daily',
   'ads_landing_pages',
@@ -29,16 +27,12 @@ export const SECTION_META: Record<TrackingSectionId, { title: string; subtitle: 
     subtitle: 'Người dùng mới, phiên truy cập và kênh thu hút',
   },
   landing_pages: {
-    title: 'Trang đích, Thiết bị & Khu vực',
-    subtitle: 'Lưu lượng khách mới, thiết bị và khu vực truy cập theo trang đích',
+    title: 'Trang đích (GA4)',
+    subtitle: 'Hiệu suất trang đích, lượt click, người dùng mới và đối soát Lead CRM',
   },
   channels: {
     title: 'Hiệu suất kênh',
     subtitle: 'Kênh tiếp thị, nguồn truy cập và Lead đối soát',
-  },
-  actions: {
-    title: 'Sự kiện & Click',
-    subtitle: 'Lượt sự kiện và tương tác chuyển đổi trong kỳ',
   },
   ads_campaigns: {
     title: 'Chiến dịch Google Ads',

@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, ChevronRight, Layers } from 'lucide-react';
+import { ChevronDown, ChevronRight, Layers, Search } from 'lucide-react';
 import type { M02TrafficInteractionDto } from '@toantrung/contracts';
 
 export interface AdsBreakdownsSectionProps {
@@ -31,15 +31,24 @@ export function AdsBreakdownsSection({
   onReloadManual,
 }: AdsBreakdownsSectionProps) {
   const [expandedCampaigns, setExpandedCampaigns] = useState<Record<string, boolean>>({});
+  const [kwQuery, setKwQuery] = useState('');
+  const [matchFilter, setMatchFilter] = useState<'ALL' | 'EXACT' | 'PHRASE' | 'BROAD'>('ALL');
+  const activeQuery = (kwQuery.trim() || searchTerm).toLowerCase();
 
   const campaignGroups = useMemo<CampaignKeywordGroup[]>(() => {
     const raw = ads?.breakdowns.keywords || [];
-    const filtered = raw.filter(
-      (kw) =>
-        !searchTerm ||
-        kw.keywordText.toLowerCase().includes(searchTerm) ||
-        kw.campaignName.toLowerCase().includes(searchTerm),
-    );
+    const filtered = raw.filter((kw) => {
+      if (matchFilter !== 'ALL' && kw.matchType !== matchFilter) return false;
+      if (
+        activeQuery &&
+        !kw.keywordText.toLowerCase().includes(activeQuery) &&
+        !kw.campaignName.toLowerCase().includes(activeQuery) &&
+        !kw.adGroupName.toLowerCase().includes(activeQuery)
+      ) {
+        return false;
+      }
+      return true;
+    });
     const map = new Map<string, KeywordRow[]>();
     for (const kw of filtered) {
       const cname = kw.campaignName?.trim() || 'Chiến dịch khác';
@@ -65,7 +74,7 @@ export function AdsBreakdownsSection({
         };
       })
       .sort((a, b) => b.cost - a.cost);
-  }, [ads?.breakdowns.keywords, searchTerm]);
+  }, [ads?.breakdowns.keywords, activeQuery, matchFilter]);
 
   const allExpanded =
     campaignGroups.length > 0 &&
@@ -106,15 +115,40 @@ export function AdsBreakdownsSection({
               </p>
             </div>
           </div>
-          {campaignGroups.length > 0 && (
-            <button
-              type="button"
-              onClick={toggleAll}
-              className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition"
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="relative w-full sm:w-56">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={kwQuery}
+                onChange={(e) => setKwQuery(e.target.value)}
+                placeholder="Tìm chiến dịch hoặc từ khóa..."
+                className="w-full h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+              />
+            </div>
+            <select
+              aria-label="Lọc kiểu đối sánh từ khóa"
+              value={matchFilter}
+              onChange={(e) =>
+                setMatchFilter(e.target.value as 'ALL' | 'EXACT' | 'PHRASE' | 'BROAD')
+              }
+              className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700"
             >
-              {allExpanded ? 'Thu gọn tất cả' : 'Mở tất cả chiến dịch'}
-            </button>
-          )}
+              <option value="ALL">Mọi đối sánh</option>
+              <option value="EXACT">EXACT</option>
+              <option value="PHRASE">PHRASE</option>
+              <option value="BROAD">BROAD</option>
+            </select>
+            {campaignGroups.length > 0 && (
+              <button
+                type="button"
+                onClick={toggleAll}
+                className="h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition"
+              >
+                {allExpanded ? 'Thu gọn tất cả' : 'Mở tất cả chiến dịch'}
+              </button>
+            )}
+          </div>
         </div>
 
         <div

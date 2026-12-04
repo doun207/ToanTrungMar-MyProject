@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { AlertCircle, ArrowUpDown, ExternalLink, Eye } from 'lucide-react';
+import { AlertCircle, ArrowUpDown, ExternalLink, Eye, Search } from 'lucide-react';
 import {
   UI_VOCABULARY,
   type M02AdsSectionDto,
@@ -38,6 +38,11 @@ export function TrackingChannelsSection({
   ga4ExcelCalc,
   searchTerm,
 }: TrackingChannelsSectionProps) {
+  const [channelQuery, setChannelQuery] = useState('');
+  const [smQuery, setSmQuery] = useState('');
+  const qCh = (channelQuery.trim() || searchTerm).toLowerCase();
+  const qSm = (smQuery.trim() || searchTerm).toLowerCase();
+
   return (
             <div className="space-y-4">
               {channelRows.length > 0 && (
@@ -47,6 +52,21 @@ export function TrackingChannelsSection({
               )}
 
               <section className="bg-white border border-slate-200/90 rounded-[12px] shadow-2xs overflow-hidden">
+                <div className="px-4 py-2.5 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-800">
+                    Bảng Hiệu suất kênh GA4 ({channelRows.length})
+                  </span>
+                  <div className="relative w-full sm:w-64">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={channelQuery}
+                      onChange={(e) => setChannelQuery(e.target.value)}
+                      placeholder="Tìm kênh hoặc nguồn..."
+                      className="w-full h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                    />
+                  </div>
+                </div>
                 <MktSpreadsheetCalcBar
                   title="Bảng Hiệu suất kênh GA4"
                   excelMode={ga4ExcelCalc.excelMode}
@@ -82,7 +102,11 @@ export function TrackingChannelsSection({
                       ) : (
                         channelRows
                           .filter(
-                            (r) => !searchTerm || r.channelLabel.toLowerCase().includes(searchTerm),
+                            (r) =>
+                              !qCh ||
+                              r.channelLabel.toLowerCase().includes(qCh) ||
+                              (r.source || '').toLowerCase().includes(qCh) ||
+                              (r.medium || '').toLowerCase().includes(qCh),
                           )
                           .map((r) => (
                             <tr key={r.channelKey} className="odd:bg-white even:bg-slate-50/40 hover:bg-blue-50/30">
@@ -136,13 +160,25 @@ export function TrackingChannelsSection({
 
               {sourceMediumRows.length > 0 && (
                 <section className="bg-white border border-slate-200/90 rounded-[12px] shadow-2xs overflow-hidden">
-                  <div className="px-4 py-3 border-b border-slate-200">
-                    <h3 className="text-sm font-bold text-slate-900">
-                      Chi tiết nguồn truy cập
-                    </h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Phân tích theo cặp nguồn và phương thức truy cập
-                    </p>
+                  <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">
+                        Chi tiết nguồn truy cập
+                      </h3>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Phân tích theo cặp nguồn và phương thức truy cập
+                      </p>
+                    </div>
+                    <div className="relative w-full sm:w-64">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={smQuery}
+                        onChange={(e) => setSmQuery(e.target.value)}
+                        placeholder="Tìm nguồn / phương thức..."
+                        className="w-full h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                      />
+                    </div>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs">
@@ -158,7 +194,7 @@ export function TrackingChannelsSection({
                       <tbody className="divide-y divide-slate-100">
                         {sourceMediumRows
                           .filter(
-                            (sm) => !searchTerm || sm.sourceMedium.toLowerCase().includes(searchTerm),
+                            (sm) => !qSm || sm.sourceMedium.toLowerCase().includes(qSm),
                           )
                           .map((sm) => (
                             <tr key={sm.sourceMedium} className="hover:bg-slate-50/70">
@@ -249,14 +285,45 @@ export function TrackingAdsAndGeoSections(props: TrackingAdsAndGeoSectionsProps)
   const [adsLpCampFilter, setAdsLpCampFilter] = useState<string>('all');
   const [adsLpMetricFilter, setAdsLpMetricFilter] = useState<'all' | 'has_clicks' | 'has_conv'>('all');
   const [adsLpSort, setAdsLpSort] = useState<'cost_desc' | 'clicks_desc' | 'conv_desc'>('cost_desc');
+  const [adsLpQuery, setAdsLpQuery] = useState<string>('');
+  const [adsTermQuery, setAdsTermQuery] = useState<string>('');
+  const [adsTermStatusFilter, setAdsTermStatusFilter] = useState<'ALL' | 'ADDED' | 'EXCLUDED'>('ALL');
+
+  const scopedSelectedDomain = useMemo(() => {
+    if (!scope.websiteId || scope.websiteId === 'all') return '';
+    return (data?.scope.domain || scope.websiteId)
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/^www\./, '')
+      .split(/[/?#]/)[0];
+  }, [data?.scope.domain, scope.websiteId]);
+
+  const strictAdsLandingPages = useMemo(() => {
+    const raw = ads?.breakdowns.landingPages || [];
+    if (!scopedSelectedDomain) return raw;
+    return raw.filter((lp) => {
+      const urlClean = (lp.url || '').trim().toLowerCase();
+      if (!urlClean) return false;
+      try {
+        const host = new URL(/^https?:\/\//i.test(urlClean) ? urlClean : `https://${urlClean}`)
+          .hostname.replace(/^www\./, '')
+          .toLowerCase();
+        return host === scopedSelectedDomain || host.endsWith(`.${scopedSelectedDomain}`);
+      } catch {
+        const host = urlClean.replace(/^www\./, '').split(/[/?#]/)[0];
+        return host === scopedSelectedDomain || host.endsWith(`.${scopedSelectedDomain}`);
+      }
+    });
+  }, [ads?.breakdowns.landingPages, scopedSelectedDomain]);
 
   const adsLpCampaignOptions = useMemo(() => {
     const names = new Set<string>();
-    for (const lp of ads?.breakdowns.landingPages || []) {
+    for (const lp of strictAdsLandingPages) {
       if (lp.campaignName) names.add(lp.campaignName);
     }
     return Array.from(names).sort((a, b) => a.localeCompare(b, 'vi'));
-  }, [ads?.breakdowns.landingPages]);
+  }, [strictAdsLandingPages]);
 
   return (
     <>
@@ -536,13 +603,25 @@ export function TrackingAdsAndGeoSections(props: TrackingAdsAndGeoSectionsProps)
                 <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900">
-                      Trang đích quảng cáo ({ads?.breakdowns.landingPages?.length ?? 0})
+                      Trang đích quảng cáo ({strictAdsLandingPages.length})
                     </h3>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      Hiệu suất từng URL đích chạy Google Ads (hỗ trợ lọc nhiều cột đồng thời)
+                      {scopedSelectedDomain
+                        ? `Đang lọc riêng URL thuộc ${scopedSelectedDomain} (hỗ trợ lọc nhiều cột đồng thời)`
+                        : 'Hiệu suất từng URL đích chạy Google Ads (hỗ trợ lọc nhiều cột đồng thời)'}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <div className="relative w-full sm:w-52">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={adsLpQuery}
+                        onChange={(e) => setAdsLpQuery(e.target.value)}
+                        placeholder="Tìm URL hoặc chiến dịch..."
+                        className="w-full h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                      />
+                    </div>
                     <select
                       aria-label="Lọc theo Chiến dịch"
                       value={adsLpCampFilter}
@@ -609,13 +688,14 @@ export function TrackingAdsAndGeoSections(props: TrackingAdsAndGeoSectionsProps)
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {(() => {
-                        const rawLandingPages = ads?.breakdowns.landingPages || [];
+                        const rawLandingPages = strictAdsLandingPages;
+                        const qLp = (adsLpQuery.trim() || searchTerm).toLowerCase();
                         const filteredLandingPages = rawLandingPages
                           .filter((lp) => {
                             if (
-                              searchTerm &&
-                              !lp.url.toLowerCase().includes(searchTerm) &&
-                              !lp.campaignName.toLowerCase().includes(searchTerm)
+                              qLp &&
+                              !lp.url.toLowerCase().includes(qLp) &&
+                              !lp.campaignName.toLowerCase().includes(qLp)
                             ) {
                               return false;
                             }
@@ -785,13 +865,39 @@ export function TrackingAdsAndGeoSections(props: TrackingAdsAndGeoSectionsProps)
               )}
 
               <section className="bg-white border border-slate-200/90 rounded-[12px] shadow-2xs overflow-hidden">
-                <div className="px-4 py-3 border-b border-slate-200">
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Cụm từ tìm kiếm ({ads?.breakdowns.searchTerms?.length ?? 0})
-                  </h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Truy vấn thực tế người dùng tìm trên Google dẫn tới nhấp quảng cáo
-                  </p>
+                <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Cụm từ tìm kiếm ({ads?.breakdowns.searchTerms?.length ?? 0})
+                    </h3>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Truy vấn thực tế người dùng tìm trên Google dẫn tới nhấp quảng cáo
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <div className="relative w-full sm:w-56">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={adsTermQuery}
+                        onChange={(e) => setAdsTermQuery(e.target.value)}
+                        placeholder="Tìm cụm từ hoặc chiến dịch..."
+                        className="w-full h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                      />
+                    </div>
+                    <select
+                      aria-label="Lọc trạng thái cụm từ"
+                      value={adsTermStatusFilter}
+                      onChange={(e) =>
+                        setAdsTermStatusFilter(e.target.value as 'ALL' | 'ADDED' | 'EXCLUDED')
+                      }
+                      className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700"
+                    >
+                      <option value="ALL">Mọi trạng thái</option>
+                      <option value="ADDED">Đã thêm (ADDED)</option>
+                      <option value="EXCLUDED">Loại trừ (EXCLUDED)</option>
+                    </select>
+                  </div>
                 </div>
                 <div tabIndex={0} role="region" aria-label="Bảng Cụm từ tìm kiếm Google Ads" className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
@@ -858,12 +964,21 @@ export function TrackingAdsAndGeoSections(props: TrackingAdsAndGeoSectionsProps)
                         </tr>
                       ) : (
                         (ads?.breakdowns.searchTerms || [])
-                          .filter(
-                            (st) =>
-                              !searchTerm ||
-                              st.searchTerm.toLowerCase().includes(searchTerm) ||
-                              st.campaignName.toLowerCase().includes(searchTerm),
-                          )
+                          .filter((st) => {
+                            const qSt = (adsTermQuery.trim() || searchTerm).toLowerCase();
+                            if (
+                              qSt &&
+                              !st.searchTerm.toLowerCase().includes(qSt) &&
+                              !st.campaignName.toLowerCase().includes(qSt) &&
+                              !st.adGroupName.toLowerCase().includes(qSt)
+                            ) {
+                              return false;
+                            }
+                            if (adsTermStatusFilter !== 'ALL' && st.status !== adsTermStatusFilter) {
+                              return false;
+                            }
+                            return true;
+                          })
                           .map((st, idx) => (
                             <tr key={`${st.searchTerm}-${st.campaignName}-${idx}`} className="hover:bg-slate-50/70">
                               <th scope="row" className="py-2.5 px-4 font-semibold text-slate-900">

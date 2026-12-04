@@ -15,7 +15,6 @@ import {
   LayoutDashboard,
   Link2,
   Megaphone,
-  MousePointerClick,
   Plus,
   RefreshCw,
   Search,
@@ -101,7 +100,7 @@ export function TrackingWorkspace() {
     if (typeof window !== 'undefined') {
       const qs = new URLSearchParams(window.location.search);
       const sec = qs.get('section');
-      if (sec === 'devices_geo') return 'landing_pages';
+      if (sec === 'devices_geo' || sec === 'actions') return 'landing_pages';
       if (sec && VALID_TRACKING_SECTIONS.has(sec)) return sec as TrackingSectionId;
       const t = qs.get('tab');
       if (t === 'ads') return 'ads_campaigns';
@@ -111,7 +110,9 @@ export function TrackingWorkspace() {
         businessTab?: MainBusinessTab;
         trafficSubTab?: TrafficTableSubTab;
       }>('tracking');
-      if (saved?.activeSection === 'devices_geo') return 'landing_pages';
+      if (saved?.activeSection === 'devices_geo' || saved?.activeSection === 'actions') {
+        return 'landing_pages';
+      }
       if (saved?.activeSection && VALID_TRACKING_SECTIONS.has(saved.activeSection)) {
         return saved.activeSection as TrackingSectionId;
       }
@@ -129,11 +130,12 @@ export function TrackingWorkspace() {
   const [lpCategoryFilter, setLpCategoryFilter] = useState<string>('all');
   const [hideNoiseLp, setHideNoiseLp] = useState<boolean>(true);
   const [lpPathQuery, setLpPathQuery] = useState<string>('');
-  const [lpMinNewUsers, setLpMinNewUsers] = useState<'all' | 'gt0'>('all');
-  const [lpMinSessions, setLpMinSessions] = useState<'all' | 'gt0'>('all');
+  const [lpMinClicks, setLpMinClicks] = useState<'all' | 'gt0'>('all');
   const [lpMinForms, setLpMinForms] = useState<'all' | 'gt0'>('all');
   const [lpMinLeads, setLpMinLeads] = useState<'all' | 'gt0'>('all');
-  const [lpSortBy, setLpSortBy] = useState<'default' | 'newUsers_desc' | 'sessions_desc' | 'forms_desc' | 'leads_desc'>('default');
+  const [lpSortBy, setLpSortBy] = useState<
+    'default' | 'clicks_desc' | 'newUsers_desc' | 'sessions_desc' | 'forms_desc' | 'leads_desc'
+  >('default');
   const ga4ExcelCalc = useMktExcelSelection();
 
   const [page, setPage] = useState(() => loadRouteState<{ page?: number }>('tracking')?.page || 1);
@@ -243,6 +245,12 @@ export function TrackingWorkspace() {
   const [refreshing, setRefreshing] = useState(false);
   const [checkedAtIso, setCheckedAtIso] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (scope.websiteId && scope.websiteId !== 'all' && adsScopeMode !== 'website') {
+      setAdsScopeMode('website');
+    }
+  }, [scope.websiteId, adsScopeMode]);
 
   useEffect(() => {
     const nextSig = `${scope.websiteId}|${scope.preset}|${scope.from}|${scope.to}`;
@@ -362,9 +370,7 @@ export function TrackingWorkspace() {
       activeSection,
       businessTab: isAds ? 'ads' : 'traffic',
       trafficSubTab:
-        activeSection === 'landing_pages' ||
-          activeSection === 'channels' ||
-          activeSection === 'actions'
+        activeSection === 'landing_pages' || activeSection === 'channels'
           ? activeSection
           : 'landing_pages',
       adsScopeMode,
@@ -583,12 +589,6 @@ export function TrackingWorkspace() {
                   label: 'Hiệu suất kênh',
                   icon: Share2,
                   badge: channelRows.length > 0 ? channelRows.length : null,
-                },
-                {
-                  id: 'actions',
-                  label: 'Sự kiện & Click',
-                  icon: MousePointerClick,
-                  badge: data?.allGa4Events?.length ? data.allGa4Events.length : null,
                 },
               ],
             },
@@ -850,93 +850,155 @@ export function TrackingWorkspace() {
           )}
 
           {/* =============================================================== */}
-          {/* SECTION 2: TRANG ĐÍCH (USER MỚI & PHÂN LOẠI)                    */}
+          {/* SECTION 2: TRANG ĐÍCH (PHÂN LOẠI, CLICK, USER MỚI, LEAD)         */}
           {/* =============================================================== */}
           {activeSection === 'landing_pages' && (
             <div className="space-y-3">
               <section className="bg-white border border-slate-200/90 rounded-[12px] shadow-2xs overflow-hidden">
                 {/* Bộ lọc phân loại trang đích + Ẩn trang kỹ thuật/nhân viên */}
-                <div className="px-4 py-2.5 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setLpCategoryFilter('all')}
-                      className={`px-2.5 py-1 rounded-lg font-semibold transition ${lpCategoryFilter === 'all'
-                          ? 'bg-[#1A73E8] text-white'
-                          : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
-                        }`}
-                    >
-                      Tất cả ({visibleLandingPageCount})
-                    </button>
-                    {(data?.tables.landingPageCategories || [])
-                      .filter((cat) => !hideNoiseLp || cat.categoryKey !== 'technical_noise')
-                      .map((cat) => (
-                        <button
-                          key={cat.categoryKey}
-                          type="button"
-                          onClick={() => setLpCategoryFilter(cat.categoryKey)}
-                          className={`px-2.5 py-1 rounded-lg font-semibold transition inline-flex items-center gap-1.5 ${lpCategoryFilter === cat.categoryKey
-                              ? 'bg-[#1A73E8] text-white'
-                              : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
-                            }`}
-                        >
-                          <span>{cat.categoryLabel}</span>
-                          <span
-                            className={`tabular-nums text-[10px] px-1 rounded ${lpCategoryFilter === cat.categoryKey ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                <div className="px-4 py-3 bg-slate-50/70 border-b border-slate-200 space-y-2.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setLpCategoryFilter('all')}
+                        className={`px-2.5 py-1 rounded-lg font-semibold transition ${lpCategoryFilter === 'all'
+                            ? 'bg-[#1A73E8] text-white'
+                            : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+                          }`}
+                      >
+                        Tất cả ({visibleLandingPageCount})
+                      </button>
+                      {(data?.tables.landingPageCategories || [])
+                        .filter((cat) => !hideNoiseLp || cat.categoryKey !== 'technical_noise')
+                        .map((cat) => (
+                          <button
+                            key={cat.categoryKey}
+                            type="button"
+                            onClick={() => setLpCategoryFilter(cat.categoryKey)}
+                            className={`px-2.5 py-1 rounded-lg font-semibold transition inline-flex items-center gap-1.5 ${lpCategoryFilter === cat.categoryKey
+                                ? 'bg-[#1A73E8] text-white'
+                                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
                               }`}
                           >
-                            {cat.newUsers !== null ? cat.newUsers : cat.sessions}
-                          </span>
-                        </button>
-                      ))}
-                  </div>
-
-                  <label className="inline-flex items-center gap-1.5 text-slate-600 font-medium cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={hideNoiseLp}
-                      onChange={(e) => setHideNoiseLp(e.target.checked)}
-                      className="rounded border-slate-300 text-[#1E3A8A]"
-                    />
-                    <span>Ẩn trang kỹ thuật / (not set)</span>
-                  </label>
-                </div>
-
-                <div className="px-4 py-2.5 bg-white border-b border-slate-200 grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
-                  <div className="rounded-lg bg-slate-50/80 border border-slate-200/70 px-3 py-2 flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-slate-700 shrink-0">Thiết bị truy cập:</span>
-                    {(data?.charts.deviceRows || []).length === 0 ? (
-                      <span className="text-slate-400">Chưa có dữ liệu thiết bị</span>
-                    ) : (
-                      (() => {
-                        const totalDev = (data?.charts.deviceRows || []).reduce((acc, r) => acc + r.sessions, 0) || 1;
-                        return (data?.charts.deviceRows || []).slice(0, 4).map((d) => {
-                          const pct = Math.round((d.sessions / totalDev) * 100);
-                          return (
+                            <span>{cat.categoryLabel}</span>
                             <span
-                              key={d.deviceCategory}
-                              className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-medium capitalize tabular-nums"
+                              className={`tabular-nums text-[10px] px-1 rounded ${lpCategoryFilter === cat.categoryKey ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                                }`}
                             >
-                              {d.deviceCategory || 'Khác'}: <strong className="text-[#1E3A8A]">{pct}%</strong> ({d.sessions.toLocaleString('vi-VN')})
+                              {cat.newUsers !== null ? cat.newUsers : cat.sessions}
                             </span>
-                          );
-                        });
-                      })()
-                    )}
+                          </button>
+                        ))}
+                    </div>
+
+                    <label className="inline-flex items-center gap-1.5 text-slate-600 font-medium cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={hideNoiseLp}
+                        onChange={(e) => setHideNoiseLp(e.target.checked)}
+                        className="rounded border-slate-300 text-[#1E3A8A]"
+                      />
+                      <span>Ẩn trang kỹ thuật / (not set)</span>
+                    </label>
                   </div>
-                  <div className="rounded-lg bg-slate-50/80 border border-slate-200/70 px-3 py-2 flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-slate-700 shrink-0">Khu vực hàng đầu:</span>
-                    {(data?.charts.geoRows || []).length === 0 ? (
-                      <span className="text-slate-400">Chưa có dữ liệu khu vực</span>
-                    ) : (
-                      (data?.charts.geoRows || []).slice(0, 5).map((g) => (
-                        <span
-                          key={g.locationLabel}
-                          className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-medium tabular-nums"
+
+                  {/* Thanh tìm kiếm & lọc thẩm mỹ (thay cho hàng ô nhập rời rạc trong tiêu đề bảng) */}
+                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/80">
+                    <div className="relative flex-1 min-w-[200px] max-w-sm">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={lpPathQuery}
+                        onChange={(e) => setLpPathQuery(e.target.value)}
+                        placeholder="Tìm kiếm URL trang đích..."
+                        className="w-full h-8 pl-8 pr-7 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                      />
+                      {lpPathQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setLpPathQuery('')}
+                          aria-label="Xóa tìm URL"
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
                         >
-                          {g.locationLabel}: <strong className="text-emerald-700">{g.sessions.toLocaleString('vi-VN')}</strong>
-                        </span>
-                      ))
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    <select
+                      aria-label="Sắp xếp trang đích"
+                      value={lpSortBy}
+                      onChange={(e) =>
+                        setLpSortBy(
+                          e.target.value as
+                            | 'default'
+                            | 'clicks_desc'
+                            | 'newUsers_desc'
+                            | 'sessions_desc'
+                            | 'forms_desc'
+                            | 'leads_desc',
+                        )
+                      }
+                      className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#1E3A8A]"
+                    >
+                      <option value="default">Sắp xếp: Mặc định</option>
+                      <option value="clicks_desc">Click nhiều nhất ↓</option>
+                      <option value="newUsers_desc">User mới nhiều nhất ↓</option>
+                      <option value="sessions_desc">Phiên truy cập ↓</option>
+                      <option value="forms_desc">Biểu mẫu ↓</option>
+                      <option value="leads_desc">Lead CRM ↓</option>
+                    </select>
+
+                    <button
+                      type="button"
+                      onClick={() => setLpMinClicks((prev) => (prev === 'gt0' ? 'all' : 'gt0'))}
+                      className={`h-8 px-2.5 rounded-lg border text-xs font-semibold transition ${
+                        lpMinClicks === 'gt0'
+                          ? 'bg-[#1E3A8A] border-[#1E3A8A] text-white'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      Có Click &gt; 0
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLpMinForms((prev) => (prev === 'gt0' ? 'all' : 'gt0'))}
+                      className={`h-8 px-2.5 rounded-lg border text-xs font-semibold transition ${
+                        lpMinForms === 'gt0'
+                          ? 'bg-[#1E3A8A] border-[#1E3A8A] text-white'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      Có Form &gt; 0
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLpMinLeads((prev) => (prev === 'gt0' ? 'all' : 'gt0'))}
+                      className={`h-8 px-2.5 rounded-lg border text-xs font-semibold transition ${
+                        lpMinLeads === 'gt0'
+                          ? 'bg-[#1E3A8A] border-[#1E3A8A] text-white'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      Có Lead CRM &gt; 0
+                    </button>
+
+                    {(lpPathQuery || lpCategoryFilter !== 'all' || lpMinClicks !== 'all' || lpMinForms !== 'all' || lpMinLeads !== 'all' || lpSortBy !== 'default') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLpPathQuery('');
+                          setLpCategoryFilter('all');
+                          setLpMinClicks('all');
+                          setLpMinForms('all');
+                          setLpMinLeads('all');
+                          setLpSortBy('default');
+                        }}
+                        className="h-8 px-2.5 rounded-lg text-xs font-semibold text-[#1E3A8A] hover:underline"
+                      >
+                        Xóa bộ lọc
+                      </button>
                     )}
                   </div>
                 </div>
@@ -960,7 +1022,7 @@ export function TrackingWorkspace() {
                       <tr>
                         <th scope="col" className="py-2.5 px-4 font-semibold">Trang đích (Landing Page)</th>
                         <th scope="col" className="py-2.5 px-3 font-semibold">Phân loại</th>
-                        <th scope="col" className="py-2.5 px-3 font-semibold">Thiết bị · Khu vực</th>
+                        <th scope="col" className="py-2.5 px-3 font-semibold text-right">Click</th>
                         <th scope="col" className="py-2.5 px-3 font-semibold text-right">User mới</th>
                         <th scope="col" className="py-2.5 px-3 font-semibold text-right">Tỷ lệ khách mới</th>
                         <th scope="col" className="py-2.5 px-3 font-semibold text-right">Phiên truy cập</th>
@@ -968,127 +1030,22 @@ export function TrackingWorkspace() {
                         <th scope="col" className="py-2.5 px-3 font-semibold text-right">Sự kiện biểu mẫu</th>
                         <th scope="col" className="py-2.5 px-4 font-semibold text-right">Lead CRM hợp lệ</th>
                       </tr>
-                      <tr className="bg-slate-50/95 text-[11px] font-normal">
-                        <th className="py-1.5 px-2">
-                          <input
-                            type="text"
-                            value={lpPathQuery}
-                            onChange={(e) => setLpPathQuery(e.target.value)}
-                            placeholder="Lọc URL..."
-                            className="w-full h-6 px-2 rounded border border-slate-200 bg-white text-[11px] text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-                          />
-                        </th>
-                        <th className="py-1.5 px-2">
-                          <select
-                            aria-label="Lọc cột phân loại trang đích"
-                            value={lpCategoryFilter}
-                            onChange={(e) => setLpCategoryFilter(e.target.value)}
-                            className="w-full h-6 px-1.5 rounded border border-slate-200 bg-white text-[11px] text-slate-700"
-                          >
-                            <option value="all">Tất cả</option>
-                            {(data?.tables.landingPageCategories || [])
-                              .filter((cat) => !hideNoiseLp || cat.categoryKey !== 'technical_noise')
-                              .map((cat) => (
-                                <option key={cat.categoryKey} value={cat.categoryKey}>
-                                  {cat.categoryLabel}
-                                </option>
-                              ))}
-                          </select>
-                        </th>
-                        <th className="py-1.5 px-2 text-center text-[10px] text-slate-400">
-                          Tổng hợp phạm vi
-                        </th>
-                        <th className="py-1.5 px-2">
-                          <select
-                            aria-label="Lọc User mới"
-                            value={lpMinNewUsers}
-                            onChange={(e) => setLpMinNewUsers(e.target.value as 'all' | 'gt0')}
-                            className="w-full h-6 px-1 rounded border border-slate-200 bg-white text-[11px] text-slate-700"
-                          >
-                            <option value="all">Tất cả</option>
-                            <option value="gt0">&gt; 0</option>
-                          </select>
-                        </th>
-                        <th className="py-1.5 px-2" />
-                        <th className="py-1.5 px-2">
-                          <select
-                            aria-label="Lọc Phiên truy cập"
-                            value={lpMinSessions}
-                            onChange={(e) => setLpMinSessions(e.target.value as 'all' | 'gt0')}
-                            className="w-full h-6 px-1 rounded border border-slate-200 bg-white text-[11px] text-slate-700"
-                          >
-                            <option value="all">Tất cả</option>
-                            <option value="gt0">&gt; 0</option>
-                          </select>
-                        </th>
-                        <th className="py-1.5 px-2">
-                          <select
-                            aria-label="Sắp xếp bảng"
-                            value={lpSortBy}
-                            onChange={(e) =>
-                              setLpSortBy(
-                                e.target.value as
-                                  | 'default'
-                                  | 'newUsers_desc'
-                                  | 'sessions_desc'
-                                  | 'forms_desc'
-                                  | 'leads_desc',
-                              )
-                            }
-                            className="w-full h-6 px-1 rounded border border-slate-200 bg-white text-[11px] text-slate-700"
-                          >
-                            <option value="default">Mặc định</option>
-                            <option value="newUsers_desc">User mới ↓</option>
-                            <option value="sessions_desc">Phiên ↓</option>
-                            <option value="forms_desc">Form ↓</option>
-                            <option value="leads_desc">Lead ↓</option>
-                          </select>
-                        </th>
-                        <th className="py-1.5 px-2">
-                          <select
-                            aria-label="Lọc Sự kiện biểu mẫu"
-                            value={lpMinForms}
-                            onChange={(e) => setLpMinForms(e.target.value as 'all' | 'gt0')}
-                            className="w-full h-6 px-1 rounded border border-slate-200 bg-white text-[11px] text-slate-700"
-                          >
-                            <option value="all">Tất cả</option>
-                            <option value="gt0">&gt; 0</option>
-                          </select>
-                        </th>
-                        <th className="py-1.5 px-2">
-                          <select
-                            aria-label="Lọc Lead CRM"
-                            value={lpMinLeads}
-                            onChange={(e) => setLpMinLeads(e.target.value as 'all' | 'gt0')}
-                            className="w-full h-6 px-1 rounded border border-slate-200 bg-white text-[11px] text-slate-700"
-                          >
-                            <option value="all">Tất cả</option>
-                            <option value="gt0">&gt; 0</option>
-                          </select>
-                        </th>
-                      </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {(() => {
-                        const topDevice = data?.charts.deviceRows?.[0]?.deviceCategory || '—';
-                        const topGeo = data?.charts.geoRows?.[0]?.locationLabel || '—';
-                        const devGeoInline =
-                          topDevice !== '—' || topGeo !== '—'
-                            ? `${topDevice} · ${topGeo}`
-                            : '—';
                         const filteredLp = (lpTable?.rows || [])
                           .filter((row) => {
                             if (hideNoiseLp && row.categoryKey === 'technical_noise') return false;
                             if (lpCategoryFilter !== 'all' && row.categoryKey !== lpCategoryFilter) return false;
                             if (searchTerm && !row.landingPage.toLowerCase().includes(searchTerm)) return false;
                             if (lpPathQuery.trim() && !row.landingPage.toLowerCase().includes(lpPathQuery.trim().toLowerCase())) return false;
-                            if (lpMinNewUsers === 'gt0' && (row.newUsers || 0) <= 0) return false;
-                            if (lpMinSessions === 'gt0' && (row.sessions || 0) <= 0) return false;
+                            if (lpMinClicks === 'gt0' && (row.clickCount || 0) <= 0) return false;
                             if (lpMinForms === 'gt0' && (row.successfulFormCount || 0) <= 0) return false;
                             if (lpMinLeads === 'gt0' && (row.validLeadCount || 0) <= 0) return false;
                             return true;
                           })
                           .sort((a, b) => {
+                            if (lpSortBy === 'clicks_desc') return (b.clickCount || 0) - (a.clickCount || 0);
                             if (lpSortBy === 'newUsers_desc') return (b.newUsers || 0) - (a.newUsers || 0);
                             if (lpSortBy === 'sessions_desc') return (b.sessions || 0) - (a.sessions || 0);
                             if (lpSortBy === 'forms_desc') return (b.successfulFormCount || 0) - (a.successfulFormCount || 0);
@@ -1117,8 +1074,13 @@ export function TrackingWorkspace() {
                                 {row.categoryLabel || 'Trang khác'}
                               </span>
                             </td>
-                            <td className="py-2.5 px-3 text-[11px] text-slate-600 whitespace-nowrap capitalize">
-                              {devGeoInline}
+                            <td
+                              onClick={() => ga4ExcelCalc.toggleCell(`lp:${row.landingPage}:click`, 'Click', row.clickCount)}
+                              className={`py-2.5 px-3 text-right font-bold text-[#1E3A8A] tabular-nums ${ga4ExcelCalc.cellClass(`lp:${row.landingPage}:click`)}`}
+                            >
+                              {row.clickCount !== null && row.clickCount !== undefined
+                                ? row.clickCount.toLocaleString('vi-VN')
+                                : '—'}
                             </td>
                             <td
                               onClick={() => ga4ExcelCalc.toggleCell(`lp:${row.landingPage}:nu`, 'User mới', row.newUsers)}
@@ -1172,13 +1134,14 @@ export function TrackingWorkspace() {
                         if (lpCategoryFilter !== 'all' && row.categoryKey !== lpCategoryFilter) return false;
                         if (searchTerm && !row.landingPage.toLowerCase().includes(searchTerm)) return false;
                         if (lpPathQuery.trim() && !row.landingPage.toLowerCase().includes(lpPathQuery.trim().toLowerCase())) return false;
-                        if (lpMinNewUsers === 'gt0' && (row.newUsers || 0) <= 0) return false;
-                        if (lpMinSessions === 'gt0' && (row.sessions || 0) <= 0) return false;
+                        if (lpMinClicks === 'gt0' && (row.clickCount || 0) <= 0) return false;
                         if (lpMinForms === 'gt0' && (row.successfulFormCount || 0) <= 0) return false;
                         if (lpMinLeads === 'gt0' && (row.validLeadCount || 0) <= 0) return false;
                         return true;
                       });
                       if (filteredLp.length === 0) return null;
+                      const sumClicks = filteredLp.reduce((s, r) => s + (r.clickCount || 0), 0);
+                      const hasAnyClick = filteredLp.some((r) => r.clickCount !== null && r.clickCount !== undefined);
                       const sumNu = filteredLp.reduce((s, r) => s + (r.newUsers || 0), 0);
                       const sumSess = filteredLp.reduce((s, r) => s + (r.sessions || 0), 0);
                       const sumForm = filteredLp.reduce((s, r) => s + (r.successfulFormCount || 0), 0);
@@ -1188,7 +1151,7 @@ export function TrackingWorkspace() {
                           <tr>
                             <td className="py-2.5 px-4">Σ TỔNG ({filteredLp.length} trang đích)</td>
                             <td className="py-2.5 px-3 text-slate-400 font-normal">—</td>
-                            <td className="py-2.5 px-3 text-slate-400 font-normal">—</td>
+                            <td className="py-2.5 px-3 text-right tabular-nums">{hasAnyClick ? sumClicks.toLocaleString('vi-VN') : '—'}</td>
                             <td className="py-2.5 px-3 text-right tabular-nums">{sumNu.toLocaleString('vi-VN')}</td>
                             <td className="py-2.5 px-3 text-right tabular-nums">—</td>
                             <td className="py-2.5 px-3 text-right tabular-nums">{sumSess.toLocaleString('vi-VN')}</td>
@@ -1246,93 +1209,7 @@ export function TrackingWorkspace() {
           )}
 
           {/* =============================================================== */}
-          {/* SECTION 4: SỰ KIỆN & CLICK TRONG KỲ                             */}
-          {/* =============================================================== */}
-          {activeSection === 'actions' && (
-            <div className="space-y-4">
-              <section className="bg-white border border-slate-200/90 rounded-[12px] shadow-2xs overflow-hidden space-y-4">
-                <div tabIndex={0} role="region" aria-label="Bảng hành động tương tác" className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 sticky top-0">
-                      <tr>
-                        <th scope="col" className="py-2.5 px-4 font-semibold">Hành động</th>
-                        <th scope="col" className="py-2.5 px-3 font-semibold">Tên sự kiện</th>
-                        <th scope="col" className="py-2.5 px-3 font-semibold text-right">Số lượt</th>
-                        <th scope="col" className="py-2.5 px-4 font-semibold">Mô tả</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {(data?.tables.interactionRows || []).map((row) => (
-                        <tr key={row.actionKey} className="hover:bg-slate-50/70">
-                          <th scope="row" className="py-3 px-4 font-semibold text-slate-900">
-                            {row.actionLabel}
-                          </th>
-                          <td className="py-3 px-3 font-mono text-slate-600">
-                            {row.mappedEventName || 'Chưa cài đặt'}
-                          </td>
-                          <td className="py-3 px-3 text-right font-semibold tabular-nums">
-                            {row.count !== null ? (
-                              row.count.toLocaleString('vi-VN')
-                            ) : (
-                              <span className="text-amber-700 font-medium">Chưa đo</span>
-                            )}
-                          </td>
-                          <td className="py-3 px-4 text-slate-600">{row.meaning}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="border-t border-slate-200 pt-3 px-4 pb-4 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div>
-                      <strong className="text-slate-900">
-                        Chi tiết Sự kiện &amp; Lượt nhấp trong kỳ
-                      </strong>
-                      <p className="text-[11px] text-slate-500">
-                        Thống kê toàn bộ sự kiện ghi nhận theo phạm vi ngày đã chọn
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                    <table className="w-full text-left border-collapse text-xs">
-                      <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                        <tr>
-                          <th className="py-2 px-3 font-semibold">Tên sự kiện</th>
-                          <th className="py-2 px-3 font-semibold text-right">Trong kỳ</th>
-                          <th className="py-2 px-3 font-semibold text-right">Người dùng</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {(data?.allGa4Events || [])
-                          .filter((ev) => !searchTerm || ev.eventName.toLowerCase().includes(searchTerm))
-                          .map((ev) => (
-                            <tr key={ev.eventName} className="hover:bg-slate-50/70">
-                              <td className="py-2 px-3 font-mono font-semibold text-slate-800">
-                                {ev.eventName}
-                              </td>
-                              <td className="py-2 px-3 text-right font-semibold tabular-nums">
-                                {ev.eventCount.toLocaleString('vi-VN')}
-                              </td>
-                              <td className="py-2 px-3 text-right text-slate-600 tabular-nums">
-                                {ev.totalUsers !== null && ev.totalUsers !== undefined
-                                  ? ev.totalUsers.toLocaleString('vi-VN')
-                                  : '—'}
-                              </td>
-                            </tr>
-                          ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </section>
-            </div>
-          )}
-
-          {/* =============================================================== */}
-          {/* SECTION 4B: THIẾT BỊ & KHU VỰC                                  */}
+          {/* SECTION 5-6C: QUẢNG CÁO GOOGLE ADS                              */}
           {/* =============================================================== */}
           <TrackingAdsAndGeoSections
             activeSection={activeSection}

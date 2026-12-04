@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { ExternalLink, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { ExternalLink, Search, X } from 'lucide-react';
 import {
   formatSafePeriodComparison,
   type M03AdsSeoDashboardDto,
@@ -24,9 +24,66 @@ export function SeoContentTabSection({
   formatWorkflowStatus,
   onScoreArticle,
 }: SeoContentTabSectionProps) {
+  const [contentQuery, setContentQuery] = useState('');
+  const [workflowFilter, setWorkflowFilter] = useState<'ALL' | 'published' | 'draft' | 'other'>('ALL');
+
+  const filteredRows = useMemo(() => {
+    const q = contentQuery.trim().toLowerCase();
+    return rows.filter((art) => {
+      if (workflowFilter === 'published' && art.workflowStatus !== 'published') return false;
+      if (workflowFilter === 'draft' && art.workflowStatus !== 'draft') return false;
+      if (
+        workflowFilter === 'other' &&
+        (art.workflowStatus === 'published' || art.workflowStatus === 'draft')
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      const hay = [
+        art.title,
+        art.targetUrl || '',
+        art.targetQuery,
+        art.targetWebsite || '',
+        art.owner || '',
+      ]
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [rows, contentQuery, workflowFilter]);
+
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-xs border-collapse">
+    <div className="space-y-0">
+      <div className="px-4 py-2.5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={contentQuery}
+              onChange={(e) => setContentQuery(e.target.value)}
+              placeholder="Tìm tiêu đề, từ khóa, URL, người phụ trách..."
+              className="h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 w-64 focus:outline-none focus:border-[#1E3A8A]"
+            />
+          </div>
+          <select
+            aria-label="Lọc trạng thái bài viết"
+            value={workflowFilter}
+            onChange={(e) => setWorkflowFilter(e.target.value as typeof workflowFilter)}
+            className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700"
+          >
+            <option value="ALL">Mọi trạng thái</option>
+            <option value="draft">Bản nháp / Chờ duyệt</option>
+            <option value="other">Đang viết / Biên tập</option>
+            <option value="published">Đã xuất bản</option>
+          </select>
+        </div>
+        <span className="text-[11px] font-medium text-slate-500 tabular-nums">
+          {filteredRows.length}/{rows.length} bài viết
+        </span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs border-collapse">
         <thead>
           <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
             <th scope="col" className="py-2.5 px-4 text-left font-semibold">
@@ -50,14 +107,16 @@ export function SeoContentTabSection({
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {rows.length === 0 ? (
+          {filteredRows.length === 0 ? (
             <tr>
               <td colSpan={6} className="py-10 text-center text-slate-400">
-                Chưa có bài viết SEO nào trong danh sách cho phạm vi website đang chọn.
+                {rows.length === 0
+                  ? 'Chưa có bài viết SEO nào trong danh sách cho phạm vi website đang chọn.'
+                  : 'Không có bài viết SEO nào khớp bộ lọc hiện tại.'}
               </td>
             </tr>
           ) : (
-            rows.map((art) => (
+            filteredRows.map((art) => (
               <tr key={art.contentId} className="hover:bg-slate-50/70">
                 <td className="py-2.5 px-4 font-medium text-slate-900 max-w-[340px]">
                   <div className="truncate" title={art.title}>
@@ -107,6 +166,7 @@ export function SeoContentTabSection({
           )}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
@@ -116,8 +176,14 @@ export interface SeoDevicesCountriesSectionProps {
 }
 
 export function SeoDevicesCountriesSection({ rows }: SeoDevicesCountriesSectionProps) {
-  const deviceRows = rows.filter((r) => r.dimensionType === 'DEVICE');
-  const countryRows = rows.filter((r) => r.dimensionType === 'COUNTRY');
+  const [dimQuery, setDimQuery] = useState('');
+  const q = dimQuery.trim().toLowerCase();
+  const deviceRows = rows.filter(
+    (r) => r.dimensionType === 'DEVICE' && (!q || r.dimensionKey.toLowerCase().includes(q)),
+  );
+  const countryRows = rows.filter(
+    (r) => r.dimensionType === 'COUNTRY' && (!q || r.dimensionKey.toLowerCase().includes(q)),
+  );
 
   const renderDimTable = (
     title: string,
@@ -186,7 +252,23 @@ export function SeoDevicesCountriesSection({ rows }: SeoDevicesCountriesSectionP
   );
 
   return (
-    <div className="p-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div className="p-4 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            value={dimQuery}
+            onChange={(e) => setDimQuery(e.target.value)}
+            placeholder="Tìm thiết bị hoặc mã quốc gia..."
+            className="h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 w-64 focus:outline-none focus:border-[#1E3A8A]"
+          />
+        </div>
+        <span className="text-[11px] font-medium text-slate-500 tabular-nums">
+          {deviceRows.length} thiết bị · {countryRows.length} quốc gia
+        </span>
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
       {renderDimTable(
         `Theo Thiết bị (${deviceRows.length})`,
         'Tìm kiếm theo Desktop, Mobile, Tablet',
@@ -199,6 +281,7 @@ export function SeoDevicesCountriesSection({ rows }: SeoDevicesCountriesSectionP
         countryRows,
         'Chưa đủ dữ liệu quốc gia (Search Console trễ chuẩn 1–2 ngày hoặc website đang chọn chưa có quyền GSC).',
       )}
+      </div>
     </div>
   );
 }
@@ -222,12 +305,50 @@ export function SeoPagesTabSection({
   onJumpToPageQueries,
   websiteDomain,
 }: SeoPagesTabSectionProps) {
+  const [pageQuery, setPageQuery] = useState('');
+  const [onlyWithClicks, setOnlyWithClicks] = useState(false);
+
+  const displayPages = useMemo(() => {
+    const q = pageQuery.trim().toLowerCase();
+    return pageRowsFiltered.filter((r) => {
+      if (onlyWithClicks && r.clicks <= 0) return false;
+      if (q && !r.key.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [pageRowsFiltered, pageQuery, onlyWithClicks]);
+
   const baseDomain = (websiteDomain || 'toantrung.com.vn')
     .trim()
     .replace(/^https?:\/\//i, '')
     .replace(/\/+$/, '');
   return (
     <div className="space-y-0">
+      <div className="px-4 py-2 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={pageQuery}
+              onChange={(e) => setPageQuery(e.target.value)}
+              placeholder="Lọc theo đường dẫn URL trang đích..."
+              className="h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 w-64 focus:outline-none focus:border-[#1E3A8A]"
+            />
+          </div>
+          <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={onlyWithClicks}
+              onChange={(e) => setOnlyWithClicks(e.target.checked)}
+              className="accent-[#1E3A8A]"
+            />
+            <span>Có Click &gt; 0</span>
+          </label>
+        </div>
+        <span className="text-[11px] font-medium text-slate-500 tabular-nums">
+          {displayPages.length}/{pageRowsFiltered.length} trang đích
+        </span>
+      </div>
       {crossFilterQuery && (
         <div className="px-4 py-2.5 bg-emerald-50/80 border-b border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-900">
           <div className="flex items-center gap-2 min-w-0">
@@ -298,17 +419,17 @@ export function SeoPagesTabSection({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {pageRowsFiltered.length === 0 ? (
+            {displayPages.length === 0 ? (
               <tr>
                 <td
                   colSpan={queryPageLinksCount > 0 ? 7 : 6}
                   className="py-10 text-center text-slate-400"
                 >
-                  Không có dữ liệu trang đích trong phạm vi đang chọn.
+                  Không có dữ liệu trang đích phù hợp trong phạm vi đang chọn.
                 </td>
               </tr>
             ) : (
-              pageRowsFiltered.map((r) => {
+              displayPages.map((r) => {
                 const cmp = formatSafePeriodComparison(r.clicks, r.previousClicks);
                 const fullPageHref = /^https?:\/\//i.test(r.key)
                   ? r.key
@@ -377,12 +498,12 @@ export function SeoPagesTabSection({
               })
             )}
           </tbody>
-          {pageRowsFiltered.length > 0 &&
+          {displayPages.length > 0 &&
             (() => {
-              const totalClicks = pageRowsFiltered.reduce((s, r) => s + r.clicks, 0);
-              const totalImpr = pageRowsFiltered.reduce((s, r) => s + r.impressions, 0);
+              const totalClicks = displayPages.reduce((s, r) => s + r.clicks, 0);
+              const totalImpr = displayPages.reduce((s, r) => s + r.impressions, 0);
               const aggCtr = totalImpr > 0 ? ((totalClicks / totalImpr) * 100).toFixed(2) : null;
-              const posRows = pageRowsFiltered.filter((r) => r.averagePosition !== null);
+              const posRows = displayPages.filter((r) => r.averagePosition !== null);
               const avgPos =
                 posRows.length > 0
                   ? (
@@ -392,7 +513,7 @@ export function SeoPagesTabSection({
               return (
                 <tfoot className="bg-blue-50/90 border-t-2 border-[#1E3A8A]/40 font-bold text-[#0F275C] sticky bottom-0">
                   <tr>
-                    <td className="py-2.5 px-4">Σ TỔNG ({pageRowsFiltered.length} trang đích)</td>
+                    <td className="py-2.5 px-4">Σ TỔNG ({displayPages.length} trang đích)</td>
                     <td className="py-2.5 px-3 text-right tabular-nums">
                       {totalClicks.toLocaleString('vi-VN')}
                     </td>

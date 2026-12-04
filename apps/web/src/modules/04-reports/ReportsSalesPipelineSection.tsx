@@ -1,8 +1,8 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, Clock } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, Search } from 'lucide-react';
 import type { M04ResultsReportDto } from '@toantrung/contracts';
 
 export interface ReportsSalesPipelineSectionProps {
@@ -38,6 +38,31 @@ export function ReportsSalesPipelineSection({
   onPrevPendingPage,
   onNextPendingPage,
 }: ReportsSalesPipelineSectionProps) {
+  const [salesQuery, setSalesQuery] = useState('');
+  const [pendingQuery, setPendingQuery] = useState('');
+
+  const filteredSales = useMemo(() => {
+    const q = salesQuery.trim().toLowerCase();
+    if (!q) return sortedSales;
+    return sortedSales.filter(
+      (s) =>
+        s.salesName.toLowerCase().includes(q) ||
+        (s.roleLabel || '').toLowerCase().includes(q),
+    );
+  }, [sortedSales, salesQuery]);
+
+  const pendingLeadRows = data.tables.pendingActionLeads.rows;
+  const filteredPendingRows = useMemo(() => {
+    const q = pendingQuery.trim().toLowerCase();
+    if (!q) return pendingLeadRows;
+    return pendingLeadRows.filter((p) =>
+      [p.leadCode, p.customerLabel, p.assignedSalesName, p.website]
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [pendingLeadRows, pendingQuery]);
+
   return (
     <div className="space-y-4">
       {data.periodActivity && (
@@ -83,11 +108,23 @@ export function ReportsSalesPipelineSection({
 
       {/* Bảng hiệu suất Sales */}
       <section className="rounded-[16px] border border-slate-200 bg-white shadow-xs overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50/70">
+        <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
           <h2 className="text-sm font-bold text-[#0F172A]">Hiệu suất theo nhân sự Kinh doanh</h2>
-          <span className="text-xs text-slate-500 tabular-nums">
-            {sortedSales.length} nhân sự / nhóm
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={salesQuery}
+                onChange={(e) => setSalesQuery(e.target.value)}
+                placeholder="Tìm nhân sự Sales..."
+                className="h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 w-44 sm:w-52 focus:outline-none focus:border-blue-400"
+              />
+            </div>
+            <span className="text-xs text-slate-500 tabular-nums">
+              {filteredSales.length} nhân sự / nhóm
+            </span>
+          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left tabular-nums">
@@ -175,14 +212,16 @@ export function ReportsSalesPipelineSection({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {sortedSales.length === 0 ? (
+              {filteredSales.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
-                    Chưa có dữ liệu nhân sự trong kỳ chọn.
+                    {sortedSales.length === 0
+                      ? 'Chưa có dữ liệu nhân sự trong kỳ chọn.'
+                      : 'Không tìm thấy nhân sự phù hợp từ khóa lọc.'}
                   </td>
                 </tr>
               ) : (
-                sortedSales.map((s) => {
+                filteredSales.map((s) => {
                   const rate =
                     s.validCount > 0 ? `${((s.wonCount / s.validCount) * 100).toFixed(1)}%` : '—';
                   return (
@@ -216,19 +255,31 @@ export function ReportsSalesPipelineSection({
 
       {/* Bảng hồ sơ báo giá chờ phản hồi */}
       <section className="rounded-[16px] border border-slate-200 bg-white shadow-xs overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50/70">
+        <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
           <div className="flex items-center gap-2">
             <Clock className="w-4 h-4 text-amber-600" />
             <h2 className="text-sm font-bold text-[#0F172A]">
               Hồ sơ đã gửi báo giá chờ phản hồi ({data.tables.pendingActionLeads.totalRows})
             </h2>
           </div>
-          <Link
-            href={buildLeadsDrilldownHref({ status: 'quote_sent' })}
-            className="text-xs font-semibold text-blue-700 hover:underline"
-          >
-            Xem trên trang Lead →
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={pendingQuery}
+                onChange={(e) => setPendingQuery(e.target.value)}
+                placeholder="Tìm mã Lead, khách, Sales, web..."
+                className="h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 w-48 sm:w-56 focus:outline-none focus:border-blue-400"
+              />
+            </div>
+            <Link
+              href={buildLeadsDrilldownHref({ status: 'quote_sent' })}
+              className="text-xs font-semibold text-blue-700 hover:underline"
+            >
+              Xem trên trang Lead →
+            </Link>
+          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left tabular-nums">
@@ -242,14 +293,16 @@ export function ReportsSalesPipelineSection({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {data.tables.pendingActionLeads.rows.length === 0 ? (
+              {filteredPendingRows.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                    Không có hồ sơ báo giá chờ phản hồi trong phạm vi đang chọn.
+                    {pendingLeadRows.length === 0
+                      ? 'Không có hồ sơ báo giá chờ phản hồi trong phạm vi đang chọn.'
+                      : 'Không tìm thấy hồ sơ khớp từ khóa lọc.'}
                   </td>
                 </tr>
               ) : (
-                data.tables.pendingActionLeads.rows.map((p) => (
+                filteredPendingRows.map((p) => (
                   <tr key={p.leadId} className="hover:bg-slate-50">
                     <td className="px-4 py-2.5 font-semibold text-[#1E3A8A]">
                       <Link

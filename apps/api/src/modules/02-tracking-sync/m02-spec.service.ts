@@ -702,27 +702,78 @@ export async function getM02TrafficInteractionSpec(params?: {
     }
   }
 
+  // Aggregate real Click counts per landing page path (from Google Ads landing pages + contact_click touchpoints + DB page clicks)
+  const normalizeLpPathKey = (raw: string): string => {
+    const cleaned = cleanLandingPagePath(raw);
+    try {
+      const pathOnly = /^https?:\/\//i.test(cleaned)
+        ? new URL(cleaned).pathname
+        : cleaned.split('?')[0];
+      const normalized = pathOnly.trim().toLowerCase().replace(/\/+$/, '');
+      return normalized || '/';
+    } catch {
+      return cleaned.trim().toLowerCase() || '/';
+    }
+  };
+
+  const clicksByPathKey = new Map<string, number>();
+  let hasClickTelemetry = false;
+
+  for (const lp of gadsLiveSnap?.landingPages || []) {
+    if (scope.selectedWebsite && !matchesWebsiteDomain(lp.url, scope.selectedWebsite)) continue;
+    hasClickTelemetry = true;
+    const key = normalizeLpPathKey(lp.url);
+    clicksByPathKey.set(key, (clicksByPathKey.get(key) || 0) + (lp.clicks || 0));
+  }
+
+  for (const tp of touchpoints) {
+    if (tp.eventType !== 'contact_click') continue;
+    const dayStr = tp.occurredAt.slice(0, 10);
+    if (dayStr < scope.startDateStr || dayStr > scope.endDateStr) continue;
+    if (scope.selectedWebsite && !matchesWebsiteDomain(tp.sourceWebsite, scope.selectedWebsite)) {
+      continue;
+    }
+    hasClickTelemetry = true;
+    const key = normalizeLpPathKey(tp.pageUrl || '/');
+    clicksByPathKey.set(key, (clicksByPathKey.get(key) || 0) + 1);
+  }
+
+  for (const p of pageRows) {
+    if ((p.clicks || 0) > 0) {
+      hasClickTelemetry = true;
+      if (!gadsLiveSnap?.landingPages?.length) {
+        const key = normalizeLpPathKey(p.pageUrlRaw || p.pagePathNorm || p.campaignExternalId);
+        clicksByPathKey.set(key, (clicksByPathKey.get(key) || 0) + (p.clicks || 0));
+      }
+    }
+  }
+
   const allLandingRows: M02LandingPageRowDto[] = Array.from(lpMap.values())
     .sort((a, b) => (b.newUsers ?? b.sessions) - (a.newUsers ?? a.sessions) || b.validLeadCount - a.validLeadCount)
-    .map((r) => ({
-      landingPage: r.landingPage,
-      sessions: r.sessions,
-      engagedSessions: r.engagedSessions,
-      engagementRatePct:
-        r.engagedSessions !== null && r.sessions > 0
-          ? Number(((r.engagedSessions / r.sessions) * 100).toFixed(2))
-          : null,
-      successfulFormCount: r.conversions,
-      validLeadCount: r.validLeadCount,
-      newUsers: r.newUsers,
-      totalUsers: r.totalUsers,
-      newUserRatePct:
-        r.newUsers !== null && r.totalUsers !== null && r.totalUsers > 0
-          ? Number(((r.newUsers / r.totalUsers) * 100).toFixed(1))
-          : null,
-      categoryKey: r.categoryKey,
-      categoryLabel: r.categoryLabel,
-    }));
+    .map((r) => {
+      const pathKey = normalizeLpPathKey(r.landingPage);
+      const clickVal = hasClickTelemetry ? (clicksByPathKey.get(pathKey) ?? 0) : null;
+      return {
+        landingPage: r.landingPage,
+        clickCount: clickVal,
+        sessions: r.sessions,
+        engagedSessions: r.engagedSessions,
+        engagementRatePct:
+          r.engagedSessions !== null && r.sessions > 0
+            ? Number(((r.engagedSessions / r.sessions) * 100).toFixed(2))
+            : null,
+        successfulFormCount: r.conversions,
+        validLeadCount: r.validLeadCount,
+        newUsers: r.newUsers,
+        totalUsers: r.totalUsers,
+        newUserRatePct:
+          r.newUsers !== null && r.totalUsers !== null && r.totalUsers > 0
+            ? Number(((r.newUsers / r.totalUsers) * 100).toFixed(1))
+            : null,
+        categoryKey: r.categoryKey,
+        categoryLabel: r.categoryLabel,
+      };
+    });
 
   // Aggregate landing page categories (e.g. Sản phẩm LED, Dự án thực tế, Báo giá & Liên hệ...)
   const lpCatMap = new Map<
@@ -1381,7 +1432,7 @@ export async function getM02TrafficInteractionSpec(params?: {
     filterByScopedCampaign(st.campaignName),
   );
   const scopedLandingPages = (gadsLiveSnap?.landingPages || []).filter((lp) => {
-    if (effectiveAdsAllWebsites || !scope.selectedWebsite) return true;
+    if (!scope.selectedWebsite) return true;
     return matchesWebsiteDomain(lp.url, scope.selectedWebsite);
   });
 

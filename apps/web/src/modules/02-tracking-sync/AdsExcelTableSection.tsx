@@ -13,6 +13,7 @@ import {
   Globe,
   MoreHorizontal,
   RotateCcw,
+  Search,
 } from 'lucide-react';
 import { UI_VOCABULARY, type M02CampaignRowDto } from '@toantrung/contracts';
 import { useVirtualRows } from '@/core/components/common/VirtualizedExcelGrid';
@@ -176,6 +177,7 @@ export function AdsExcelTableSection({
   onChangeViewMode,
 }: AdsExcelTableSectionProps) {
   const [statusFilter, setStatusFilter] = useState<AdsStatusFilter>('ENABLED');
+  const [localSearch, setLocalSearch] = useState<string>('');
   const [internalViewMode, setInternalViewMode] = useState<AdsViewMode>('summary');
   const viewMode: AdsViewMode = controlledViewMode ?? internalViewMode;
   const setViewMode = (next: AdsViewMode) => {
@@ -248,10 +250,12 @@ export function AdsExcelTableSection({
       : statusFilter;
 
   const filteredCampaigns = useMemo(() => {
+    const localQ = localSearch.trim().toLowerCase();
+    const globalQ = searchTerm.trim().toLowerCase();
     return campaigns.filter((c) => {
       if (effectiveStatusFilter === 'ENABLED' && c.status !== 'ENABLED') return false;
       if (effectiveStatusFilter === 'HAS_COST' && c.cost <= 0 && c.clicks <= 0) return false;
-      if (searchTerm) {
+      if (globalQ || localQ) {
         const hay = [
           c.campaignName,
           c.targetWebsiteDomain || '',
@@ -260,11 +264,12 @@ export function AdsExcelTableSection({
         ]
           .join(' ')
           .toLowerCase();
-        if (!hay.includes(searchTerm)) return false;
+        if (globalQ && !hay.includes(globalQ)) return false;
+        if (localQ && !hay.includes(localQ)) return false;
       }
       return true;
     });
-  }, [campaigns, effectiveStatusFilter, searchTerm]);
+  }, [campaigns, effectiveStatusFilter, searchTerm, localSearch]);
 
   const displayRows = useMemo<TableDisplayRow[]>(() => {
     const sortList = (list: TableDisplayRow[]): TableDisplayRow[] => {
@@ -469,6 +474,17 @@ export function AdsExcelTableSection({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={localSearch}
+              onChange={(e) => setLocalSearch(e.target.value)}
+              placeholder="Tìm chiến dịch, URL..."
+              aria-label="Tìm chiến dịch hoặc link đích"
+              className="h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-[11px] text-slate-800 placeholder:text-slate-400 w-44 sm:w-52 focus:outline-none focus:border-[#1E3A8A]"
+            />
+          </div>
           <div
             role="group"
             aria-label="Phạm vi website phần Quảng cáo"

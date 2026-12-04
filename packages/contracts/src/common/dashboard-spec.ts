@@ -143,6 +143,7 @@ export type M02LandingPageCategoryKey =
 
 export interface M02LandingPageRowDto {
   landingPage: string;
+  clickCount?: number | null;
   sessions: number;
   engagedSessions: number | null;
   engagementRatePct: number | null;
