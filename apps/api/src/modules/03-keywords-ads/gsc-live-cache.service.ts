@@ -510,3 +510,109 @@ export async function getGscLiveSnapshotsForSites(
 
   return results.filter((r): r is GscSiteLiveSnapshot => r !== null);
 }
+
+function spanDaysInclusive(startDate: string, endDate: string): number {
+  const s = Date.parse(`${startDate}T00:00:00Z`);
+  const e = Date.parse(`${endDate}T00:00:00Z`);
+  if (!Number.isFinite(s) || !Number.isFinite(e)) return 0;
+  return Math.max(1, Math.round((e - s) / 86_400_000) + 1);
+}
+
+/**
+ * Lấy cặp snapshot GSC (kỳ hiện tại & kỳ trước) cho M03 Audit.
+ * Nếu đúng khoảng ngày đang xem chưa có dữ liệu live (ví dụ OAuth chưa nối lại hoặc Google chưa chốt tới hôm nay),
+ * fallback thông minh về 2 kỳ gần nhất còn lưu trong GSC Cache để vẫn hiển thị số liệu thật.
+ */
+export async function findCachedGscComparisonPairForSites(
+  siteUrls: string[],
+  startDate: string,
+  endDate: string,
+  prevStartDate: string,
+  prevEndDate: string,
+): Promise<{
+  currentSnaps: GscSiteLiveSnapshot[];
+  prevSnaps: GscSiteLiveSnapshot[];
+  currentLabel: string;
+  previousLabel: string;
+  fromCacheFallback: boolean;
+}> {
+  const [liveCur, livePrev] = await Promise.all([
+    getGscLiveSnapshotsForSites(siteUrls, startDate, endDate).catch(() => []),
+    getGscLiveSnapshotsForSites(siteUrls, prevStartDate, prevEndDate).catch(() => []),
+  ]);
+
+  if (liveCur.some((s) => (s.queryPages || []).length > 0 || (s.pages || []).length > 0)) {
+    return {
+      currentSnaps: liveCur,
+      prevSnaps: livePrev,
+      currentLabel: `${startDate} → ${endDate}`,
+      previousLabel: `${prevStartDate} → ${prevEndDate}`,
+      fromCacheFallback: false,
+    };
+  }
+
+  await hydrateGscFromDbIfNeeded();
+  const store = getGscStore();
+  const allowedSites = siteUrls.filter((s) => ALLOWED_COMPANY_GSC_SITES.includes(s));
+  const targets = allowedSites.length > 0 ? allowedSites : siteUrls;
+  const reqSpan = spanDaysInclusive(startDate, endDate);
+
+  const currentSnaps: GscSiteLiveSnapshot[] = [];
+  const prevSnaps: GscSiteLiveSnapshot[] = [];
+
+  for (const siteUrl of targets) {
+    const candidates = Array.from(store.memCache.values())
+      .map((entry) => entry.data)
+      .filter(
+        (d) =>
+          d.siteUrl === siteUrl &&
+          ((d.queryPages || []).length > 0 || (d.pages || []).length > 0) &&
+          spanDaysInclusive(d.startDate, d.endDate) <= 60,
+      );
+    if (candidates.length === 0) continue;
+
+    candidates.sort((a, b) => {
+      if (b.endDate !== a.endDate) return b.endDate.localeCompare(a.endDate);
+      const diffA = Math.abs(spanDaysInclusive(a.startDate, a.endDate) - reqSpan);
+      const diffB = Math.abs(spanDaysInclusive(b.startDate, b.endDate) - reqSpan);
+      return diffA - diffB;
+    });
+
+    const cur = candidates[0];
+    currentSnaps.push(cur);
+
+    const curSpan = spanDaysInclusive(cur.startDate, cur.endDate);
+    const prevPool = candidates.filter(
+      (c) => c.endDate < cur.endDate && (c.queryPages || []).length > 0,
+    );
+    if (prevPool.length > 0) {
+      prevPool.sort((a, b) => {
+        const gapA = spanDaysInclusive(a.endDate, cur.endDate) - 1;
+        const gapB = spanDaysInclusive(b.endDate, cur.endDate) - 1;
+        const minGap = Math.min(5, Math.max(2, Math.floor(curSpan * 0.5)));
+        const okA = gapA >= minGap ? 0 : 1;
+        const okB = gapB >= minGap ? 0 : 1;
+        if (okA !== okB) return okA - okB;
+        const spanDiffA = Math.abs(spanDaysInclusive(a.startDate, a.endDate) - curSpan);
+        const spanDiffB = Math.abs(spanDaysInclusive(b.startDate, b.endDate) - curSpan);
+        if (spanDiffA !== spanDiffB) return spanDiffA - spanDiffB;
+        return b.endDate.localeCompare(a.endDate);
+      });
+      prevSnaps.push(prevPool[0]);
+    }
+  }
+
+  const firstCur = currentSnaps[0];
+  const firstPrev = prevSnaps[0];
+  return {
+    currentSnaps,
+    prevSnaps,
+    currentLabel: firstCur
+      ? `${firstCur.startDate} → ${firstCur.endDate} (GSC Cache)`
+      : `${startDate} → ${endDate}`,
+    previousLabel: firstPrev
+      ? `${firstPrev.startDate} → ${firstPrev.endDate} (GSC Cache)`
+      : `${prevStartDate} → ${prevEndDate}`,
+    fromCacheFallback: currentSnaps.length > 0,
+  };
+}

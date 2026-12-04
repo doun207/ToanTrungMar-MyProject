@@ -23,7 +23,9 @@ import {
   parseCsvBufferToGrid,
   parseXlsxSheetsToGrids,
 } from '../../app/api/v1/ads/export/spreadsheet-parser';
-import { getGscLiveSnapshotsForSites } from './gsc-live-cache.service';
+import {
+  findCachedGscComparisonPairForSites,
+} from './gsc-live-cache.service';
 import { assertMarketingEditorRole, createSeoKeyword, generateSeoArticleDraftByAi } from './service';
 
 const CONFIG_SETTING_KEY = 'm03_wp_audit_config_v1';
@@ -1557,16 +1559,21 @@ export async function getWpAuditOverviewForScope(params?: {
     ? [normalizeDomainKey(scope.selectedWebsite.domain)]
     : catalog.map((c) => c.domain);
 
-  const [domainRowLists, gscLiveSnaps, gscPrevLiveSnaps, gscDbRows, storedSasRows] = await Promise.all([
+  const [domainRowLists, gscPair, gscDbRows, storedSasRows] = await Promise.all([
     Promise.all(targetDomains.map((dom) => readStoredRowsForDomain(dom))),
-    getGscLiveSnapshotsForSites(scope.gscSiteUrls, scope.startDateStr, scope.endDateStr).catch(
-      () => [],
-    ),
-    getGscLiveSnapshotsForSites(
+    findCachedGscComparisonPairForSites(
       scope.gscSiteUrls,
+      scope.startDateStr,
+      scope.endDateStr,
       scope.prevStartDateStr,
       scope.prevEndDateStr,
-    ).catch(() => []),
+    ).catch(() => ({
+      currentSnaps: [],
+      prevSnaps: [],
+      currentLabel: `${scope.startDateStr} → ${scope.endDateStr}`,
+      previousLabel: `${scope.prevStartDateStr} → ${scope.prevEndDateStr}`,
+      fromCacheFallback: false,
+    })),
     scope.gscSiteUrls.length > 0
       ? prisma.platformDailyMetric.findMany({
           where: {
@@ -1586,6 +1593,8 @@ export async function getWpAuditOverviewForScope(params?: {
       : Promise.resolve([]),
     readStoredSasRows(),
   ]);
+  const gscLiveSnaps = gscPair.currentSnaps;
+  const gscPrevLiveSnaps = gscPair.prevSnaps;
 
   // Build 1-1 lookup map: `<domain>|<pathKey>` AND fallback `<pathKey>` -> GSC metrics
   const gscMap = new Map<
@@ -1826,8 +1835,8 @@ export async function getWpAuditOverviewForScope(params?: {
     },
     rows: combinedRows,
     queryPageComparison: {
-      currentLabel: `${scope.startDateStr} → ${scope.endDateStr}`,
-      previousLabel: `${scope.prevStartDateStr} → ${scope.prevEndDateStr}`,
+      currentLabel: gscPair.currentLabel,
+      previousLabel: gscPair.previousLabel,
       source: sasSource,
       rows: sasRowsOut,
     },
