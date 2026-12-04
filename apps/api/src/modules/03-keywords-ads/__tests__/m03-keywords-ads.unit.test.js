@@ -93,6 +93,14 @@ const {
   UpdateSeoArticleDraftSchema,
   ApproveAndScheduleSeoArticleSchema,
 } = require('@toantrung/contracts/03-keywords-ads');
+const {
+  computeTitleAuditStatus,
+  computeMetaAuditStatus,
+  validateAllowedWpEndpointUrl,
+  parseAuditRowsFromSheetGrid,
+  buildWordpressAuditSnippetPhp,
+  buildGoogleAppsScriptCode,
+} = require('../wp-audit.service.ts');
 
 test('M03-01: computeCostPerValidAdLead calculates integer VND CPL and returns null when invalid', () => {
   assert.equal(computeCostPerValidAdLead(1_000_000, 3), 333_333);
@@ -381,4 +389,118 @@ test('M03-12: exportSeoReportPrintableHtml renders A4 print-to-PDF layout and es
   assert.ok(html.includes('màn hình led hội trường p2.5'));
   assert.equal(html.includes('<script>alert(1)</script>'), false, 'Script tags must be escaped');
   assert.equal(html.includes('<img src=x onerror=alert(1)>'), false, 'Raw HTML tags in narrative must be escaped');
+});
+
+test('M03-09: validateAllowedWpEndpointUrl enforces HTTPS and internal company domains (SSRF guard)', () => {
+  assert.equal(
+    validateAllowedWpEndpointUrl('', 'bangled.vn'),
+    'https://bangled.vn/wp-json/toantrung-seo/v1/audit',
+  );
+  assert.equal(
+    validateAllowedWpEndpointUrl('https://www.toantrung.com.vn/wp-json/toantrung-seo/v1/audit', 'toantrung.com.vn'),
+    'https://www.toantrung.com.vn/wp-json/toantrung-seo/v1/audit',
+  );
+  assert.throws(
+    () => validateAllowedWpEndpointUrl('http://bangled.vn/wp-json/toantrung-seo/v1/audit', 'bangled.vn'),
+    /HTTPS/,
+  );
+  assert.throws(
+    () => validateAllowedWpEndpointUrl('https://169.254.169.254/latest/meta-data', 'bangled.vn'),
+    /không khớp website nội bộ/,
+  );
+  assert.throws(
+    () => validateAllowedWpEndpointUrl('https://evil.com/wp-json/audit', 'toantrung.com.vn'),
+    /không khớp website nội bộ/,
+  );
+});
+
+test('M03-10: parseAuditRowsFromSheetGrid parses 17-column Sheet and computes SEO Title/Meta statuses accurately', () => {
+  const grid = [
+    [
+      'STT',
+      'Nguồn dữ liệu',
+      'Post Type',
+      'Title',
+      'Permalink',
+      'Date',
+      'Danh mục tổng hợp',
+      'Danh mục sản phẩm',
+      'Danh mục báo giá',
+      'rank_math_focus_keyword',
+      'rank_math_title',
+      'H1',
+      'rank_math_description',
+      'Độ dài SEO Title',
+      'Trạng thái SEO Title',
+      'Độ dài SEO Meta',
+      'Trạng thái SEO Meta',
+    ],
+    [
+      '1',
+      'Bài viết (Posts)',
+      'Bài viết (Posts)',
+      'Màn hình LED Fine Pitch là gì? Công ty màn hình LED uy tín tại TP.HCM',
+      'https://bangled.vn/man-hinh-led-fine-pitch/',
+      '2026-11-01',
+      'Kiến thức LED',
+      '',
+      '',
+      'Màn hình LED Fine Pitch',
+      'Màn hình LED Fine Pitch là gì? #1 Công ty màn hình LED uy tín tại TP.HCM',
+      'Màn hình LED Fine Pitch là gì?',
+      'Màn hình LED Fine Pitch là dòng màn hình LED cao cấp.',
+      '72',
+      'Dài (>60)',
+      '55',
+      'Chuẩn (<=160)',
+    ],
+    [
+      '2',
+      'Sản phẩm (Products)',
+      'Sản phẩm (Products)',
+      'Bảng LED kệ hàng siêu thị',
+      'https://bangled.vn/bang-led-ke-hang/',
+      '2026-11-05',
+      '',
+      'Bảng LED',
+      '',
+      'bảng led kệ hàng',
+      'Bảng LED kệ hàng siêu thị',
+      'Bảng LED kệ hàng siêu thị',
+      '',
+      '26',
+      'Chuẩn (<=60)',
+      '0',
+      'Thiếu Meta',
+    ],
+  ];
+
+  const rows = parseAuditRowsFromSheetGrid(grid, 'bangled.vn');
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].website, 'bangled.vn');
+  assert.equal(rows[0].pathKey, '/man-hinh-led-fine-pitch/');
+  assert.equal(rows[0].focusKeyword, 'Màn hình LED Fine Pitch');
+  assert.equal(rows[0].seoTitleStatus, 'TOO_LONG');
+  assert.equal(rows[0].seoMetaStatus, 'OK');
+
+  assert.equal(rows[1].postType, 'Sản phẩm (Products)');
+  assert.equal(rows[1].seoTitleStatus, 'OK');
+  assert.equal(rows[1].seoMetaLength, 0);
+  assert.equal(rows[1].seoMetaStatus, 'MISSING');
+
+  assert.equal(computeTitleAuditStatus('ABC').status, 'OK');
+  assert.equal(computeMetaAuditStatus('').status, 'MISSING');
+  assert.equal(computeMetaAuditStatus('a'.repeat(161)).status, 'TOO_LONG');
+});
+
+test('M03-11: WordPress PHP & Google Apps Script snippet generators include 17-column audit contract', () => {
+  const php = buildWordpressAuditSnippetPhp();
+  assert.ok(php.includes("register_rest_route('toantrung-seo/v1', '/audit'"));
+  assert.ok(php.includes('rank_math_focus_keyword'));
+  assert.ok(php.includes('hash_equals'));
+
+  const gs = buildGoogleAppsScriptCode();
+  assert.ok(gs.includes('syncAllToanTrungSeoAudit'));
+  assert.ok(gs.includes('rank_math_focus_keyword'));
+  assert.ok(gs.includes('X-ToanTrung-Token'));
 });

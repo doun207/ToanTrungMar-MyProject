@@ -42,6 +42,13 @@ const LedSeoQualityScorerModal = dynamic(
   () => import('./LedSeoQualityScorerModal').then((m) => m.LedSeoQualityScorerModal),
   { ssr: false },
 );
+const WpSiteAuditSection = dynamic(
+  () => import('./WpSiteAuditSection').then((m) => m.WpSiteAuditSection),
+  {
+    ssr: false,
+    loading: () => <div className="h-64 rounded-xl bg-white border border-slate-200 animate-pulse" />,
+  },
+);
 import {
   SeoContentTabSection,
   SeoDevicesCountriesSection,
@@ -73,7 +80,8 @@ type SeoWorkspaceTab =
   | 'queries'
   | 'pages'
   | 'devices_countries'
-  | 'content';
+  | 'content'
+  | 'wp_audit';
 
 const VALID_SEO_TABS: ReadonlySet<string> = new Set([
   'overview',
@@ -81,6 +89,7 @@ const VALID_SEO_TABS: ReadonlySet<string> = new Set([
   'pages',
   'devices_countries',
   'content',
+  'wp_audit',
 ]);
 
 const SEO_SECTION_META: Record<SeoWorkspaceTab, { title: string; subtitle: string }> = {
@@ -103,6 +112,10 @@ const SEO_SECTION_META: Record<SeoWorkspaceTab, { title: string; subtitle: strin
   content: {
     title: 'Kế hoạch nội dung',
     subtitle: 'Bài viết SEO, bản nháp và tiến độ chốt bài nội bộ',
+  },
+  wp_audit: {
+    title: 'Kiểm toán SEO Website (WordPress)',
+    subtitle: 'Tự động đồng bộ Bài viết/Trang/Sản phẩm + Rank Math + H1 + Meta ghép 1-1 với GSC',
   },
 };
 
@@ -681,6 +694,11 @@ export function SeoKeywordsWorkspace() {
                   icon: FilePlus2,
                   badge: seo?.tables.content?.totalRows ?? null,
                 },
+                {
+                  id: 'wp_audit',
+                  label: 'Kiểm toán SEO Website',
+                  icon: Globe,
+                },
               ],
             },
           ]}
@@ -1080,7 +1098,18 @@ export function SeoKeywordsWorkspace() {
       )}
 
       {/* Bảng dữ liệu chính theo mục đã chọn trên thanh dọc */}
-      {activeTab !== 'overview' && (
+      {activeTab === 'wp_audit' && (
+        <WpSiteAuditSection
+          scope={scope}
+          csrfToken={user?.csrfToken}
+          canEdit={canEditContent}
+          onCreatedContentPlan={() => {
+            void fetchDashboard(true);
+          }}
+        />
+      )}
+
+      {activeTab !== 'overview' && activeTab !== 'wp_audit' && (
       <section
         className="bg-white border border-slate-200 rounded-[12px] shadow-2xs overflow-hidden"
         style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 380px' }}

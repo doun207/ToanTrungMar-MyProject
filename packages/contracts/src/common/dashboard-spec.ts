@@ -459,6 +459,65 @@ export interface M03SeoDeviceCountryRowDto {
   averagePosition: number | null;
 }
 
+export type M03WpAuditSourceMode = 'WP_SNIPPET' | 'WP_PUBLIC_REST' | 'GSHEET_17COL';
+export type M03WpAuditLengthStatus = 'MISSING' | 'OK' | 'TOO_LONG';
+
+export interface M03WpAuditRowDto {
+  website: string;
+  postType: string;
+  title: string;
+  permalink: string;
+  pathKey: string;
+  publishedDate: string | null;
+  categoriesSummary: string | null;
+  productCategories: string | null;
+  quoteCategories: string | null;
+  focusKeyword: string | null;
+  seoTitle: string | null;
+  h1: string | null;
+  seoDescription: string | null;
+  seoTitleLength: number;
+  seoTitleStatus: M03WpAuditLengthStatus;
+  seoMetaLength: number;
+  seoMetaStatus: M03WpAuditLengthStatus;
+  sourceMode: M03WpAuditSourceMode;
+  gscClicks: number | null;
+  gscImpressions: number | null;
+  gscCtrPct: number | null;
+  gscAvgPosition: number | null;
+}
+
+export interface M03WpSiteConfigDto {
+  domain: string;
+  shortName: string;
+  endpointUrl: string;
+  hasSecretToken: boolean;
+  gsheetUrl: string | null;
+  lastSyncedAt: string | null;
+  lastSyncMode: M03WpAuditSourceMode | null;
+  lastSyncStatus: 'OK' | 'ERROR' | 'UNCONFIGURED';
+  lastSyncMessage: string | null;
+  totalItems: number;
+}
+
+export interface M03WpAuditOverviewDto {
+  sites: M03WpSiteConfigDto[];
+  summary: {
+    totalUrls: number;
+    missingMetaCount: number;
+    longMetaCount: number;
+    longTitleCount: number;
+    missingFocusKwCount: number;
+    healthyCount: number;
+    withGscTrafficCount: number;
+  };
+  rows: M03WpAuditRowDto[];
+  snippets: {
+    wordpressPhp: string;
+    googleAppsScript: string;
+  };
+}
+
 export interface M03AdsSeoDashboardDto {
   scope: DashboardScopeDto;
   freshness: DashboardFreshnessDto;
@@ -562,6 +621,75 @@ export interface M03AdsSeoDashboardDto {
     relatedQueries?: Array<{ term: string; query: string; valueLabel: string; kind: 'rising' | 'top' }>;
     serpApiConfigured?: boolean;
     lastSyncedAt?: string | null;
+  };
+}
+
+export type WpSeoTitleStatus = 'THIEU_TITLE' | 'CHUAN' | 'DAI';
+export type WpSeoMetaStatus = 'THIEU_META' | 'CHUAN' | 'DAI';
+export type WpSeoSyncMode = 'WPCODE_SNIPPET' | 'WP_REST_PUBLIC' | 'GOOGLE_SHEET';
+
+export interface WpSeoAuditItemDto {
+  id: string;
+  websiteId: string;
+  domain: string;
+  sourceTypeLabel: string;
+  postType: 'post' | 'page' | 'product';
+  title: string;
+  permalink: string;
+  pathKey: string;
+  publishedDate: string | null;
+  categoryGeneral: string;
+  categoryProduct: string;
+  categoryQuote: string;
+  focusKeyword: string;
+  seoTitle: string;
+  h1: string;
+  seoDescription: string;
+  seoTitleLength: number;
+  seoTitleStatus: WpSeoTitleStatus;
+  seoTitleStatusLabel: string;
+  seoMetaLength: number;
+  seoMetaStatus: WpSeoMetaStatus;
+  seoMetaStatusLabel: string;
+  syncMode: WpSeoSyncMode;
+  gscClicks?: number | null;
+  gscImpressions?: number | null;
+  gscCtrPct?: number | null;
+  gscAvgPosition?: number | null;
+}
+
+export interface WpSeoAuditSiteConfigDto {
+  websiteId: string;
+  domain: string;
+  shortName: string;
+  endpointUrl: string;
+  googleSheetUrl: string;
+  hasToken: boolean;
+  tokenPreview: string | null;
+  lastSyncedAt: string | null;
+  lastSyncMode: WpSeoSyncMode | null;
+  lastItemCount: number;
+  lastError: string | null;
+}
+
+export interface WpSeoAuditPayloadDto {
+  generatedAt: string;
+  canEdit: boolean;
+  sites: WpSeoAuditSiteConfigDto[];
+  summary: {
+    totalItems: number;
+    standardBothCount: number;
+    missingMetaCount: number;
+    longTitleCount: number;
+    longMetaCount: number;
+    missingFocusKeywordCount: number;
+    missingH1Count: number;
+    withGscTrafficCount: number;
+  };
+  items: WpSeoAuditItemDto[];
+  templates: {
+    phpSnippetCode: string;
+    appsScriptCode: string;
   };
 }
 
