@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import {
   Activity,
@@ -118,7 +119,7 @@ import {
 
 export { B2B_HORIZON_OPTIONS, type B2bFollowUpHorizonKey } from './leads-helpers';
 
-export function LeadsWorkspace() {
+export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean } = {}) {
   const { user } = useSession();
   const [leads, setLeads] = useState<LeadItemDto[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
@@ -1120,6 +1121,30 @@ export function LeadsWorkspace() {
 
   return (
     <div className="space-y-3.5 min-w-0 max-w-full overflow-x-hidden">
+      {previewMode && (
+        <div className="px-4 py-2.5 rounded-xl border border-blue-200 bg-blue-50/70 text-xs text-[#1E3A8A] flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <strong className="font-semibold">Bản xem trước nâng cấp V2 — Module Lead</strong>
+            <span className="ml-2 text-slate-600">
+              Đang kết nối dữ liệu thật từ DB QA (chưa ghi đè màn hình chính /leads).
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href="/sales/preview"
+              className="px-2.5 py-1 rounded-lg bg-white border border-blue-200 text-[#1E3A8A] font-semibold hover:bg-blue-100/60 transition"
+            >
+              Xem trước trang Kinh doanh →
+            </Link>
+            <Link
+              href="/leads"
+              className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 font-medium hover:bg-slate-50 transition"
+            >
+              Về bản hiện tại
+            </Link>
+          </div>
+        </div>
+      )}
       <LeadTransferBanners
         pendingTransferredToMeLeads={pendingTransferredToMeLeads}
         pendingTransferredByMeLeads={pendingTransferredByMeLeads}
@@ -1255,6 +1280,7 @@ export function LeadsWorkspace() {
       ) : (
         <LeadListAndKanbanView
           mode="table"
+          previewMode={previewMode}
           leads={leads}
           displayedLeads={displayedLeads}
           paginatedLeads={paginatedLeads}
@@ -1293,6 +1319,7 @@ export function LeadsWorkspace() {
       {showCreateModal && (
         <ManualLeadModal
           open={showCreateModal}
+          previewMode={previewMode}
           onClose={() => setShowCreateModal(false)}
           products={products}
           salesOptions={salesOptions}
@@ -1369,6 +1396,7 @@ export function LeadsWorkspace() {
           canEditSelectedLead={canEditSelectedLead}
           canReassign={canReassign}
           canUploadAttachment={canUploadAttachment}
+          previewMode={previewMode}
           submitting={submitting}
           errorMsg={errorMsg}
           setErrorMsg={setErrorMsg}

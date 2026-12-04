@@ -17,17 +17,120 @@ import {
   PIPELINE_STATUS_LABELS,
   REASSIGN_REASONS,
   SPAM_REASONS,
+  type LeadActivityDto,
   type LeadItemDto,
   type PipelineStatus,
   type SalesAssigneeOptionDto,
 } from '@toantrung/contracts';
-import { STATUS_BADGE_STYLES, type FraudEvaluationResult } from './leads-helpers';
+import {
+  STATUS_BADGE_STYLES,
+  getB2bFollowUpHorizon,
+  type FraudEvaluationResult,
+} from './leads-helpers';
+
+const PIPELINE_ACTION_LABELS: Record<string, string> = {
+  create_lead: 'Tiếp nhận Lead mới',
+  confirm_receive: 'Xác nhận tiếp nhận',
+  status_change: 'Cập nhật trạng thái',
+  reopen_lead: 'Mở lại hồ sơ',
+  reassign_sales: 'Chuyển phụ trách',
+  auto_reassign: 'Tự động chuyển phụ trách',
+  update_info: 'Cập nhật thông tin',
+  add_note: 'Ghi chú phối hợp',
+  upload_attachment: 'Tải tệp đính kèm',
+  quote_version: 'Gửi báo giá',
+  design_completed: 'Hoàn thành thiết kế',
+  mark_spam: 'Đánh dấu Spam',
+  review_spam: 'Duyệt cờ Spam',
+  restore_spam: 'Khôi phục Lead',
+  price_check_alert: 'Cảnh báo nghi dò giá',
+};
+
+function computeNextActionSummary(lead: LeadItemDto): {
+  actionText: string;
+  dueText: string;
+  isUrgent: boolean;
+} {
+  if (lead.spamStatus === 'CONFIRMED') {
+    return {
+      actionText: 'Đã loại trừ khỏi nguồn hợp lệ (Spam)',
+      dueText: 'Không cần xử lý tiếp',
+      isUrgent: false,
+    };
+  }
+  if (lead.pipelineStatus === 'won') {
+    return {
+      actionText: 'Đã chốt hợp đồng',
+      dueText: 'Hoàn tất chuyển tiếp triển khai',
+      isUrgent: false,
+    };
+  }
+  if (lead.pipelineStatus === 'lost') {
+    return {
+      actionText: 'Hồ sơ đã thất bại',
+      dueText: lead.lostReason ? `Lý do: ${lead.lostReason}` : 'Đã đóng hồ sơ',
+      isUrgent: false,
+    };
+  }
+  if (!lead.receivedConfirmedAt) {
+    return {
+      actionText: 'Xác nhận tiếp nhận hồ sơ Lead',
+      dueText: 'Ưu tiên xử lý ngay sau khi tiếp nhận',
+      isUrgent: true,
+    };
+  }
+  if (lead.pipelineStatus === 'quote_sent' && !lead.quoteRespondedAt && lead.quoteSentAt) {
+    const sentAt = new Date(lead.quoteSentAt);
+    const dueAt = new Date(sentAt.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const dueDateStr = dueAt.toLocaleDateString('vi-VN');
+    if (lead.isQuoteOverdue7Days || Date.now() >= dueAt.getTime()) {
+      return {
+        actionText: 'Theo dõi phản hồi báo giá với khách hàng',
+        dueText: `Đã quá hạn 7 ngày (mốc ${dueDateStr})`,
+        isUrgent: true,
+      };
+    }
+    return {
+      actionText: 'Theo dõi phản hồi báo giá đã gửi',
+      dueText: `Hạn kiểm tra: ${dueDateStr}`,
+      isUrgent: false,
+    };
+  }
+  const horizon = getB2bFollowUpHorizon(lead);
+  if (horizon.key !== 'none') {
+    return {
+      actionText: 'Theo dõi khách hàng theo lịch hẹn',
+      dueText: horizon.shortLabel,
+      isUrgent: lead.slaStatus === 'WARN_STALE' || lead.slaStatus === 'ESCALATED',
+    };
+  }
+  return {
+    actionText:
+      lead.pipelineStatus === 'new_lead'
+        ? 'Liên hệ khảo sát nhu cầu & lên phương án'
+        : 'Hoàn thiện phương án / gửi báo giá cho khách',
+    dueText: 'Chưa đặt hạn riêng trong CRM',
+    isUrgent: false,
+  };
+}
+
+function formatActivityActor(act: LeadActivityDto): string {
+  const raw = (act.actorName || '').trim();
+  if (!raw) return 'Hệ thống';
+  if (/^user:\d+$/i.test(raw)) return 'Nhân sự CRM';
+  if (/^gmail_sync:/i.test(raw)) return 'Đồng bộ Gmail';
+  if (/^website_webhook:/i.test(raw)) return 'Form Website';
+  if (/^google_lead_form:/i.test(raw)) return 'Google Lead Form';
+  return raw;
+}
 
 export interface LeadDetailPipelineTabProps {
   selectedLead: LeadItemDto;
   selectedFraud: FraudEvaluationResult;
   canEditSelectedLead: boolean;
   canReassign: boolean;
+  previewMode?: boolean;
+  onConfirmReceive?: (lead: LeadItemDto) => void | Promise<void>;
   submitting: boolean;
   targetStatus: PipelineStatus;
   setTargetStatus: React.Dispatch<React.SetStateAction<PipelineStatus>>;
@@ -62,6 +165,8 @@ export function LeadDetailPipelineTab({
   selectedFraud,
   canEditSelectedLead,
   canReassign,
+  previewMode = false,
+  onConfirmReceive,
   submitting,
   targetStatus,
   setTargetStatus,
@@ -88,6 +193,416 @@ export function LeadDetailPipelineTab({
   onReviewSpam,
   onReassignSales,
 }: LeadDetailPipelineTabProps) {
+  if (previewMode) {
+    const nextAction = computeNextActionSummary(selectedLead);
+    const sortedActivities = (selectedLead.activities || [])
+      .slice()
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    return (
+      <div className="space-y-5 text-xs sm:text-sm">
+        {/* Khối đầu tab: Trả lời ngay 3 câu hỏi — hành động đặt cạnh thông tin nó cập nhật */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 items-start">
+          {/* Câu 1: Hồ sơ đang ở bước nào? + Hành động cập nhật trạng thái */}
+          <div className="p-4 rounded-xl border border-slate-200/90 bg-white space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span className="text-[11px] font-medium uppercase tracking-wide text-slate-500 block">
+                  1. Hồ sơ đang ở bước nào
+                </span>
+                <span
+                  className={`mt-1 inline-block px-2.5 py-0.5 rounded-full border text-xs font-semibold ${
+                    STATUS_BADGE_STYLES[selectedLead.pipelineStatus]
+                  }`}
+                >
+                  {PIPELINE_STATUS_LABELS[selectedLead.pipelineStatus]}
+                </span>
+              </div>
+              <span className="text-[11px] text-slate-400">v{selectedLead.version}</span>
+            </div>
+
+            {canEditSelectedLead && (
+              <form
+                onSubmit={(e) => void onTransitionPipeline(e)}
+                className="space-y-2.5 pt-2.5 border-t border-slate-100"
+              >
+                <label
+                  htmlFor="pipeline-preview-status-select"
+                  className="block text-[12px] font-medium text-slate-700"
+                >
+                  Cập nhật bước xử lý
+                </label>
+                <select
+                  id="pipeline-preview-status-select"
+                  value={targetStatus}
+                  disabled={submitting}
+                  onChange={(e) => setTargetStatus(e.target.value as PipelineStatus)}
+                  className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
+                >
+                  {PIPELINE_STATUSES.map((st) => (
+                    <option key={st} value={st}>
+                      {PIPELINE_STATUS_LABELS[st]}
+                    </option>
+                  ))}
+                </select>
+
+                {targetStatus === 'quote_sent' && (
+                  <div className="space-y-1.5">
+                    <label className="inline-flex items-start gap-2 text-[11px] text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={markQuoteResponded}
+                        onChange={(e) => setMarkQuoteResponded(e.target.checked)}
+                        className="mt-0.5"
+                      />
+                      <span>Khách đã phản hồi báo giá</span>
+                    </label>
+
+                    {selectedLead.isPriceCheckSuspect && (
+                      <label className="inline-flex items-start gap-2 text-[11px] font-medium text-orange-900 bg-orange-50 p-2 rounded-lg border border-orange-200 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={bypassPriceCheckConfirmed}
+                          onChange={(e) => setBypassPriceCheckConfirmed(e.target.checked)}
+                          className="mt-0.5"
+                        />
+                        <span>Đã thẩm tra công trình trước khi gửi giá</span>
+                      </label>
+                    )}
+                  </div>
+                )}
+
+                {targetStatus === 'lost' || selectedLead.pipelineStatus === 'lost' ? (
+                  <input
+                    type="text"
+                    required
+                    value={statusReason}
+                    onChange={(e) => setStatusReason(e.target.value)}
+                    placeholder={
+                      targetStatus === 'lost'
+                        ? 'Nhập lý do thất bại *'
+                        : 'Nhập lý do mở lại hồ sơ *'
+                    }
+                    className="w-full h-9 px-2.5 rounded-lg border border-rose-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-rose-600"
+                  />
+                ) : (
+                  <input
+                    type="text"
+                    value={statusNote}
+                    onChange={(e) => setStatusNote(e.target.value)}
+                    placeholder="Ghi chú kết quả / trao đổi..."
+                    className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                  />
+                )}
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full h-9 px-3 rounded-lg bg-[#1E3A8A] hover:bg-blue-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>{submitting ? 'Đang lưu...' : 'Lưu bước xử lý'}</span>
+                </button>
+              </form>
+            )}
+          </div>
+
+          {/* Câu 2: Ai phụ trách? + Tiếp nhận / Chuyển giao ngay bên cạnh */}
+          <div className="p-4 rounded-xl border border-slate-200/90 bg-white space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <span className="text-[11px] font-medium uppercase tracking-wide text-slate-500 block">
+                  2. Ai phụ trách
+                </span>
+                <strong className="mt-1 block text-sm font-bold text-slate-900 truncate">
+                  {selectedLead.assignedSalesName || 'Chưa phân công'}
+                </strong>
+                <span
+                  className={`mt-0.5 block text-[11px] font-medium ${
+                    selectedLead.receivedConfirmedAt ? 'text-emerald-700' : 'text-amber-700'
+                  }`}
+                >
+                  {selectedLead.receivedConfirmedAt
+                    ? `Đã tiếp nhận (${new Date(selectedLead.receivedConfirmedAt).toLocaleDateString('vi-VN')})`
+                    : 'Chờ xác nhận tiếp nhận'}
+                </span>
+              </div>
+
+              {canEditSelectedLead && !selectedLead.receivedConfirmedAt && onConfirmReceive && (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void onConfirmReceive(selectedLead)}
+                  className="h-8 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shrink-0 transition"
+                >
+                  Tiếp nhận ngay
+                </button>
+              )}
+            </div>
+
+            {canReassign && (
+              <form
+                onSubmit={(e) => void onReassignSales(e)}
+                className="space-y-2 pt-2.5 border-t border-slate-100"
+              >
+                <label
+                  htmlFor="pipeline-preview-reassign-select"
+                  className="block text-[12px] font-medium text-slate-700"
+                >
+                  Chuyển người phụ trách
+                </label>
+                <select
+                  id="pipeline-preview-reassign-select"
+                  required
+                  value={reassignTargetId}
+                  onChange={(e) =>
+                    setReassignTargetId(e.target.value ? Number(e.target.value) : '')
+                  }
+                  className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                >
+                  <option value="">Chọn NVKD nhận...</option>
+                  {filteredSalesForReassign.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.fullName} ({s.activeLeadCount} Lead)
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  required
+                  value={reassignDetail}
+                  onChange={(e) => setReassignDetail(e.target.value)}
+                  placeholder="Lý do chuyển phụ trách *"
+                  className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                />
+                <button
+                  type="submit"
+                  disabled={submitting || !reassignTargetId || !reassignDetail.trim()}
+                  className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 transition"
+                >
+                  <ArrowRightLeft className="w-3.5 h-3.5" />
+                  <span>Chuyển phụ trách</span>
+                </button>
+              </form>
+            )}
+          </div>
+
+          {/* Câu 3: Việc gì cần làm tiếp theo & hạn xử lý */}
+          <div
+            className={`p-4 rounded-xl border space-y-2.5 ${
+              nextAction.isUrgent
+                ? 'border-amber-300 bg-amber-50/50'
+                : 'border-slate-200/90 bg-white'
+            }`}
+          >
+            <span className="text-[11px] font-medium uppercase tracking-wide text-slate-500 block">
+              3. Việc cần làm tiếp theo
+            </span>
+            <p className="text-sm font-bold text-slate-900 leading-snug">{nextAction.actionText}</p>
+            <p
+              className={`text-xs font-medium ${
+                nextAction.isUrgent ? 'text-amber-800' : 'text-slate-600'
+              }`}
+            >
+              {nextAction.dueText}
+            </p>
+            <div className="pt-2 border-t border-slate-200/70 text-[11px] text-slate-500 flex items-center justify-between gap-2">
+              <span>Ngày liên hệ đầu:</span>
+              <span className="font-mono font-medium text-slate-700">
+                {new Date(selectedLead.contactedAt).toLocaleDateString('vi-VN')}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Với Lead đã thất bại: hiển thị lý do ở vị trí dễ tìm */}
+        {(selectedLead.pipelineStatus === 'lost' || selectedLead.lostReason) && (
+          <div className="p-4 rounded-xl border border-rose-200 bg-rose-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-wide text-rose-700 block">
+                Lý do thất bại đã ghi nhận
+              </span>
+              <p className="mt-0.5 text-sm font-semibold text-rose-950">
+                {selectedLead.lostReason || 'Chưa ghi nhận lý do thất bại'}
+              </p>
+            </div>
+            {!canEditSelectedLead && (
+              <span className="text-[11px] text-rose-700 font-medium shrink-0">
+                Chỉ xem tiến độ
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Bên dưới: Lịch sử theo thời gian, mới nhất trước */}
+        <div className="rounded-xl border border-slate-200/90 bg-white overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/60">
+            <h3 className="font-bold text-slate-900 text-sm">
+              Lịch sử xử lý &amp; phối hợp
+            </h3>
+            <span className="text-xs text-slate-500">
+              {sortedActivities.length} hoạt động · Mới nhất trước
+            </span>
+          </div>
+
+          {sortedActivities.length === 0 ? (
+            <div className="p-5 text-center text-xs text-slate-500">
+              Chưa ghi nhận hoạt động trong CRM
+            </div>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {sortedActivities.map((act) => {
+                const actionLabel = PIPELINE_ACTION_LABELS[act.actionType] || 'Hoạt động';
+                const actorName = formatActivityActor(act);
+                const statusChangeText =
+                  act.fromStatus && act.toStatus && act.fromStatus !== act.toStatus
+                    ? `${PIPELINE_STATUS_LABELS[act.fromStatus as PipelineStatus] || act.fromStatus} -> ${PIPELINE_STATUS_LABELS[act.toStatus as PipelineStatus] || act.toStatus}`
+                    : act.toStatus && act.actionType === 'status_change'
+                      ? PIPELINE_STATUS_LABELS[act.toStatus as PipelineStatus] || act.toStatus
+                      : null;
+                const transferText =
+                  act.toSalesName && (act.actionType === 'reassign_sales' || act.actionType === 'auto_reassign')
+                    ? `Chuyển tới ${act.toSalesName}${act.fromSalesName ? ` (từ ${act.fromSalesName})` : ''}`
+                    : null;
+
+                return (
+                  <li key={act.id} className="px-4 py-3 space-y-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                      <div className="text-xs sm:text-[13px] text-slate-900">
+                        <strong className="font-semibold">{actorName}</strong>{' '}
+                        <span className="text-slate-600">· {actionLabel}</span>
+                        {statusChangeText && (
+                          <span className="ml-2 font-medium text-[#1E3A8A]">
+                            ({statusChangeText})
+                          </span>
+                        )}
+                        {transferText && (
+                          <span className="ml-2 font-medium text-sky-800">{transferText}</span>
+                        )}
+                      </div>
+                      <time
+                        dateTime={act.createdAt}
+                        className="text-[11px] font-mono text-slate-500 shrink-0"
+                      >
+                        {new Date(act.createdAt).toLocaleString('vi-VN', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          day: '2-digit',
+                          month: '2-digit',
+                          year: 'numeric',
+                        })}
+                      </time>
+                    </div>
+
+                    {(act.reason || act.noteContent) && (
+                      <p className="text-xs text-slate-600 leading-relaxed break-words">
+                        {act.reason ? `Lý do: ${act.reason}` : ''}
+                        {act.reason && act.noteContent ? ' · ' : ''}
+                        {act.noteContent || ''}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        {/* Kiểm soát rủi ro (chỉ hiển thị cho người có quyền chỉnh sửa/quản lý, ẩn với người chỉ đọc) */}
+        {(canEditSelectedLead || (selectedLead.spamStatus !== 'NONE' && canReassign)) && (
+          <details className="rounded-xl border border-slate-200/90 bg-white">
+            <summary className="px-4 py-3 cursor-pointer text-xs font-semibold text-slate-700 hover:text-slate-900 select-none flex items-center justify-between">
+              <span>Kiểm soát rủi ro (Cảnh báo dò giá / Gắn cờ Spam)</span>
+              <span className="text-[11px] text-slate-400 font-normal">Bấm để mở</span>
+            </summary>
+            <div className="p-4 pt-2 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-4">
+              {canEditSelectedLead && (
+                <form onSubmit={(e) => void onCreatePriceAlert(e)} className="space-y-2">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Cảnh báo nghi dò giá
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      required
+                      value={priceCheckReason}
+                      onChange={(e) => setPriceCheckReason(e.target.value)}
+                      placeholder="Căn cứ đối thủ khảo giá..."
+                      className="flex-1 h-9 px-3 rounded-lg border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-orange-500"
+                    />
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="h-9 px-3 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold shrink-0"
+                    >
+                      Cảnh báo
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {canEditSelectedLead && (
+                <form onSubmit={(e) => void onMarkSpam(e)} className="space-y-2">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Đánh dấu Spam
+                  </label>
+                  <div className="flex gap-2">
+                    <select
+                      value={spamReason}
+                      onChange={(e) =>
+                        setSpamReason(e.target.value as (typeof SPAM_REASONS)[number])
+                      }
+                      className="flex-1 h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800"
+                    >
+                      {SPAM_REASONS.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="h-9 px-3 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold shrink-0"
+                    >
+                      Gắn Spam
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {selectedLead.spamStatus !== 'NONE' && canReassign && (
+                <div className="md:col-span-2 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span>
+                    Đang gắn cờ Spam: <strong>{selectedLead.spamReason || 'Chưa rõ lý do'}</strong>
+                  </span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void onReviewSpam('confirm_spam')}
+                      className="h-8 px-3 rounded-lg bg-amber-700 text-white text-xs font-semibold"
+                    >
+                      Duyệt loại khỏi Ads
+                    </button>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void onReviewSpam('restore_lead')}
+                      className="h-8 px-3 rounded-lg bg-slate-100 text-slate-800 text-xs font-semibold"
+                    >
+                      Khôi phục Lead
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </details>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 text-xs sm:text-sm">
       {/* Thanh thông tin tóm tắt 3 cột gọn trên cùng (đã bỏ Mức độ ưu tiên theo phản hồi công ty) */}

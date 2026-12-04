@@ -166,7 +166,9 @@ interface IncomingHandoverLite {
 const ROUTE_REQUIRED_PERMISSION: Record<string, BaPermissionKey> = {
   '/dashboard': 'DASHBOARD_VIEW',
   '/leads': 'LEAD_VIEW_OWN',
+  '/leads/preview': 'LEAD_VIEW_OWN',
   '/sales': 'LEAD_VIEW_OWN',
+  '/sales/preview': 'LEAD_VIEW_OWN',
   '/tracking': 'TRACKING_ADS_OPTIMIZE',
   '/ads': 'AI_MARKETING_SEO',
   '/reports': 'DASHBOARD_VIEW',
@@ -178,7 +180,9 @@ const ROUTE_REQUIRED_PERMISSION: Record<string, BaPermissionKey> = {
 const BREADCRUMB_LABELS: Record<string, string> = {
   '/dashboard': UI_VOCABULARY.menu.dashboard,
   '/leads': UI_VOCABULARY.menu.leads,
+  '/leads/preview': `${UI_VOCABULARY.menu.leads} (Xem trước)`,
   '/sales': UI_VOCABULARY.menu.sales,
+  '/sales/preview': `${UI_VOCABULARY.menu.sales} (Xem trước)`,
   '/tracking': UI_VOCABULARY.menu.campaigns,
   '/ads': UI_VOCABULARY.menu.seo,
   '/reports': UI_VOCABULARY.menu.reports,

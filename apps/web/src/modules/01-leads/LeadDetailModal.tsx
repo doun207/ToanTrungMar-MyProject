@@ -28,6 +28,7 @@ import {
   getB2bFollowUpHorizon,
   type FraudEvaluationResult,
 } from './leads-helpers';
+import { resolveLeadSourceBreakdown } from './lead-source-attribution';
 import { LeadDetailInfoTab, type LeadDetailInfoTabProps } from './LeadDetailInfoTab';
 import { LeadDetailPipelineTab, type LeadDetailPipelineTabProps } from './LeadDetailPipelineTab';
 import {
@@ -56,6 +57,7 @@ export interface LeadDetailModalProps {
   canEditSelectedLead: boolean;
   canReassign: boolean;
   canUploadAttachment: boolean;
+  previewMode?: boolean;
   submitting: boolean;
   errorMsg: string | null;
   setErrorMsg: React.Dispatch<React.SetStateAction<string | null>>;
@@ -89,6 +91,7 @@ export function LeadDetailModal({
   canEditSelectedLead,
   canReassign,
   canUploadAttachment,
+  previewMode = false,
   submitting,
   errorMsg,
   setErrorMsg,
@@ -105,6 +108,7 @@ export function LeadDetailModal({
   const selectedFraud =
     fraudByLeadId.get(selectedLead.id) ||
     evaluateLeadFraudCriteria(selectedLead, leads, priceCheckAlerts);
+  const sourceBreakdown = resolveLeadSourceBreakdown(selectedLead);
 
   const tabs = [
     {
@@ -194,10 +198,17 @@ export function LeadDetailModal({
                 <span>
                   Nguồn:{' '}
                   <strong className="text-slate-700 font-medium">
-                    {selectedLead.tracking?.marketingSource ||
-                      CONTACT_CHANNEL_LABELS[selectedLead.contactChannel] ||
-                      selectedLead.contactChannel}
+                    {previewMode
+                      ? sourceBreakdown.compactSummary
+                      : selectedLead.tracking?.marketingSource ||
+                        CONTACT_CHANNEL_LABELS[selectedLead.contactChannel] ||
+                        selectedLead.contactChannel}
                   </strong>
+                  {previewMode && sourceBreakdown.isEstimatedWebsite && (
+                    <span className="ml-1 px-1.5 py-0.2 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold">
+                      Ước tính
+                    </span>
+                  )}
                 </span>
                 <span>
                   Phụ trách:{' '}
@@ -335,6 +346,7 @@ export function LeadDetailModal({
               selectedFraud={selectedFraud}
               selectedHorizon={selectedHorizon}
               canEditSelectedLead={canEditSelectedLead}
+              previewMode={previewMode}
               submitting={submitting}
               {...infoTabProps}
             />
@@ -347,6 +359,8 @@ export function LeadDetailModal({
               selectedFraud={selectedFraud}
               canEditSelectedLead={canEditSelectedLead}
               canReassign={canReassign}
+              previewMode={previewMode}
+              onConfirmReceive={onConfirmReceive}
               submitting={submitting}
               {...pipelineTabProps}
             />

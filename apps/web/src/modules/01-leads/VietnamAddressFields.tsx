@@ -19,6 +19,10 @@ interface VietnamAddressFieldsProps {
   onInstallationAddressChange: (value: string) => void;
   /** Optional input name for uncontrolled form compatibility */
   installationAddressName?: string;
+  /** Sắp xếp 1 cột dọc trên cả desktop & mobile (dùng cho form từ trên xuống) */
+  singleColumn?: boolean;
+  /** Prefix cho thuộc tính id/htmlFor để đảm bảo truy cập & Tab order */
+  idPrefix?: string;
 }
 
 export function VietnamAddressFields({
@@ -31,6 +35,8 @@ export function VietnamAddressFields({
   installationAddress,
   onInstallationAddressChange,
   installationAddressName,
+  singleColumn = false,
+  idPrefix = 'vn-addr',
 }: VietnamAddressFieldsProps) {
   const [openDropdown, setOpenDropdown] = useState<'province' | 'district' | 'ward' | null>(null);
   const [provinceQuery, setProvinceQuery] = useState('');
@@ -53,14 +59,24 @@ export function VietnamAddressFields({
   );
 
   return (
-    <div className="col-span-full grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+    <div
+      className={
+        singleColumn
+          ? 'flex flex-col gap-3.5 pt-2'
+          : 'col-span-full grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100'
+      }
+    >
       {/* 1. Tỉnh / Thành phố */}
       <div className="relative">
-        <label className="block text-xs font-medium text-slate-600 mb-1 whitespace-nowrap">
+        <label
+          htmlFor={`${idPrefix}-province`}
+          className="block text-[13px] font-medium text-slate-700 mb-1.5 whitespace-nowrap"
+        >
           Tỉnh / Thành phố
         </label>
         <div className="relative">
           <input
+            id={`${idPrefix}-province`}
             type="text"
             value={openDropdown === 'province' ? provinceQuery : province}
             onFocus={() => {
@@ -128,11 +144,15 @@ export function VietnamAddressFields({
 
       {/* 2. Quận / Huyện */}
       <div className="relative">
-        <label className="block text-xs font-medium text-slate-600 mb-1 whitespace-nowrap">
+        <label
+          htmlFor={`${idPrefix}-district`}
+          className="block text-[13px] font-medium text-slate-700 mb-1.5 whitespace-nowrap"
+        >
           Quận / Huyện
         </label>
         <div className="relative">
           <input
+            id={`${idPrefix}-district`}
             type="text"
             value={openDropdown === 'district' ? districtQuery : district}
             onFocus={() => {
@@ -180,11 +200,15 @@ export function VietnamAddressFields({
 
       {/* 3. Phường / Xã */}
       <div className="relative">
-        <label className="block text-xs font-medium text-slate-600 mb-1 whitespace-nowrap">
+        <label
+          htmlFor={`${idPrefix}-ward`}
+          className="block text-[13px] font-medium text-slate-700 mb-1.5 whitespace-nowrap"
+        >
           Phường / Xã
         </label>
         <div className="relative">
           <input
+            id={`${idPrefix}-ward`}
             type="text"
             value={openDropdown === 'ward' ? wardQuery : ward}
             onFocus={() => {
@@ -234,11 +258,15 @@ export function VietnamAddressFields({
 
       {/* 4. Địa chỉ chi tiết */}
       <div>
-        <label className="text-xs font-medium text-slate-600 mb-1 flex items-center gap-1">
+        <label
+          htmlFor={`${idPrefix}-address`}
+          className="text-[13px] font-medium text-slate-700 mb-1.5 flex items-center gap-1"
+        >
           <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <span>Địa chỉ chi tiết (Số nhà, đường, KCN)</span>
         </label>
         <input
+          id={`${idPrefix}-address`}
           name={installationAddressName}
           type="text"
           value={installationAddress}

@@ -198,8 +198,8 @@ export async function GET(req: Request) {
   try {
     const url = new URL(req.url);
     const presetRaw = (url.searchParams.get('preset') || '30D').trim().toUpperCase();
-    const fromParam = url.searchParams.get('from') || undefined;
-    const toParam = url.searchParams.get('to') || undefined;
+    const fromParam = url.searchParams.get('from') || url.searchParams.get('dateFrom') || undefined;
+    const toParam = url.searchParams.get('to') || url.searchParams.get('dateTo') || undefined;
     const statusFilter = (url.searchParams.get('status') || 'all').trim();
     const actionTypeFilter = (url.searchParams.get('actionType') || 'all').trim();
     const searchQuery = (url.searchParams.get('search') || '').trim().toLowerCase();
@@ -259,7 +259,17 @@ export async function GET(req: Request) {
       ...(restrictToSelf ? { assignedSalesId: auth.user.id } : {}),
     };
 
-    const [teamLeadsRaw, activitiesRaw] = await Promise.all([
+    const nowMs = Date.now();
+    const oneDayMs = 24 * 60 * 60 * 1000;
+    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+
+    const [
+      teamLeadsRaw,
+      activitiesRaw,
+      openLeadsPointInTimeRaw,
+      periodSalesEventsRaw,
+      latestSalesActivitiesRaw,
+    ] = await Promise.all([
       prisma.lead.findMany({
         where: teamLeadsWhere,
         orderBy: [{ updatedAt: 'desc' }],
@@ -333,6 +343,128 @@ export async function GET(req: Request) {
             },
           },
         },
+      }),
+      // Danh sách Lead đang mở tại thời điểm xem (không lọc theo ngày tạo) để tính "Cần xử lý" & "Đang quá hạn"
+      prisma.lead.findMany({
+        where: {
+          isSpam: false,
+          pipelineStatus: { in: ['new_lead', 'quoting', 'quote_sent'] },
+          ...(effectiveSalesId ? { assignedSalesId: effectiveSalesId } : {}),
+        },
+        orderBy: [{ createdAt: 'desc' }],
+        take: 1000,
+        select: {
+          id: true,
+          leadCode: true,
+          companyName: true,
+          contactName: true,
+          projectName: true,
+          contactChannel: true,
+          sourceWebsite: true,
+          pipelineStatus: true,
+          assignedSalesId: true,
+          receivedAt: true,
+          receivedByUserId: true,
+          firstQuoteSentAt: true,
+          quoteRespondedAt: true,
+          statusChangedAt: true,
+          contactedAt: true,
+          createdAt: true,
+          updatedAt: true,
+          assignedSales: { select: { id: true, fullName: true } },
+          activities: {
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: {
+              actionType: true,
+              note: true,
+              createdAt: true,
+            },
+          },
+        },
+      }),
+      // Các sự kiện giao việc / tiếp nhận / báo giá trong kỳ được chọn
+      prisma.leadActivity.findMany({
+        where: {
+          ...(createdAtFilter ? { createdAt: createdAtFilter } : {}),
+          lead: { isSpam: false },
+          actionType: {
+            in: ['create_lead', 'confirm_receive', 'reassign_sales', 'auto_reassign', 'quote_version', 'status_change'],
+          },
+          ...(effectiveSalesId
+            ? {
+                OR: [
+                  { actionById: effectiveSalesId },
+                  { toSalesId: effectiveSalesId },
+                  { lead: { assignedSalesId: effectiveSalesId } },
+                ],
+              }
+            : {}),
+        },
+        select: {
+          id: true,
+          leadId: true,
+          actionType: true,
+          actionById: true,
+          toSalesId: true,
+          newStatus: true,
+          createdAt: true,
+          lead: {
+            select: {
+              assignedSalesId: true,
+              receivedAt: true,
+              receivedByUserId: true,
+              firstQuoteSentAt: true,
+            },
+          },
+        },
+        take: 3000,
+      }),
+      // Hoạt động nghiệp vụ gần nhất do chính Sales thực hiện (tối đa 500 log gần đây)
+      prisma.leadActivity.findMany({
+        where: {
+          lead: { isSpam: false },
+          actionById: effectiveSalesId ? effectiveSalesId : { in: salesList.map((s) => s.id) },
+        },
+        orderBy: [{ createdAt: 'desc' }],
+        take: 500,
+        select: {
+          id: true,
+          leadId: true,
+          actionById: true,
+          actionType: true,
+          note: true,
+          createdAt: true,
+          lead: {
+            select: {
+              leadCode: true,
+              companyName: true,
+              contactName: true,
+              projectName: true,
+            },
+          },
+        },
+      }),
+    ]);
+
+    const [receivedInPeriodLeads, quoteSentInPeriodLeads] = await Promise.all([
+      prisma.lead.findMany({
+        where: {
+          isSpam: false,
+          receivedAt: createdAtFilter ?? { not: null },
+          ...(effectiveSalesId ? { assignedSalesId: effectiveSalesId } : {}),
+        },
+        select: { id: true, assignedSalesId: true, receivedByUserId: true },
+        take: 1000,
+      }),
+      prisma.lead.findMany({
+        where: {
+          isSpam: false,
+          firstQuoteSentAt: createdAtFilter ?? { not: null },
+          ...(effectiveSalesId ? { assignedSalesId: effectiveSalesId } : {}),
+        },
+        select: { id: true, assignedSalesId: true },
+        take: 1000,
       }),
     ]);
 
@@ -541,6 +673,275 @@ export async function GET(req: Request) {
         return haystack.includes(searchQuery);
       });
 
+    // Khối "Cần xử lý" tại thời điểm xem (point-in-time) & Bảng "Theo nhân viên" cho Giám đốc (Task 5)
+    type OpenActionItem = {
+      leadId: number;
+      leadCode: string;
+      customerLabel: string;
+      projectName: string | null;
+      pipelineStatus: string;
+      pipelineStatusLabel: string;
+      assignedSalesId: number | null;
+      assignedSalesName: string;
+      reasonLabel: string;
+      waitingHours: number;
+      createdAt: string;
+      lastActivityLabel: string | null;
+      lastActivityAt: string | null;
+      isPendingReceive: boolean;
+      isOverdueFollowUp: boolean;
+      isQuoteOverdue7d: boolean;
+    };
+
+    const pendingReceiveItems: OpenActionItem[] = [];
+    const overdueFollowUpItems: OpenActionItem[] = [];
+    const quoteOverdue7dItems: OpenActionItem[] = [];
+    const openItemsBySalesId = new Map<number, OpenActionItem[]>();
+
+    for (const l of openLeadsPointInTimeRaw) {
+      const customerLabel = isAnonymized
+        ? l.projectName || l.leadCode
+        : l.companyName || l.contactName || l.projectName || l.leadCode;
+      const isPendingReceive = !l.receivedAt;
+      const contactAnchorMs = (l.contactedAt || l.createdAt).getTime();
+      const statusAnchorMs = (l.statusChangedAt || l.updatedAt).getTime();
+      const isUnreceivedOver24h = isPendingReceive && nowMs - contactAnchorMs >= oneDayMs;
+      const isStaleOpen7d = !isPendingReceive && nowMs - statusAnchorMs >= sevenDaysMs;
+      const isQuoteOverdue7d =
+        l.pipelineStatus === 'quote_sent' &&
+        !l.quoteRespondedAt &&
+        l.firstQuoteSentAt !== null &&
+        nowMs - l.firstQuoteSentAt.getTime() >= sevenDaysMs;
+      const isOverdueFollowUp = isUnreceivedOver24h || isStaleOpen7d;
+
+      const reasonParts: string[] = [];
+      if (isPendingReceive) {
+        const hrs = Math.max(1, Math.floor((nowMs - contactAnchorMs) / (60 * 60 * 1000)));
+        reasonParts.push(`Chờ tiếp nhận (${hrs}h)`);
+      }
+      if (isQuoteOverdue7d && l.firstQuoteSentAt) {
+        const days = Math.max(7, Math.floor((nowMs - l.firstQuoteSentAt.getTime()) / oneDayMs));
+        reasonParts.push(`Báo giá quá ${days} ngày chưa phản hồi`);
+      } else if (isStaleOpen7d) {
+        const days = Math.max(7, Math.floor((nowMs - statusAnchorMs) / oneDayMs));
+        reasonParts.push(`Chưa cập nhật tiến độ ${days} ngày`);
+      }
+
+      const latestAct = l.activities[0] || null;
+      const waitingHours = Math.max(0, Math.floor((nowMs - contactAnchorMs) / (60 * 60 * 1000)));
+      const item: OpenActionItem = {
+        leadId: l.id,
+        leadCode: l.leadCode,
+        customerLabel,
+        projectName: l.projectName,
+        pipelineStatus: l.pipelineStatus,
+        pipelineStatusLabel: STATUS_LABELS[l.pipelineStatus] || l.pipelineStatus,
+        assignedSalesId: l.assignedSalesId,
+        assignedSalesName: l.assignedSales?.fullName || 'Chưa phân bổ',
+        reasonLabel: reasonParts.join(' · ') || 'Đang theo dõi',
+        waitingHours,
+        createdAt: l.createdAt.toISOString(),
+        lastActivityLabel: latestAct ? ACTION_LABELS[latestAct.actionType] || latestAct.actionType : null,
+        lastActivityAt: latestAct ? latestAct.createdAt.toISOString() : null,
+        isPendingReceive,
+        isOverdueFollowUp,
+        isQuoteOverdue7d,
+      };
+
+      if (isPendingReceive) pendingReceiveItems.push(item);
+      if (isOverdueFollowUp) overdueFollowUpItems.push(item);
+      if (isQuoteOverdue7d) quoteOverdue7dItems.push(item);
+
+      if (l.assignedSalesId) {
+        const arr = openItemsBySalesId.get(l.assignedSalesId) || [];
+        arr.push(item);
+        openItemsBySalesId.set(l.assignedSalesId, arr);
+      }
+    }
+
+    const scopedSalesForSummary = effectiveSalesId
+      ? salesList.filter((s) => s.id === effectiveSalesId)
+      : salesList;
+
+    const latestActivityBySalesId = new Map<
+      number,
+      {
+        createdAt: string;
+        actionType: string;
+        actionLabel: string;
+        leadCode: string;
+        note: string | null;
+      }
+    >();
+    const recentActivitiesBySalesId = new Map<
+      number,
+      Array<{
+        id: number;
+        leadId: number;
+        leadCode: string;
+        customerLabel: string;
+        actionLabel: string;
+        note: string | null;
+        createdAt: string;
+      }>
+    >();
+
+    for (const act of latestSalesActivitiesRaw) {
+      const uid = act.actionById;
+      if (!uid) continue;
+      const actionLabel = ACTION_LABELS[act.actionType] || act.actionType;
+      const safeNote = isAnonymized ? null : act.note || null;
+      if (!latestActivityBySalesId.has(uid)) {
+        latestActivityBySalesId.set(uid, {
+          createdAt: act.createdAt.toISOString(),
+          actionType: act.actionType,
+          actionLabel,
+          leadCode: act.lead.leadCode,
+          note: safeNote,
+        });
+      }
+      const list = recentActivitiesBySalesId.get(uid) || [];
+      if (list.length < 8) {
+        list.push({
+          id: act.id,
+          leadId: act.leadId,
+          leadCode: act.lead.leadCode,
+          customerLabel: isAnonymized
+            ? act.lead.projectName || act.lead.leadCode
+            : act.lead.companyName || act.lead.contactName || act.lead.projectName || act.lead.leadCode,
+          actionLabel,
+          note: safeNote,
+          createdAt: act.createdAt.toISOString(),
+        });
+        recentActivitiesBySalesId.set(uid, list);
+      }
+    }
+
+    const bySalesSummary = scopedSalesForSummary.map((s) => {
+      const assignedIds = new Set<number>();
+      for (const l of teamLeadsRaw) {
+        if (l.assignedSalesId === s.id) assignedIds.add(l.id);
+      }
+      for (const ev of periodSalesEventsRaw) {
+        if ((ev.actionType === 'reassign_sales' || ev.actionType === 'auto_reassign') && ev.toSalesId === s.id) {
+          assignedIds.add(ev.leadId);
+        }
+      }
+
+      const receivedIds = new Set<number>();
+      for (const l of receivedInPeriodLeads) {
+        if (l.receivedByUserId === s.id || (!l.receivedByUserId && l.assignedSalesId === s.id)) {
+          receivedIds.add(l.id);
+        }
+      }
+      for (const ev of periodSalesEventsRaw) {
+        if (
+          ev.actionType === 'confirm_receive' &&
+          (ev.actionById === s.id || ev.lead.assignedSalesId === s.id)
+        ) {
+          receivedIds.add(ev.leadId);
+        }
+      }
+
+      const quoteSentIds = new Set<number>();
+      for (const l of quoteSentInPeriodLeads) {
+        if (l.assignedSalesId === s.id) quoteSentIds.add(l.id);
+      }
+      for (const ev of periodSalesEventsRaw) {
+        if (
+          (ev.actionType === 'quote_version' ||
+            (ev.actionType === 'status_change' && ev.newStatus === 'quote_sent')) &&
+          (ev.actionById === s.id || ev.lead.assignedSalesId === s.id)
+        ) {
+          quoteSentIds.add(ev.leadId);
+        }
+      }
+
+      const salesOpenItems = openItemsBySalesId.get(s.id) || [];
+      const currentPendingReceiveCount = salesOpenItems.filter((i) => i.isPendingReceive).length;
+      const currentQuoteOverdue7dCount = salesOpenItems.filter((i) => i.isQuoteOverdue7d).length;
+      const currentOverdueCount = salesOpenItems.filter(
+        (i) => i.isOverdueFollowUp || i.isQuoteOverdue7d,
+      ).length;
+
+      const latestAct = latestActivityBySalesId.get(s.id) || null;
+      return {
+        salesId: s.id,
+        salesName: s.fullName,
+        roleCode: s.roleCode,
+        assignedInPeriod: assignedIds.size,
+        receivedInPeriod: receivedIds.size,
+        quotesSentInPeriod: quoteSentIds.size,
+        currentOverdueCount,
+        currentPendingReceiveCount,
+        currentQuoteOverdue7dCount,
+        openLeadCount: salesOpenItems.length,
+        lastBusinessActivityAt: latestAct ? latestAct.createdAt : null,
+        lastBusinessActivityLabel: latestAct ? `${latestAct.actionLabel} (${latestAct.leadCode})` : null,
+        relatedLeads: salesOpenItems,
+        recentActivities: recentActivitiesBySalesId.get(s.id) || [],
+      };
+    });
+
+    const metricDefinitions = [
+      {
+        key: 'pendingReceive',
+        label: 'Lead chờ tiếp nhận',
+        sourceEvent: 'Lead (!isSpam, trạng thái mở) có receivedAt = null',
+        timeBasis: 'Tại thời điểm xem',
+        countingRule: 'Đếm số Lead đang mở chưa xác nhận tiếp nhận',
+        visibility: 'BOD / Trưởng nhóm xem toàn đội; Sales chỉ xem của mình',
+      },
+      {
+        key: 'overdueFollowUp',
+        label: 'Việc theo dõi quá hạn',
+        sourceEvent: 'Chưa tiếp nhận > 24h từ contactedAt/createdAt HOẶC đang mở > 7 ngày từ statusChangedAt/updatedAt',
+        timeBasis: 'Tại thời điểm xem',
+        countingRule: 'Đếm số Lead đang mở quá ngưỡng phản hồi mặc định (chưa có cột hạn hẹn tùy chỉnh)',
+        visibility: 'BOD / Trưởng nhóm xem toàn đội; Sales chỉ xem của mình',
+      },
+      {
+        key: 'quoteOverdue7d',
+        label: 'Báo giá quá 7 ngày chưa phản hồi',
+        sourceEvent: "Lead pipelineStatus = 'quote_sent', quoteRespondedAt = null, firstQuoteSentAt <= now - 7 ngày",
+        timeBasis: 'Tại thời điểm xem',
+        countingRule: 'Đếm số Lead đã gửi báo giá >= 7 ngày nhưng chưa đánh dấu phản hồi',
+        visibility: 'BOD / Trưởng nhóm xem toàn đội; Sales chỉ xem của mình',
+      },
+      {
+        key: 'assignedInPeriod',
+        label: 'Lead được giao trong kỳ',
+        sourceEvent: 'Lead tạo trong kỳ gắn assignedSalesId HOẶC LeadActivity (reassign_sales / auto_reassign) trong kỳ',
+        timeBasis: 'Trong khoảng ngày đã chọn',
+        countingRule: 'Đếm số Lead duy nhất được giao cho từng Sales trong kỳ',
+        visibility: 'BOD / Trưởng nhóm xem toàn đội; Sales chỉ xem của mình',
+      },
+      {
+        key: 'receivedInPeriod',
+        label: 'Đã tiếp nhận trong kỳ',
+        sourceEvent: 'Lead.receivedAt trong kỳ HOẶC LeadActivity.actionType = confirm_receive trong kỳ',
+        timeBasis: 'Trong khoảng ngày đã chọn',
+        countingRule: 'Đếm số Lead duy nhất được Sales xác nhận tiếp nhận trong khoảng ngày',
+        visibility: 'BOD / Trưởng nhóm xem toàn đội; Sales chỉ xem của mình',
+      },
+      {
+        key: 'quotesSentInPeriod',
+        label: 'Báo giá đã gửi trong kỳ',
+        sourceEvent: "Lead.firstQuoteSentAt trong kỳ HOẶC LeadActivity (quote_version / status_change -> 'quote_sent') trong kỳ",
+        timeBasis: 'Trong khoảng ngày đã chọn',
+        countingRule: 'Đếm số Lead duy nhất có phát sinh gửi/cập nhật báo giá trong kỳ',
+        visibility: 'BOD / Trưởng nhóm xem toàn đội; Sales chỉ xem của mình',
+      },
+      {
+        key: 'lastBusinessActivityAt',
+        label: 'Hoạt động nghiệp vụ gần nhất',
+        sourceEvent: 'Bản ghi LeadActivity mới nhất có actionById = Sales',
+        timeBasis: 'Sự kiện mới nhất ghi nhận trong CRM',
+        countingRule: 'Hiển thị thời gian & loại thao tác gần nhất; hiện "Chưa ghi nhận hoạt động trong CRM" nếu trống',
+        visibility: 'BOD / Trưởng nhóm xem toàn đội; Sales chỉ xem của mình',
+      },
+    ];
+
     return jsonSuccess({
       generatedAt: new Date().toISOString(),
       scope: {
@@ -566,6 +967,25 @@ export async function GET(req: Request) {
       byProductGroup,
       leads,
       activities,
+      actionNeeded: {
+        pendingReceive: {
+          count: pendingReceiveItems.length,
+          leadIds: pendingReceiveItems.map((i) => i.leadId),
+          items: pendingReceiveItems,
+        },
+        overdueFollowUp: {
+          count: overdueFollowUpItems.length,
+          leadIds: overdueFollowUpItems.map((i) => i.leadId),
+          items: overdueFollowUpItems,
+        },
+        quoteOverdue7d: {
+          count: quoteOverdue7dItems.length,
+          leadIds: quoteOverdue7dItems.map((i) => i.leadId),
+          items: quoteOverdue7dItems,
+        },
+      },
+      bySalesSummary,
+      metricDefinitions,
     });
   } catch (err) {
     return jsonError(
