@@ -98,6 +98,8 @@ const {
   computeMetaAuditStatus,
   validateAllowedWpEndpointUrl,
   parseAuditRowsFromSheetGrid,
+  extractSitemapLocations,
+  inferPostTypeFromUrlAndSitemap,
   buildWordpressAuditSnippetPhp,
   buildGoogleAppsScriptCode,
 } = require('../wp-audit.service.ts');
@@ -503,4 +505,38 @@ test('M03-11: WordPress PHP & Google Apps Script snippet generators include 17-c
   assert.ok(gs.includes('syncAllToanTrungSeoAudit'));
   assert.ok(gs.includes('rank_math_focus_keyword'));
   assert.ok(gs.includes('X-ToanTrung-Token'));
+});
+
+test('M03-12: extractSitemapLocations & inferPostTypeFromUrlAndSitemap parse sitemap_index and flat sitemap.xml cleanly', () => {
+  const indexXml = `<?xml version="1.0" encoding="UTF-8"?>
+    <sitemapindex>
+      <sitemap><loc>https://bangled.vn/post-sitemap.xml</loc></sitemap>
+      <sitemap><loc>https://bangled.vn/product-sitemap.xml</loc></sitemap>
+    </sitemapindex>`;
+  const parsedIdx = extractSitemapLocations(indexXml);
+  assert.deepEqual(parsedIdx.childSitemaps, [
+    'https://bangled.vn/post-sitemap.xml',
+    'https://bangled.vn/product-sitemap.xml',
+  ]);
+  assert.equal(parsedIdx.urls.length, 0);
+
+  const urlXml = `<urlset>
+    <url><loc>https://manhinhled.net.vn/gioi-thieu.html</loc><lastmod>2026-11-15T10:00:00+07:00</lastmod></url>
+    <url><loc>https://manhinhled.net.vn/man-hinh-led-p2-indoor.html</loc></url>
+  </urlset>`;
+  const parsedUrls = extractSitemapLocations(urlXml);
+  assert.equal(parsedUrls.urls.length, 2);
+  assert.equal(parsedUrls.urls[0].lastmod, '2026-11-15');
+  assert.equal(
+    inferPostTypeFromUrlAndSitemap('https://manhinhled.net.vn/gioi-thieu.html', 'https://manhinhled.net.vn/sitemap.xml'),
+    'Trang (Pages)',
+  );
+  assert.equal(
+    inferPostTypeFromUrlAndSitemap('https://manhinhled.net.vn/man-hinh-led-p2-indoor.html', 'https://manhinhled.net.vn/sitemap.xml'),
+    'Sản phẩm (Products)',
+  );
+  assert.equal(
+    inferPostTypeFromUrlAndSitemap('https://bangled.vn/tin-tuc-led/', 'https://bangled.vn/post-sitemap.xml'),
+    'Bài viết (Posts)',
+  );
 });

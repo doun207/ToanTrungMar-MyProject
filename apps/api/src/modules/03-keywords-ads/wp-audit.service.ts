@@ -8,10 +8,10 @@ import type {
   SessionUserDto,
 } from '@toantrung/contracts';
 import { bumpDomainRevisions } from '../../core/cache/server-data-cache';
+import { buildStandardXlsxBuffer } from '../../core/export/xlsx-builder';
 import { encryptSecret, decryptSecret } from '../../core/security/vault';
 import { logServerEvent, summarizeError } from '../../core/logging/logger';
 import {
-  getConfiguredWebsites,
   normalizeDomainKey,
   resolveDashboardScope,
   sanitizeLandingPageUrl,
@@ -26,12 +26,12 @@ import { assertMarketingEditorRole, createSeoKeyword, generateSeoArticleDraftByA
 
 const CONFIG_SETTING_KEY = 'm03_wp_audit_config_v1';
 const ROWS_KEY_PREFIX = 'm03_wp_audit_rows_v1_';
+const QUEUE_KEY_PREFIX = 'm03_wp_audit_queue_v1_';
 const MAX_ROWS_PER_SITE = 1200;
-const DEFAULT_KNOWN_COMPANY_DOMAINS = [
+const ACTIVE_3_COMPANY_DOMAINS = [
   { domain: 'toantrung.com.vn', shortName: 'Website Toàn Trung' },
   { domain: 'bangled.vn', shortName: 'Chuyên trang Bảng LED' },
   { domain: 'manhinhled.net.vn', shortName: 'Chuyên trang Màn hình LED' },
-  { domain: 'bangdientu.com.vn', shortName: 'Chuyên trang Bảng Điện Tử' },
 ];
 
 interface StoredSiteConfig {
@@ -56,6 +56,8 @@ interface RawAuditRecord {
   productCategories?: string | null;
   quoteCategories?: string | null;
   focusKeyword?: string | null;
+  focusKeywordSource?: 'RANK_MATH' | 'HTML_META_KEYWORDS' | 'GSC_TOP_QUERY' | 'HIDDEN';
+  gscTopQuery?: string | null;
   seoTitle?: string | null;
   h1?: string | null;
   seoDescription?: string | null;
@@ -126,6 +128,75 @@ function extractTitleTagFromHtml(html: string): string | null {
   return text || null;
 }
 
+function extractMetaKeywordsFromHtml(html: string): string | null {
+  const m1 = String(html || '').match(
+    /<meta[^>]+name=["']keywords["'][^>]+content=["']([^"']*)["'][^>]*>/i,
+  );
+  const m2 =
+    m1 ||
+    String(html || '').match(
+      /<meta[^>]+content=["']([^"']*)["'][^>]+name=["']keywords["'][^>]*>/i,
+    );
+  const text = m2 && m2[1] ? decodeHtmlEntities(m2[1]) : '';
+  return text || null;
+}
+
+function extractPublishedDateFromHtml(html: string): string | null {
+  const m = String(html || '').match(
+    /article:published_time["'][^>]*content=["'](\d{4}-\d{2}-\d{2})/i,
+  );
+  return m && m[1] ? m[1] : null;
+}
+
+export function extractSitemapLocations(xmlText: string): {
+  childSitemaps: string[];
+  urls: Array<{ loc: string; lastmod: string | null }>;
+} {
+  const childSitemaps: string[] = [];
+  const urls: Array<{ loc: string; lastmod: string | null }> = [];
+  const text = String(xmlText || '');
+
+  const smMatches = text.matchAll(/<sitemap\b[^>]*>([\s\S]*?)<\/sitemap>/gi);
+  for (const m of smMatches) {
+    const loc = (m[1].match(/<loc[^>]*>([\s\S]*?)<\/loc>/i) || [])[1]?.trim();
+    if (loc && /^https?:\/\//i.test(loc)) {
+      childSitemaps.push(decodeHtmlEntities(loc));
+    }
+  }
+
+  const urlMatches = text.matchAll(/<url\b[^>]*>([\s\S]*?)<\/url>/gi);
+  for (const m of urlMatches) {
+    const loc = (m[1].match(/<loc[^>]*>([\s\S]*?)<\/loc>/i) || [])[1]?.trim();
+    if (!loc || !/^https?:\/\//i.test(loc)) continue;
+    const lm = (m[1].match(/<lastmod[^>]*>([\s\S]*?)<\/lastmod>/i) || [])[1]?.trim() || null;
+    urls.push({ loc: decodeHtmlEntities(loc), lastmod: lm ? lm.slice(0, 10) : null });
+  }
+
+  return { childSitemaps, urls };
+}
+
+export function inferPostTypeFromUrlAndSitemap(
+  pageUrl: string,
+  sitemapUrl?: string,
+): string {
+  const sm = (sitemapUrl || '').toLowerCase();
+  const u = pageUrl.toLowerCase();
+  if (sm.includes('product-sitemap') || /\/(san-pham|bang-led|man-hinh-led-|dong-ho-)/.test(u)) {
+    return 'Sản phẩm (Products)';
+  }
+  if (
+    sm.includes('page-sitemap') ||
+    /\/(gioi-thieu|lien-he|chinh-sach|bao-hanh|tuyen-dung|ve-chung-toi|index\.html)(\.html)?\/?$/.test(u) ||
+    new URL(pageUrl).pathname === '/'
+  ) {
+    return 'Trang (Pages)';
+  }
+  if (sm.includes('category-sitemap') || sm.includes('tag-sitemap')) {
+    return 'Danh mục (Categories)';
+  }
+  return 'Bài viết (Posts)';
+}
+
 function sanitizeNormalizedRow(website: string, raw: RawAuditRecord): M03WpAuditRowDto {
   const title = decodeHtmlEntities(raw.title || '');
   const permalink = (raw.permalink || '').trim() || `https://${website}/`;
@@ -149,6 +220,8 @@ function sanitizeNormalizedRow(website: string, raw: RawAuditRecord): M03WpAudit
     productCategories: raw.productCategories ? decodeHtmlEntities(raw.productCategories) : null,
     quoteCategories: raw.quoteCategories ? decodeHtmlEntities(raw.quoteCategories) : null,
     focusKeyword: focusKeyword || null,
+    focusKeywordSource: raw.focusKeywordSource || (focusKeyword ? 'RANK_MATH' : 'HIDDEN'),
+    gscTopQuery: raw.gscTopQuery || null,
     seoTitle: seoTitle || null,
     h1: h1 || null,
     seoDescription: seoDescription || null,
@@ -165,19 +238,8 @@ function sanitizeNormalizedRow(website: string, raw: RawAuditRecord): M03WpAudit
 }
 
 async function getAllowedSiteCatalog(): Promise<Array<{ domain: string; shortName: string }>> {
-  const configured = await getConfiguredWebsites();
-  const byDomain = new Map<string, { domain: string; shortName: string }>();
-  for (const w of configured) {
-    const dom = normalizeDomainKey(w.domain);
-    if (!dom || dom.startsWith('ga4-')) continue;
-    byDomain.set(dom, { domain: dom, shortName: w.shortName });
-  }
-  for (const known of DEFAULT_KNOWN_COMPANY_DOMAINS) {
-    if (!byDomain.has(known.domain)) {
-      byDomain.set(known.domain, known);
-    }
-  }
-  return Array.from(byDomain.values());
+  // Hiện tại chỉ quét 3 website chính đang hoạt động trực thuộc công ty
+  return [...ACTIVE_3_COMPANY_DOMAINS];
 }
 
 export function validateAllowedWpEndpointUrl(
@@ -463,10 +525,40 @@ async function fetchJsonWithTimeout(
   }
 }
 
+async function fetchTextWithTimeout(
+  url: string,
+  timeoutMs = 10_000,
+): Promise<{ status: number; text: string } | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/xml,text/xml,text/html;q=0.9,*/*;q=0.8',
+        'User-Agent': 'ToanTrungCRM-SeoAudit/2.0',
+      },
+      signal: controller.signal,
+    });
+    if (!res.ok) return { status: res.status, text: '' };
+    return { status: res.status, text: await res.text() };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function fetchHtmlHeadAudit(
   pageUrl: string,
   timeoutMs = 6_000,
-): Promise<{ seoTitle: string | null; h1: string | null; seoDescription: string | null } | null> {
+): Promise<{
+  seoTitle: string | null;
+  h1: string | null;
+  seoDescription: string | null;
+  metaKeywords: string | null;
+  publishedDate: string | null;
+} | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -479,11 +571,13 @@ async function fetchHtmlHeadAudit(
       signal: controller.signal,
     });
     if (!res.ok) return null;
-    const html = (await res.text()).slice(0, 120_000);
+    const html = (await res.text()).slice(0, 140_000);
     return {
       seoTitle: extractTitleTagFromHtml(html),
       h1: extractFirstH1FromHtml(html),
       seoDescription: extractMetaDescriptionFromHtml(html),
+      metaKeywords: extractMetaKeywordsFromHtml(html),
+      publishedDate: extractPublishedDateFromHtml(html),
     };
   } catch {
     return null;
@@ -538,71 +632,390 @@ async function syncViaCustomWpSnippet(
   return { rows: collected, pagesFetched: page - 1 };
 }
 
-async function syncViaPublicWpRestFallback(domain: string): Promise<M03WpAuditRowDto[]> {
-  const typeEndpoints: Array<{ wpType: string; label: string }> = [
+async function fetchWpCategoryMap(
+  domain: string,
+  taxonomy: 'categories' | 'product_cat',
+): Promise<Map<number, string>> {
+  const map = new Map<number, string>();
+  try {
+    const { status, data } = await fetchJsonWithTimeout(
+      `https://${domain}/wp-json/wp/v2/${taxonomy}?per_page=100&_fields=id,name`,
+      undefined,
+      8_000,
+    );
+    if (status >= 200 && status < 300 && Array.isArray(data)) {
+      for (const item of data as Array<{ id?: number; name?: string }>) {
+        if (typeof item.id === 'number' && item.name) {
+          map.set(item.id, decodeHtmlEntities(item.name));
+        }
+      }
+    }
+  } catch {
+    // ignore unavailable taxonomy
+  }
+  return map;
+}
+
+async function discoverZeroTouchSiteRecords(domain: string): Promise<{
+  mode: M03WpAuditSourceMode;
+  records: M03WpAuditRowDto[];
+}> {
+  const normDom = normalizeDomainKey(domain);
+  const byUrl = new Map<string, RawAuditRecord>();
+  let usedWpRest = false;
+
+  // 1) Try WordPress Public REST paginated (Posts, Pages, Products) + Categories
+  const [postCatMap, prodCatMap] = await Promise.all([
+    fetchWpCategoryMap(normDom, 'categories'),
+    fetchWpCategoryMap(normDom, 'product_cat'),
+  ]);
+
+  const wpTypes: Array<{ wpType: string; label: string }> = [
     { wpType: 'posts', label: 'Bài viết (Posts)' },
     { wpType: 'pages', label: 'Trang (Pages)' },
     { wpType: 'product', label: 'Sản phẩm (Products)' },
   ];
 
-  const records: Array<{ raw: RawAuditRecord; needsHtmlHead: boolean }> = [];
-  for (const t of typeEndpoints) {
-    const restUrl = `https://${domain}/wp-json/wp/v2/${t.wpType}?per_page=100&_fields=id,link,date,title,content,yoast_head_json`;
-    try {
-      const { status, data } = await fetchJsonWithTimeout(restUrl, undefined, 10_000);
-      if (status < 200 || status >= 300 || !Array.isArray(data)) continue;
-      for (const wpItem of data as Array<{
-        link?: string;
-        date?: string;
-        title?: { rendered?: string };
-        content?: { rendered?: string };
-        yoast_head_json?: { title?: string; description?: string };
-      }>) {
-        if (!wpItem.link) continue;
-        const title = stripTags(wpItem.title?.rendered || '');
-        const h1 = extractFirstH1FromHtml(wpItem.content?.rendered || '') || title;
-        const yoastTitle = wpItem.yoast_head_json?.title || null;
-        const yoastDesc = wpItem.yoast_head_json?.description || null;
-        records.push({
-          raw: {
+  for (const t of wpTypes) {
+    for (let page = 1; page <= 8; page++) {
+      const restUrl = `https://${normDom}/wp-json/wp/v2/${t.wpType}?per_page=100&page=${page}&_fields=id,link,date,title,content,categories,product_cat,yoast_head_json`;
+      try {
+        const { status, data } = await fetchJsonWithTimeout(restUrl, undefined, 10_000);
+        if (status < 200 || status >= 300 || !Array.isArray(data) || data.length === 0) break;
+        usedWpRest = true;
+        for (const wpItem of data as Array<{
+          link?: string;
+          date?: string;
+          title?: { rendered?: string };
+          content?: { rendered?: string };
+          categories?: number[];
+          product_cat?: number[];
+          yoast_head_json?: { title?: string; description?: string };
+        }>) {
+          if (!wpItem.link) continue;
+          const cleanLink = wpItem.link.trim();
+          const title = stripTags(wpItem.title?.rendered || '');
+          const h1 = extractFirstH1FromHtml(wpItem.content?.rendered || '') || title;
+          const catNames = (wpItem.categories || [])
+            .map((id) => postCatMap.get(id))
+            .filter((v): v is string => Boolean(v));
+          const prodNames = (wpItem.product_cat || [])
+            .map((id) => prodCatMap.get(id))
+            .filter((v): v is string => Boolean(v));
+          const allCats = Array.from(new Set([...catNames, ...prodNames])).join(', ');
+
+          byUrl.set(cleanLink.toLowerCase(), {
             postType: t.label,
             title,
-            permalink: wpItem.link,
+            permalink: cleanLink,
             publishedDate: wpItem.date ? wpItem.date.slice(0, 10) : null,
-            seoTitle: yoastTitle,
+            categoriesSummary: allCats || null,
+            productCategories: prodNames.join(', ') || null,
+            seoTitle: wpItem.yoast_head_json?.title || null,
             h1,
-            seoDescription: yoastDesc,
+            seoDescription: wpItem.yoast_head_json?.description || null,
             focusKeyword: null,
+            focusKeywordSource: 'HIDDEN',
             sourceMode: 'WP_PUBLIC_REST',
-          },
-          needsHtmlHead: !yoastDesc || !yoastTitle,
-        });
+          });
+        }
+        if (data.length < 100) break;
+      } catch {
+        break;
       }
-    } catch {
-      // ignore unavailable post type
     }
   }
 
-  // Enrich up to 40 URLs without Yoast JSON by reading public HTML <title>/<meta description>/<h1>
-  const targetsToEnrich = records.filter((r) => r.needsHtmlHead && r.raw.permalink).slice(0, 40);
-  const CONCURRENCY = 5;
-  for (let i = 0; i < targetsToEnrich.length; i += CONCURRENCY) {
-    const batch = targetsToEnrich.slice(i, i + CONCURRENCY);
+  // 2) Read sitemap_index.xml / sitemap.xml recursively (covers manhinhled.net.vn 939 URLs + any missing WP URLs)
+  const visitedSitemaps = new Set<string>();
+  const sitemapQueue: string[] = [
+    `https://${normDom}/sitemap_index.xml`,
+    `https://${normDom}/sitemap.xml`,
+  ];
+
+  while (sitemapQueue.length > 0 && visitedSitemaps.size < 16 && byUrl.size < MAX_ROWS_PER_SITE) {
+    const smUrl = sitemapQueue.shift()!;
+    if (visitedSitemaps.has(smUrl)) continue;
+    visitedSitemaps.add(smUrl);
+
+    const res = await fetchTextWithTimeout(smUrl, 10_000);
+    if (!res || res.status < 200 || res.status >= 300 || !res.text) continue;
+
+    const { childSitemaps, urls } = extractSitemapLocations(res.text);
+    for (const child of childSitemaps) {
+      const childDom = normalizeDomainKey(child);
+      if (childDom === normDom && !visitedSitemaps.has(child)) {
+        sitemapQueue.push(child);
+      }
+    }
+
+    for (const u of urls) {
+      if (byUrl.size >= MAX_ROWS_PER_SITE) break;
+      if (normalizeDomainKey(u.loc) !== normDom) continue;
+      // Skip raw media/image sitemap entries if any
+      if (/\.(jpg|jpeg|png|gif|webp|pdf|svg)$/i.test(u.loc)) continue;
+
+      const key = u.loc.toLowerCase();
+      if (!byUrl.has(key)) {
+        byUrl.set(key, {
+          postType: inferPostTypeFromUrlAndSitemap(u.loc, smUrl),
+          title: '',
+          permalink: u.loc,
+          publishedDate: u.lastmod,
+          focusKeyword: null,
+          focusKeywordSource: 'HIDDEN',
+          sourceMode: usedWpRest ? 'WP_PUBLIC_REST' : 'SITEMAP_HTML',
+        });
+      }
+    }
+  }
+
+  const mode: M03WpAuditSourceMode = usedWpRest ? 'WP_PUBLIC_REST' : 'SITEMAP_HTML';
+  const records = Array.from(byUrl.values()).map((r) =>
+    sanitizeNormalizedRow(normDom, { ...r, sourceMode: mode }),
+  );
+  return { mode, records };
+}
+
+async function readCrawlQueueForDomain(domain: string): Promise<M03WpAuditRowDto[]> {
+  try {
+    const row = await prisma.systemSetting.findUnique({
+      where: { key: `${QUEUE_KEY_PREFIX}${normalizeDomainKey(domain)}` },
+    });
+    if (row?.value) {
+      const parsed = JSON.parse(row.value) as M03WpAuditRowDto[];
+      return Array.isArray(parsed) ? parsed : [];
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+async function writeCrawlQueueForDomain(
+  domain: string,
+  rows: M03WpAuditRowDto[],
+  userId?: number,
+): Promise<void> {
+  const key = `${QUEUE_KEY_PREFIX}${normalizeDomainKey(domain)}`;
+  await prisma.systemSetting.upsert({
+    where: { key },
+    create: {
+      key,
+      value: JSON.stringify(rows.slice(0, MAX_ROWS_PER_SITE)),
+      updatedById: userId ?? null,
+    },
+    update: {
+      value: JSON.stringify(rows.slice(0, MAX_ROWS_PER_SITE)),
+      updatedById: userId ?? null,
+    },
+  });
+}
+
+export async function prepareWpCrawlForSite(
+  user: SessionUserDto,
+  domainInput: string,
+): Promise<{
+  domain: string;
+  mode: M03WpAuditSourceMode;
+  totalDiscovered: number;
+  alreadyCompleted: boolean;
+  batchSize: number;
+  message: string;
+}> {
+  assertMarketingEditorRole(user);
+  const catalog = await getAllowedSiteCatalog();
+  const normDomain = normalizeDomainKey(domainInput);
+  const targetSite = catalog.find((s) => s.domain === normDomain);
+  if (!targetSite) {
+    throw new Error(`Website ${domainInput} không nằm trong 3 website hiện tại của công ty.`);
+  }
+
+  const cfgMap = await readStoredConfigMap();
+  const siteCfg = cfgMap[targetSite.domain] || {};
+  const endpointUrl = validateAllowedWpEndpointUrl(
+    siteCfg.endpointUrl || '',
+    targetSite.domain,
+  );
+  const secretToken = siteCfg.encryptedToken ? decryptSecret(siteCfg.encryptedToken) : '';
+
+  if (secretToken) {
+    try {
+      const res = await syncViaCustomWpSnippet(targetSite.domain, endpointUrl, secretToken);
+      await writeStoredRowsForDomain(targetSite.domain, res.rows, user.id);
+      const msg = `Đồng bộ trực tiếp qua WPCode Snippet (${res.rows.length} URL, đủ 17 cột + Rank Math Focus Keyword).`;
+      cfgMap[targetSite.domain] = {
+        ...siteCfg,
+        endpointUrl,
+        lastSyncedAt: new Date().toISOString(),
+        lastSyncMode: 'WP_SNIPPET',
+        lastSyncStatus: res.rows.length > 0 ? 'OK' : 'ERROR',
+        lastSyncMessage: msg,
+        totalItems: res.rows.length,
+      };
+      await writeStoredConfigMap(cfgMap, user.id);
+      bumpDomainRevisions(['ads', 'websites'], 'wp_audit_synced');
+      return {
+        domain: targetSite.domain,
+        mode: 'WP_SNIPPET',
+        totalDiscovered: res.rows.length,
+        alreadyCompleted: true,
+        batchSize: 60,
+        message: msg,
+      };
+    } catch (err) {
+      const m = err instanceof Error ? err.message : '';
+      if (m !== 'WP_SNIPPET_NOT_INSTALLED') throw err;
+    }
+  }
+
+  const discovered = await discoverZeroTouchSiteRecords(targetSite.domain);
+  await writeCrawlQueueForDomain(targetSite.domain, discovered.records, user.id);
+  await writeStoredRowsForDomain(targetSite.domain, discovered.records, user.id);
+
+  const msg =
+    discovered.records.length > 0
+      ? `Đã tìm thấy ${discovered.records.length} URL (${discovered.mode}). Đang tiến hành quét HTML SEO Title/H1/Meta...`
+      : `Không đọc được sitemap.xml hoặc WP REST công khai từ ${targetSite.domain}.`;
+
+  cfgMap[targetSite.domain] = {
+    ...siteCfg,
+    endpointUrl,
+    lastSyncedAt: new Date().toISOString(),
+    lastSyncMode: discovered.mode,
+    lastSyncStatus: discovered.records.length > 0 ? 'OK' : 'ERROR',
+    lastSyncMessage: msg,
+    totalItems: discovered.records.length,
+  };
+  await writeStoredConfigMap(cfgMap, user.id);
+  bumpDomainRevisions(['ads', 'websites'], 'wp_audit_crawl_prepared');
+
+  return {
+    domain: targetSite.domain,
+    mode: discovered.mode,
+    totalDiscovered: discovered.records.length,
+    alreadyCompleted: discovered.records.length === 0,
+    batchSize: 60,
+    message: msg,
+  };
+}
+
+export async function crawlWpSiteBatch(
+  user: SessionUserDto,
+  domainInput: string,
+  offset = 0,
+  limit = 60,
+): Promise<{
+  domain: string;
+  processed: number;
+  totalDiscovered: number;
+  done: boolean;
+  percent: number;
+  message: string;
+}> {
+  assertMarketingEditorRole(user);
+  const catalog = await getAllowedSiteCatalog();
+  const normDomain = normalizeDomainKey(domainInput);
+  const targetSite = catalog.find((s) => s.domain === normDomain);
+  if (!targetSite) {
+    throw new Error(`Website ${domainInput} không hợp lệ.`);
+  }
+
+  const queue = await readCrawlQueueForDomain(targetSite.domain);
+  const totalDiscovered = queue.length;
+  if (totalDiscovered === 0) {
+    return {
+      domain: targetSite.domain,
+      processed: 0,
+      totalDiscovered: 0,
+      done: true,
+      percent: 100,
+      message: 'Không có URL cần quét.',
+    };
+  }
+
+  const safeOffset = Math.max(0, Math.min(totalDiscovered, Math.round(offset)));
+  const safeLimit = Math.max(10, Math.min(100, Math.round(limit)));
+  const slice = queue.slice(safeOffset, safeOffset + safeLimit);
+
+  const CONCURRENCY = 8;
+  for (let i = 0; i < slice.length; i += CONCURRENCY) {
+    const chunk = slice.slice(i, i + CONCURRENCY);
     await Promise.all(
-      batch.map(async (entry) => {
-        if (!entry.raw.permalink) return;
-        const head = await fetchHtmlHeadAudit(entry.raw.permalink);
+      chunk.map(async (item, idx) => {
+        const qIdx = safeOffset + i + idx;
+        // Skip only if we already have rich WP REST + snippet data AND html title/meta
+        const head = await fetchHtmlHeadAudit(item.permalink);
         if (!head) return;
-        if (!entry.raw.seoTitle && head.seoTitle) entry.raw.seoTitle = head.seoTitle;
-        if (!entry.raw.seoDescription && head.seoDescription) {
-          entry.raw.seoDescription = head.seoDescription;
-        }
-        if (head.h1) entry.raw.h1 = head.h1;
+
+        const nextSeoTitle = head.seoTitle || item.seoTitle;
+        const nextH1 = head.h1 || item.h1;
+        const nextDesc = head.seoDescription ?? item.seoDescription;
+        const nextTitle = nextH1 || head.seoTitle || item.title;
+        const nextFocusKw = item.focusKeyword || head.metaKeywords || null;
+        const nextKwSource = item.focusKeyword
+          ? item.focusKeywordSource
+          : head.metaKeywords
+            ? ('HTML_META_KEYWORDS' as const)
+            : ('HIDDEN' as const);
+
+        queue[qIdx] = sanitizeNormalizedRow(targetSite.domain, {
+          postType: item.postType,
+          title: nextTitle,
+          permalink: item.permalink,
+          publishedDate: head.publishedDate || item.publishedDate,
+          categoriesSummary: item.categoriesSummary,
+          productCategories: item.productCategories,
+          quoteCategories: item.quoteCategories,
+          focusKeyword: nextFocusKw,
+          focusKeywordSource: nextKwSource,
+          seoTitle: nextSeoTitle,
+          h1: nextH1,
+          seoDescription: nextDesc,
+          sourceMode: item.sourceMode,
+        });
       }),
     );
   }
 
-  return records.map((r) => sanitizeNormalizedRow(domain, r.raw));
+  const processed = Math.min(totalDiscovered, safeOffset + slice.length);
+  const done = processed >= totalDiscovered;
+  const percent = totalDiscovered > 0 ? Math.round((processed / totalDiscovered) * 100) : 100;
+
+  await writeCrawlQueueForDomain(targetSite.domain, queue, user.id);
+  await writeStoredRowsForDomain(targetSite.domain, queue, user.id);
+
+  const cfgMap = await readStoredConfigMap();
+  const prev = cfgMap[targetSite.domain] || {};
+  const msg = done
+    ? `Đã cào trực tiếp xong ${totalDiscovered} URL từ ${targetSite.domain} (Title, H1, Meta${
+        queue.some((r) => r.focusKeywordSource === 'HTML_META_KEYWORDS')
+          ? ', Meta Keywords'
+          : ' — Rank Math Focus Keyword tạm ẩn chờ cấp quyền Web'
+      }).`
+    : `Đang cào ${targetSite.domain}: ${processed}/${totalDiscovered} URL (${percent}%)...`;
+
+  cfgMap[targetSite.domain] = {
+    ...prev,
+    lastSyncedAt: new Date().toISOString(),
+    lastSyncStatus: 'OK',
+    lastSyncMessage: msg,
+    totalItems: totalDiscovered,
+  };
+  await writeStoredConfigMap(cfgMap, user.id);
+
+  if (done) {
+    bumpDomainRevisions(['ads', 'websites'], 'wp_audit_crawl_done');
+  }
+
+  return {
+    domain: targetSite.domain,
+    processed,
+    totalDiscovered,
+    done,
+    percent,
+    message: msg,
+  };
 }
 
 export function parseAuditRowsFromSheetGrid(
@@ -729,86 +1142,29 @@ export async function syncWpAuditForSite(
   totalItems: number;
   message: string;
 }> {
-  assertMarketingEditorRole(user);
-  const catalog = await getAllowedSiteCatalog();
-  const normDomain = normalizeDomainKey(domainInput);
-  const targetSite = catalog.find((s) => s.domain === normDomain);
-  if (!targetSite) {
-    throw new Error(`Website ${domainInput} không hợp lệ.`);
-  }
-
-  const cfgMap = await readStoredConfigMap();
-  const siteCfg = cfgMap[targetSite.domain] || {};
-  const endpointUrl = validateAllowedWpEndpointUrl(
-    siteCfg.endpointUrl || '',
-    targetSite.domain,
-  );
-  const secretToken = siteCfg.encryptedToken ? decryptSecret(siteCfg.encryptedToken) : '';
-
-  let rows: M03WpAuditRowDto[] = [];
-  let mode: M03WpAuditSourceMode = 'WP_SNIPPET';
-  let statusMsg = '';
-
-  try {
-    if (secretToken) {
-      try {
-        const res = await syncViaCustomWpSnippet(targetSite.domain, endpointUrl, secretToken);
-        rows = res.rows;
-        mode = 'WP_SNIPPET';
-        statusMsg = `Đồng bộ trực tiếp qua WPCode Snippet (${rows.length} URL, đủ 17 cột + Rank Math Focus Keyword).`;
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : '';
-        if (msg !== 'WP_SNIPPET_NOT_INSTALLED') {
-          throw err;
-        }
-        rows = await syncViaPublicWpRestFallback(targetSite.domain);
-        mode = 'WP_PUBLIC_REST';
-        statusMsg =
-          rows.length > 0
-            ? `Website chưa cài WPCode Snippet (404); đã tự kéo ${rows.length} URL qua WP REST công khai (chưa có rank_math_focus_keyword).`
-            : 'Website chưa cài WPCode Snippet và chưa mở WP REST công khai.';
-      }
-    } else {
-      rows = await syncViaPublicWpRestFallback(targetSite.domain);
-      mode = 'WP_PUBLIC_REST';
-      statusMsg =
-        rows.length > 0
-          ? `Đã quét nhanh ${rows.length} URL qua WP REST công khai. Hãy cài WPCode Snippet + Token để lấy thêm rank_math_focus_keyword.`
-          : 'Chưa cấu hình Token WPCode và không đọc được WP REST công khai của website.';
-    }
-
-    await writeStoredRowsForDomain(targetSite.domain, rows, user.id);
-    cfgMap[targetSite.domain] = {
-      ...siteCfg,
-      endpointUrl,
-      lastSyncedAt: new Date().toISOString(),
-      lastSyncMode: mode,
-      lastSyncStatus: rows.length > 0 ? 'OK' : 'ERROR',
-      lastSyncMessage: statusMsg,
-      totalItems: rows.length,
-    };
-    await writeStoredConfigMap(cfgMap, user.id);
-    bumpDomainRevisions(['ads', 'websites'], 'wp_audit_synced');
-
+  const prep = await prepareWpCrawlForSite(user, domainInput);
+  if (prep.alreadyCompleted) {
     return {
-      domain: targetSite.domain,
-      mode,
-      totalItems: rows.length,
-      message: statusMsg,
+      domain: prep.domain,
+      mode: prep.mode,
+      totalItems: prep.totalDiscovered,
+      message: prep.message,
     };
-  } catch (err) {
-    const errMsg = err instanceof Error ? err.message : 'Đồng bộ WordPress thất bại.';
-    cfgMap[targetSite.domain] = {
-      ...siteCfg,
-      endpointUrl,
-      lastSyncedAt: new Date().toISOString(),
-      lastSyncStatus: 'ERROR',
-      lastSyncMessage: errMsg,
-      totalItems: siteCfg.totalItems || 0,
-    };
-    await writeStoredConfigMap(cfgMap, user.id);
-    throw err;
   }
+  let offset = 0;
+  let lastMsg = prep.message;
+  while (offset < prep.totalDiscovered) {
+    const batch = await crawlWpSiteBatch(user, prep.domain, offset, prep.batchSize);
+    lastMsg = batch.message;
+    offset = batch.processed;
+    if (batch.done) break;
+  }
+  return {
+    domain: prep.domain,
+    mode: prep.mode,
+    totalItems: prep.totalDiscovered,
+    message: lastMsg,
+  };
 }
 
 export async function syncWpAuditFromGoogleSheet(
@@ -1034,11 +1390,22 @@ export async function getWpAuditOverviewForScope(params?: {
     }
   };
 
+  const topQueryMap = new Map<string, { query: string; score: number }>();
   if (gscLiveSnaps.some((s) => s.pages.length > 0)) {
     for (const snap of gscLiveSnaps) {
       const dom = normalizeDomainKey(snap.siteUrl);
       for (const pg of snap.pages) {
         addGscPoint(dom, pg.key, pg.clicks, pg.impressions, pg.averagePosition);
+      }
+      for (const qp of snap.queryPages || []) {
+        const pKey = sanitizeLandingPageUrl(qp.page);
+        const score = (qp.clicks || 0) * 100000 + (qp.impressions || 0);
+        for (const k of [dom ? `${dom}|${pKey}` : '', pKey].filter(Boolean)) {
+          const prev = topQueryMap.get(k);
+          if (!prev || score > prev.score) {
+            topQueryMap.set(k, { query: qp.query, score });
+          }
+        }
       }
     }
   } else {
@@ -1057,9 +1424,9 @@ export async function getWpAuditOverviewForScope(params?: {
   const combinedRows: M03WpAuditRowDto[] = [];
   for (const list of domainRowLists) {
     for (const row of list) {
-      const gsc =
-        gscMap.get(`${normalizeDomainKey(row.website)}|${row.pathKey}`) ||
-        gscMap.get(row.pathKey);
+      const normW = normalizeDomainKey(row.website);
+      const gsc = gscMap.get(`${normW}|${row.pathKey}`) || gscMap.get(row.pathKey);
+      const topQ = (topQueryMap.get(`${normW}|${row.pathKey}`) || topQueryMap.get(row.pathKey))?.query || null;
       const clicks = gsc ? gsc.clicks : null;
       const impressions = gsc ? gsc.impressions : null;
       const ctrPct =
@@ -1071,8 +1438,16 @@ export async function getWpAuditOverviewForScope(params?: {
           ? Number((gsc.posW / gsc.impressions).toFixed(1))
           : null;
 
+      const focusKwSource = row.focusKeyword
+        ? row.focusKeywordSource || 'RANK_MATH'
+        : topQ
+          ? 'GSC_TOP_QUERY'
+          : 'HIDDEN';
+
       combinedRows.push({
         ...row,
+        focusKeywordSource: focusKwSource,
+        gscTopQuery: topQ,
         gscClicks: clicks,
         gscImpressions: impressions,
         gscCtrPct: ctrPct,
@@ -1117,5 +1492,91 @@ export async function getWpAuditOverviewForScope(params?: {
       wordpressPhp: buildWordpressAuditSnippetPhp(),
       googleAppsScript: buildGoogleAppsScriptCode(),
     },
+  };
+}
+
+export async function buildWpAuditXlsxBuffer(params?: {
+  websiteId?: string | null;
+  preset?: string | null;
+  from?: string | null;
+  to?: string | null;
+}): Promise<{ buffer: Buffer; filename: string }> {
+  const overview = await getWpAuditOverviewForScope(params);
+  const titleLabel = (st: string) =>
+    st === 'MISSING' ? 'Thiếu Title' : st === 'OK' ? 'Chuẩn (<=60)' : 'Dài (>60)';
+  const metaLabel = (st: string) =>
+    st === 'MISSING' ? 'Thiếu Meta' : st === 'OK' ? 'Chuẩn (<=160)' : 'Dài (>160)';
+
+  const rows = overview.rows.map((r, idx) => ({
+    stt: idx + 1,
+    website: r.website,
+    sourceLabel: r.postType,
+    postType: r.postType,
+    title: r.title,
+    permalink: r.permalink,
+    publishedDate: r.publishedDate || '',
+    categoriesSummary: r.categoriesSummary || '',
+    productCategories: r.productCategories || '',
+    quoteCategories: r.quoteCategories || '',
+    focusKeyword:
+      r.focusKeyword ||
+      (r.focusKeywordSource === 'HIDDEN' || r.focusKeywordSource === 'GSC_TOP_QUERY'
+        ? '(Bị Rank Math ẩn — chờ cấp quyền Web)'
+        : ''),
+    gscTopQuery: r.gscTopQuery || '',
+    seoTitle: r.seoTitle || r.title,
+    h1: r.h1 || '',
+    seoDescription: r.seoDescription || '',
+    seoTitleLength: r.seoTitleLength,
+    seoTitleStatus: titleLabel(r.seoTitleStatus),
+    seoMetaLength: r.seoMetaLength,
+    seoMetaStatus: metaLabel(r.seoMetaStatus),
+    gscClicks: r.gscClicks ?? '',
+    gscAvgPosition: r.gscAvgPosition ?? '',
+  }));
+
+  const dateStamp = new Date().toISOString().slice(0, 10);
+  const siteTag = (params?.websiteId || '3web').replace(/[^a-zA-Z0-9.-]/g, '_');
+
+  const buffer = buildStandardXlsxBuffer([
+    {
+      name: 'KiemToan_SEO_Web',
+      title: `BÁO CÁO KIỂM TOÁN SEO 3 WEBSITE TOÀN TRUNG (${siteTag})`,
+      subtitle: `Xuất trực tiếp từ CRM M03 ngày ${dateStamp} · Đối chiếu 1-1 Google Search Console`,
+      kpiSummary: [
+        { label: 'Tổng URL', value: overview.summary.totalUrls },
+        { label: 'Thiếu Meta', value: overview.summary.missingMetaCount },
+        { label: 'Title dài >60', value: overview.summary.longTitleCount },
+        { label: 'Chuẩn Title & Meta', value: overview.summary.healthyCount },
+      ],
+      columns: [
+        { header: 'STT', key: 'stt', width: 7, type: 'number' },
+        { header: 'Website', key: 'website', width: 20, type: 'string' },
+        { header: 'Post Type', key: 'postType', width: 20, type: 'string' },
+        { header: 'Title', key: 'title', width: 42, type: 'string' },
+        { header: 'Permalink', key: 'permalink', width: 48, type: 'string' },
+        { header: 'Date', key: 'publishedDate', width: 14, type: 'string' },
+        { header: 'Danh mục tổng hợp', key: 'categoriesSummary', width: 24, type: 'string' },
+        { header: 'Danh mục sản phẩm', key: 'productCategories', width: 24, type: 'string' },
+        { header: 'Danh mục báo giá', key: 'quoteCategories', width: 20, type: 'string' },
+        { header: 'rank_math_focus_keyword', key: 'focusKeyword', width: 32, type: 'string' },
+        { header: 'Từ khóa Top GSC', key: 'gscTopQuery', width: 28, type: 'string' },
+        { header: 'rank_math_title', key: 'seoTitle', width: 42, type: 'string' },
+        { header: 'H1', key: 'h1', width: 38, type: 'string' },
+        { header: 'rank_math_description', key: 'seoDescription', width: 50, type: 'string' },
+        { header: 'Độ dài SEO Title', key: 'seoTitleLength', width: 16, type: 'number' },
+        { header: 'Trạng thái SEO Title', key: 'seoTitleStatus', width: 18, type: 'string' },
+        { header: 'Độ dài SEO Meta', key: 'seoMetaLength', width: 16, type: 'number' },
+        { header: 'Trạng thái SEO Meta', key: 'seoMetaStatus', width: 18, type: 'string' },
+        { header: 'Click GSC', key: 'gscClicks', width: 12, type: 'number' },
+        { header: 'Vị trí TB GSC', key: 'gscAvgPosition', width: 14, type: 'number' },
+      ],
+      rows,
+    },
+  ]);
+
+  return {
+    buffer,
+    filename: `KiemToan_SEO_${siteTag}_${dateStamp}.xlsx`,
   };
 }

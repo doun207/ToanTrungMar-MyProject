@@ -1,7 +1,11 @@
+import { hasBaPermission } from '@toantrung/contracts';
 import { enforceMutationRateLimit, jsonError, jsonSuccess } from '../../../../../core/http';
 import { requirePermissionSession } from '../../../../../core/permissions';
 import {
+  buildWpAuditXlsxBuffer,
+  crawlWpSiteBatch,
   getWpAuditOverviewForScope,
+  prepareWpCrawlForSite,
   pushWpAuditUrlToContentPlan,
   saveWpAuditSiteConfig,
   syncWpAuditForSite,
@@ -14,17 +18,35 @@ export async function GET(req: Request) {
 
   try {
     const url = new URL(req.url);
-    const data = await getWpAuditOverviewForScope({
+    const scopeParams = {
       websiteId: url.searchParams.get('websiteId'),
       preset: url.searchParams.get('preset'),
       from: url.searchParams.get('from'),
       to: url.searchParams.get('to'),
-    });
+    };
+
+    if (url.searchParams.get('export') === 'xlsx') {
+      if (!hasBaPermission(auth.user.roleCode, 'EXPORT_DATA')) {
+        return jsonError('FORBIDDEN', 'Bạn không có quyền xuất file Excel.', 403);
+      }
+      const { buffer, filename } = await buildWpAuditXlsxBuffer(scopeParams);
+      return new Response(new Uint8Array(buffer), {
+        status: 200,
+        headers: {
+          'Content-Type':
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'Content-Disposition': `attachment; filename="${filename}"`,
+          'Cache-Control': 'no-store',
+        },
+      });
+    }
+
+    const data = await getWpAuditOverviewForScope(scopeParams);
     return jsonSuccess(data);
   } catch (err) {
     return jsonError(
       'WP_AUDIT_LOAD_FAILED',
-      err instanceof Error ? err.message : 'Không thể tải dữ liệu kiểm toán SEO WordPress.',
+      err instanceof Error ? err.message : 'Không thể tải dữ liệu kiểm toán SEO Website.',
       500,
     );
   }
@@ -57,6 +79,26 @@ export async function POST(req: Request) {
               : undefined,
       });
       return jsonSuccess({ site: saved });
+    }
+
+    if (action === 'prepare_crawl') {
+      const domain = String(raw.domain || '').trim();
+      if (!domain) {
+        return jsonError('VALIDATION_ERROR', 'Thiếu domain website cần chuẩn bị quét.', 400);
+      }
+      const prep = await prepareWpCrawlForSite(auth.user, domain);
+      return jsonSuccess(prep);
+    }
+
+    if (action === 'crawl_batch') {
+      const domain = String(raw.domain || '').trim();
+      if (!domain) {
+        return jsonError('VALIDATION_ERROR', 'Thiếu domain website cần quét.', 400);
+      }
+      const offset = Number(raw.offset || 0);
+      const limit = Number(raw.limit || 60);
+      const batch = await crawlWpSiteBatch(auth.user, domain, offset, limit);
+      return jsonSuccess(batch);
     }
 
     if (action === 'sync_site') {

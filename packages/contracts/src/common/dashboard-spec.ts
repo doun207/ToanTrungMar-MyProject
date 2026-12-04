@@ -459,8 +459,9 @@ export interface M03SeoDeviceCountryRowDto {
   averagePosition: number | null;
 }
 
-export type M03WpAuditSourceMode = 'WP_SNIPPET' | 'WP_PUBLIC_REST' | 'GSHEET_17COL';
+export type M03WpAuditSourceMode = 'WP_SNIPPET' | 'WP_PUBLIC_REST' | 'SITEMAP_HTML' | 'GSHEET_17COL';
 export type M03WpAuditLengthStatus = 'MISSING' | 'OK' | 'TOO_LONG';
+export type M03WpFocusKwSource = 'RANK_MATH' | 'HTML_META_KEYWORDS' | 'GSC_TOP_QUERY' | 'HIDDEN';
 
 export interface M03WpAuditRowDto {
   website: string;
@@ -473,6 +474,8 @@ export interface M03WpAuditRowDto {
   productCategories: string | null;
   quoteCategories: string | null;
   focusKeyword: string | null;
+  focusKeywordSource?: M03WpFocusKwSource;
+  gscTopQuery?: string | null;
   seoTitle: string | null;
   h1: string | null;
   seoDescription: string | null;
