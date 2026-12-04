@@ -100,6 +100,8 @@ const LEAD_FIELD_LABELS: Record<string, string> = {
   province: 'Tỉnh / Thành',
   district: 'Quận / Huyện',
   installationAddress: 'Địa chỉ lắp đặt',
+  products: 'Sản phẩm quan tâm',
+  customProductNote: 'Ghi chú kỹ thuật',
 };
 
 const LEAD_PII_CHANGE_KEYS = new Set([
@@ -1355,9 +1357,27 @@ export async function confirmReceiveLead(
   leadId: number,
   expectedVersion: number,
 ) {
-  const existing = await prisma.lead.findUnique({ where: { id: leadId } });
+  const existing = await prisma.lead.findUnique({
+    where: { id: leadId },
+    include: {
+      leadProducts: {
+        include: { product: { select: { id: true, productName: true } } },
+        orderBy: { productId: 'asc' },
+      },
+    },
+  });
   if (!existing) throw new Error('Không tìm thấy hồ sơ Lead.');
   assertLeadMutationScope(actor, existing);
+
+  const oldProductsText =
+    existing.leadProducts
+      .map((lp) => lp.product?.productName)
+      .filter((name): name is string => Boolean(name && name.trim()))
+      .join(', ') || null;
+  const oldCustomProductNote =
+    existing.leadProducts
+      .map((lp) => lp.customProductName || lp.requestedDimension)
+      .find((note): note is string => Boolean(note && note.trim())) || null;
 
   return transitionLeadWithVersion(prisma, {
     leadId,
@@ -1383,9 +1403,27 @@ export async function updateLeadInformation(
   if (containsMonetaryAmountText(input.note)) {
     throw new Error(MONETARY_NOTE_FORBIDDEN_MSG);
   }
-  const existing = await prisma.lead.findUnique({ where: { id: leadId } });
+  const existing = await prisma.lead.findUnique({
+    where: { id: leadId },
+    include: {
+      leadProducts: {
+        include: { product: { select: { id: true, productName: true } } },
+        orderBy: { productId: 'asc' },
+      },
+    },
+  });
   if (!existing) throw new Error('Không tìm thấy hồ sơ Lead.');
   assertLeadMutationScope(actor, existing);
+
+  const oldProductsText =
+    existing.leadProducts
+      .map((lp) => lp.product?.productName)
+      .filter((name): name is string => Boolean(name && name.trim()))
+      .join(', ') || null;
+  const oldCustomProductNote =
+    existing.leadProducts
+      .map((lp) => lp.customProductName || lp.requestedDimension)
+      .find((note): note is string => Boolean(note && note.trim())) || null;
 
   const phoneToUse = input.phone ? input.phone : existing.phone;
   const { normalizedPhone, isUnstandardized } = normalizeVietnamPhone(phoneToUse);
@@ -1460,9 +1498,20 @@ export async function updateLeadInformation(
       throw new ConcurrencyConflictError('Lead', leadId, input.expectedVersion);
     }
 
+    let newProductsText = oldProductsText;
     if (input.productIds) {
       await tx.leadProduct.deleteMany({ where: { leadId } });
       if (input.productIds.length > 0) {
+        const selectedCatalog = await tx.product.findMany({
+          where: { id: { in: input.productIds } },
+          select: { id: true, productName: true },
+          orderBy: { id: 'asc' },
+        });
+        newProductsText =
+          selectedCatalog
+            .map((p) => p.productName)
+            .filter(Boolean)
+            .join(', ') || null;
         await Promise.all(
           input.productIds.map((productId) =>
             tx.leadProduct.create({
@@ -1475,8 +1524,15 @@ export async function updateLeadInformation(
             }),
           ),
         );
+      } else {
+        newProductsText = null;
       }
     }
+
+    const newCustomProductNote =
+      input.customProductNote !== undefined
+        ? input.customProductNote?.trim() || null
+        : oldCustomProductNote;
 
     await tx.leadActivity.create({
       data: {
@@ -1495,6 +1551,8 @@ export async function updateLeadInformation(
           province: existing.province,
           district: existing.district,
           installationAddress: existing.installationAddress,
+          products: oldProductsText,
+          customProductNote: oldCustomProductNote,
         }),
         newValueJson: JSON.stringify({
           companyName: companyToUse,
@@ -1507,6 +1565,8 @@ export async function updateLeadInformation(
           province: provinceToUse,
           district: districtToUse,
           installationAddress: addressToUse,
+          products: newProductsText,
+          customProductNote: newCustomProductNote,
         }),
         note: input.note || 'Cập nhật thông tin hồ sơ Lead & kiểm tra trùng lại.',
       },
@@ -1522,9 +1582,27 @@ export async function transitionLeadPipeline(
   if (containsMonetaryAmountText(input.noteContent)) {
     throw new Error(MONETARY_NOTE_FORBIDDEN_MSG);
   }
-  const existing = await prisma.lead.findUnique({ where: { id: leadId } });
+  const existing = await prisma.lead.findUnique({
+    where: { id: leadId },
+    include: {
+      leadProducts: {
+        include: { product: { select: { id: true, productName: true } } },
+        orderBy: { productId: 'asc' },
+      },
+    },
+  });
   if (!existing) throw new Error('Không tìm thấy hồ sơ Lead.');
   assertLeadMutationScope(actor, existing);
+
+  const oldProductsText =
+    existing.leadProducts
+      .map((lp) => lp.product?.productName)
+      .filter((name): name is string => Boolean(name && name.trim()))
+      .join(', ') || null;
+  const oldCustomProductNote =
+    existing.leadProducts
+      .map((lp) => lp.customProductName || lp.requestedDimension)
+      .find((note): note is string => Boolean(note && note.trim())) || null;
 
   if (input.toStatus === 'lost' && (!input.reason || !input.reason.trim())) {
     throw new Error('Bắt buộc chọn hoặc nhập lý do khi chuyển trạng thái sang "Thất bại" (UC02 5.1).');

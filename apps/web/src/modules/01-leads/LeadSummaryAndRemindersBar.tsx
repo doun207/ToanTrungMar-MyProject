@@ -1,19 +1,19 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Bell,
   Calendar,
+  ChevronDown,
   Clock,
-  Columns2,
   Download,
+  FileSpreadsheet,
   FolderUp,
   Layers,
   Plus,
   Send,
   ShieldAlert,
-  Table2,
   UserCheck,
 } from 'lucide-react';
 import {
@@ -30,7 +30,7 @@ import {
   type StandardDatePreset,
 } from '@/components/common/StandardDateRangeDropdown';
 
-export type LeadViewMode = 'table' | 'split' | 'kanban' | 'reminders';
+export type LeadViewMode = 'table' | 'reminders';
 export type LeadSpecialAlertFilter =
   | 'none'
   | 'all_alerts'
@@ -182,6 +182,33 @@ export function LeadSummaryAndRemindersBar({
   onOpenProductCatalogModal,
   onOpenPriceAlertDirectory,
 }: LeadSummaryAndRemindersBarProps) {
+  const [excelMenuOpen, setExcelMenuOpen] = useState(false);
+  const excelMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!excelMenuOpen) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (excelMenuRef.current && !excelMenuRef.current.contains(e.target as Node)) {
+        setExcelMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExcelMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [excelMenuOpen]);
+
+  const exportSheetHref = exportHref.includes('?')
+    ? `${exportHref}&format=csv`
+    : `${exportHref}?format=csv`;
+  const isAdminUser = user?.roleCode === 'ADMIN';
+  const canExportData = Boolean(user && hasBaPermission(user.roleCode, 'EXPORT_DATA'));
+
   return (
     <>
       {/* C06: Sáu ô tổng hợp chuẩn BA (Tổng Lead hợp lệ + 5 trạng thái bán hàng; ghi rõ bao gồm/loại trừ; không đánh số 1..6) */}
@@ -385,16 +412,16 @@ export function LeadSummaryAndRemindersBar({
       </section>
 
       {/* Toolbar nổi bật lấy nút + Tạo Lead làm trung tâm: dưới 1024px nút + Tạo Lead chiếm trọn hàng đầu, Website & Thời gian nằm cạnh nhau ngay bên dưới */}
-      <div className="rounded-2xl bg-white text-slate-900 p-2.5 sm:p-3 shadow-sm border border-[#1E3A8A]/20 flex flex-col lg:flex-row lg:flex-wrap 2xl:flex-nowrap lg:items-center justify-between gap-2.5">
+      <div className="rounded-2xl bg-white text-slate-900 p-3 sm:p-3.5 shadow-sm border border-[#1E3A8A]/20 flex flex-col lg:flex-row lg:flex-wrap 2xl:flex-nowrap lg:items-center justify-between gap-3">
         {/* Hàng 1 trên màn nhỏ / Cụm Trung tâm nổi bật bên trái trên Desktop */}
-        <div className="flex flex-col lg:flex-row lg:items-center gap-2 w-full lg:w-auto shrink-0">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-2.5 w-full lg:w-auto shrink-0">
           {canCreate && (
             <button
               type="button"
               onClick={onOpenCreateModal}
-              className="w-full lg:w-auto min-h-11 lg:min-h-10 px-5 rounded-xl bg-[#0F275C] hover:bg-[#1E3A8A] text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-md ring-2 ring-[#1E3A8A]/15 transition-all whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A]"
+              className="w-full lg:w-auto min-h-12 lg:min-h-11 px-6 rounded-xl bg-gradient-to-r from-[#0F275C] via-[#1E3A8A] to-[#2563EB] hover:from-[#0B1D47] hover:to-[#1D4ED8] text-white text-[15px] font-extrabold inline-flex items-center justify-center gap-2 shadow-lg shadow-blue-900/25 ring-2 ring-blue-400/35 hover:shadow-xl hover:scale-[1.01] active:scale-[0.99] transition-all whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A]"
             >
-              <Plus aria-hidden="true" className="w-4 h-4 stroke-[2.5]" />
+              <Plus aria-hidden="true" className="w-5 h-5 stroke-[2.75]" />
               <span>{UI_VOCABULARY.actions.createLead}</span>
             </button>
           )}
@@ -423,6 +450,8 @@ export function LeadSummaryAndRemindersBar({
                 preset={dateRangePreset}
                 customStartDate={customStartDate}
                 customEndDate={customEndDate}
+                align="left"
+                presetsMode="leads_simple"
                 onChangePreset={(p) => {
                   setDateRangePreset(p);
                   setCustomStartDate('');
@@ -444,89 +473,84 @@ export function LeadSummaryAndRemindersBar({
           </div>
         </div>
 
-        {/* Hàng 2 / Cụm chế độ xem + Nhập/Xuất Excel + Cảnh báo */}
+        {/* Hàng 2 / Cụm Xuất-Nhập Excel/Sheet + Danh mục SP (Admin) + Cảnh báo */}
         <div className="flex flex-wrap items-center justify-between lg:justify-end gap-1.5 flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            {/* Danh sách / Duyệt nhanh */}
-            <div className="inline-flex rounded-[10px] border border-slate-200 bg-slate-100 p-0.5 shrink-0">
-              <button
-                type="button"
-                aria-pressed={viewMode === 'table' && reminderFilter === 'none'}
-                onClick={() => {
-                  setViewMode('table');
-                  setReminderFilter('none');
-                  try {
-                    window.localStorage.setItem('toantrung_leads_view_mode', 'table');
-                  } catch {
-                    // ignore storage errors
-                  }
-                }}
-                className={`min-h-7 px-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition ${
-                  viewMode === 'table' && reminderFilter === 'none'
-                    ? 'bg-white text-[#0F275C] shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Table2 aria-hidden="true" className="w-3.5 h-3.5" />
-                <span>Danh sách</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={viewMode === 'split'}
-                onClick={() => {
-                  setViewMode('split');
-                  setReminderFilter('none');
-                  try {
-                    window.localStorage.setItem('toantrung_leads_view_mode', 'split');
-                  } catch {
-                    // ignore storage errors
-                  }
-                }}
-                title="Duyệt nhanh 2 cột (Hỗ trợ phím mũi tên ↑/↓)"
-                className={`hidden lg:inline-flex min-h-7 px-2 rounded-lg text-xs font-semibold items-center gap-1 transition ${
-                  viewMode === 'split'
-                    ? 'bg-white text-[#0F275C] shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Columns2 aria-hidden="true" className="w-3.5 h-3.5" />
-                <span>Duyệt nhanh</span>
-              </button>
-            </div>
+            {(canExportData || canCreate) && (
+              <div ref={excelMenuRef} className="relative">
+                <button
+                  type="button"
+                  aria-expanded={excelMenuOpen}
+                  aria-haspopup="menu"
+                  onClick={() => setExcelMenuOpen((prev) => !prev)}
+                  className={`min-h-8 px-3 rounded-[10px] border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                    excelMenuOpen
+                      ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                      : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  <FileSpreadsheet aria-hidden="true" className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                  <span>Excel / Google Sheet</span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+                      excelMenuOpen ? 'rotate-180 text-emerald-700' : ''
+                    }`}
+                  />
+                </button>
 
-            {((user && hasBaPermission(user.roleCode, 'EXPORT_DATA')) || canCreate) && (
-              <div className="inline-flex min-h-8 items-center rounded-[10px] border border-slate-200 bg-white overflow-hidden">
-                {canCreate && (
-                  <button
-                    type="button"
-                    onClick={onOpenImportModal}
-                    className="min-h-8 px-2.5 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                {excelMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute left-0 lg:left-auto lg:right-0 top-full mt-1.5 w-60 rounded-xl border border-slate-200 bg-white shadow-xl p-1.5 z-50 text-xs space-y-0.5"
                   >
-                    <FolderUp aria-hidden="true" className="w-3.5 h-3.5 text-slate-500" />
-                    <span>{UI_VOCABULARY.actions.importExcel}</span>
-                  </button>
-                )}
-                {user && hasBaPermission(user.roleCode, 'EXPORT_DATA') && canCreate && (
-                  <span className="h-4 w-px bg-slate-200" aria-hidden="true" />
-                )}
-                {user && hasBaPermission(user.roleCode, 'EXPORT_DATA') && (
-                  <a
-                    href={exportHref}
-                    className="min-h-8 px-2.5 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
-                  >
-                    <Download aria-hidden="true" className="w-3.5 h-3.5 text-slate-500" />
-                    <span>{UI_VOCABULARY.actions.exportExcel}</span>
-                  </a>
+                    {canCreate && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setExcelMenuOpen(false);
+                          onOpenImportModal();
+                        }}
+                        className="w-full px-3 py-2 rounded-lg text-left font-semibold text-slate-800 hover:bg-blue-50 hover:text-[#1E3A8A] flex items-center gap-2 transition"
+                      >
+                        <FolderUp className="w-4 h-4 text-[#1E3A8A] shrink-0" />
+                        <span>{UI_VOCABULARY.actions.importExcel} (.xlsx / .csv)</span>
+                      </button>
+                    )}
+                    {canExportData && (
+                      <>
+                        <a
+                          href={exportHref}
+                          role="menuitem"
+                          onClick={() => setExcelMenuOpen(false)}
+                          className="w-full px-3 py-2 rounded-lg text-left font-semibold text-slate-800 hover:bg-emerald-50 hover:text-emerald-900 flex items-center gap-2 transition"
+                        >
+                          <Download className="w-4 h-4 text-emerald-700 shrink-0" />
+                          <span>{UI_VOCABULARY.actions.exportExcel} (.xlsx)</span>
+                        </a>
+                        <a
+                          href={exportSheetHref}
+                          role="menuitem"
+                          onClick={() => setExcelMenuOpen(false)}
+                          className="w-full px-3 py-2 rounded-lg text-left font-semibold text-slate-800 hover:bg-emerald-50 hover:text-emerald-900 flex items-center gap-2 transition"
+                        >
+                          <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
+                          <span>Xuất file Google Sheet (.csv)</span>
+                        </a>
+                      </>
+                    )}
+                  </div>
                 )}
               </div>
             )}
 
-            {user && hasBaPermission(user.roleCode, 'SYSTEM_USER_ADMIN') && (
+            {isAdminUser && (
               <button
                 type="button"
                 onClick={onOpenProductCatalogModal}
                 className="min-h-8 px-2.5 rounded-[10px] border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[#1E3A8A] text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
-                title="Quản lý danh mục sản phẩm & thêm nhóm sản phẩm mới (Dành cho Admin)"
+                title="Quản lý danh mục sản phẩm & thêm nhóm sản phẩm mới (Chỉ dành cho Admin)"
               >
                 <Layers aria-hidden="true" className="w-3.5 h-3.5" />
                 <span>Danh mục SP</span>

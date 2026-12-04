@@ -185,7 +185,7 @@ export function LeadListAndKanbanView({
     return (
       <>
         {/* Mobile Card-View Alternative (< 768px) */}
-        <div className="md:hidden space-y-2.5">
+        <div className="md:hidden space-y-3.5">
           {paginatedLeads.length === 0 ? (
             <div className="rounded-2xl border border-slate-200 bg-white py-10 px-4 text-center text-sm text-slate-500">
               Không có hồ sơ Lead nào khớp bộ lọc đang chọn.
@@ -602,7 +602,7 @@ export function LeadListAndKanbanView({
                   <th scope="col" className="py-2.5 px-3 text-right w-[128px]">Liên hệ</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-200/80">
                 {paginatedLeads.length === 0 ? (
                   <tr>
                     <td
@@ -710,10 +710,11 @@ export function LeadListAndKanbanView({
                       <tr
                         key={lead.id}
                         onClick={() => onOpenLeadDetail(lead.id)}
-                        className={`group cursor-pointer transition-colors min-h-[68px] hover:bg-blue-50/45 ${STATUS_ROW_ACCENTS[lead.pipelineStatus]}`}
+                        className={`group cursor-pointer transition-colors min-h-[84px] hover:bg-blue-50/45 ${STATUS_ROW_ACCENTS[lead.pipelineStatus]}`}
                       >
                         {/* Cột 1: Khách hàng / dự án + dấu hiệu Nghi trùng / Quay lại ngay tại tên khách & mã gọn */}
-                        <th scope="row" className={`sticky start-0 z-[1] bg-white group-hover:bg-blue-50/45 py-3 px-3 align-middle font-normal ${STATUS_ROW_ACCENTS[lead.pipelineStatus]}`}>
+                        <th scope="row" className={`sticky start-0 z-[1] bg-white group-hover:bg-blue-50/45 py-4 px-3.5 align-middle font-normal ${STATUS_ROW_ACCENTS[lead.pipelineStatus]}`}>
+                          <div className="space-y-1.5">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <button
                               type="button"
@@ -740,45 +741,48 @@ export function LeadListAndKanbanView({
                             )}
                           </div>
                           {secondaryProjectLine ? (
-                            <div className="text-xs text-slate-600 truncate max-w-full mt-0.5">
+                            <div className="text-xs text-slate-600 truncate max-w-full leading-relaxed">
                               {secondaryProjectLine}
                             </div>
                           ) : lead.hasMissingSubjectContent ? (
-                            <div className="text-[11px] text-amber-700 truncate max-w-full mt-0.5">
+                            <div className="text-[11px] text-amber-700 truncate max-w-full">
                               Thiếu tiêu đề nội dung biểu mẫu
                             </div>
                           ) : null}
                           <div
-                            className="text-[11px] font-mono text-slate-500 truncate max-w-full mt-0.5"
+                            className="text-[11px] font-mono text-slate-500 truncate max-w-full"
                             title={`Mã hồ sơ đầy đủ: ${lead.leadCode}`}
                           >
                             {formatCompactLeadCode(lead.leadCode)}
                           </div>
+                          </div>
                         </th>
 
                         {/* Cột 2: Liên hệ & Nguồn gộp gọn (SĐT + Web toantrung.com.vn / bangled.vn / Zalo / SĐT...) */}
-                        <td className="py-3 px-2.5 align-middle">
+                        <td className="py-4 px-3 align-middle">
+                          <div className="space-y-1">
                           <div className="font-semibold text-slate-900 tabular-nums whitespace-nowrap">
                             {lead.phone}
                           </div>
                           {hasCompany && lead.contactName && (
-                            <div className="text-xs text-slate-600 truncate max-w-full mt-0.5">
+                            <div className="text-xs text-slate-600 truncate max-w-full">
                               {lead.contactName}
                             </div>
                           )}
                           <div
-                            className="inline-flex items-center mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-medium max-w-full truncate"
+                            className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-medium max-w-full truncate"
                             title={compactSourceLabel}
                           >
                             {compactSourceLabel}
                           </div>
+                          </div>
                         </td>
 
                         {/* Cột 3: Sản phẩm ("Chưa phân loại" thay câu dài lặp) */}
-                        <td className="py-3 px-2.5 align-middle">
+                        <td className="py-4 px-3 align-middle">
                           {primaryProduct ? (
-                            <div className="flex items-center gap-1 flex-wrap">
-                              <span className="px-2 py-0.5 rounded-md bg-blue-50 text-[#1E3A8A] border border-blue-200/80 text-xs font-medium truncate max-w-full">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="px-2.5 py-1 rounded-md bg-blue-50 text-[#1E3A8A] border border-blue-200/80 text-xs font-medium truncate max-w-full">
                                 {primaryProduct.productName}
                               </span>
                               {extraProducts.length > 0 && (
@@ -795,7 +799,7 @@ export function LeadListAndKanbanView({
                         </td>
 
                         {/* Cột 4: Trạng thái / lịch theo dõi */}
-                        <td className="py-3 px-2.5 align-middle">
+                        <td className="py-4 px-3 align-middle">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span
                               className={`inline-flex items-center whitespace-nowrap min-h-6 px-2.5 py-0.5 rounded-full border text-xs ${STATUS_BADGE_STYLES[lead.pipelineStatus]}`}
@@ -804,22 +808,22 @@ export function LeadListAndKanbanView({
                             </span>
                           </div>
                           {horizon.scheduledDate ? (
-                            <div className="text-[11px] text-slate-500 mt-1">
+                            <div className="text-[11px] text-slate-500 mt-1.5">
                               Hẹn liên hệ: {horizon.scheduledDate}
                             </div>
                           ) : lead.isQuoteOverdue7Days ? (
-                            <div className="text-[11px] text-amber-700 font-medium mt-1">
+                            <div className="text-[11px] text-amber-700 font-medium mt-1.5">
                               Báo giá quá 7 ngày chưa phản hồi
                             </div>
                           ) : null}
                         </td>
 
                         {/* Cột 5: Sales phụ trách */}
-                        <td className="py-3 px-2.5 align-middle">
+                        <td className="py-4 px-3 align-middle">
                           <div className="text-xs font-semibold text-slate-900 truncate max-w-full">
                             {lead.assignedSalesName || 'Chưa phân bổ'}
                           </div>
-                          <div className="mt-0.5">
+                          <div className="mt-1">
                             {lead.receivedConfirmedAt ? (
                               <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 font-medium">
                                 <CheckCircle2 aria-hidden="true" className="w-3 h-3 shrink-0" />
@@ -835,11 +839,11 @@ export function LeadListAndKanbanView({
                         </td>
 
                         {/* Cột 6: Ngày nhận */}
-                        <td className="py-3 px-2 align-middle whitespace-nowrap tabular-nums">
+                        <td className="py-4 px-2.5 align-middle whitespace-nowrap tabular-nums">
                           <div className="text-xs font-medium text-slate-800">
                             {receivedDateObj.toLocaleDateString('vi-VN')}
                           </div>
-                          <div className="text-[11px] text-slate-500 mt-0.5">
+                          <div className="text-[11px] text-slate-500 mt-1">
                             {receivedDateObj.toLocaleTimeString('vi-VN', {
                               hour: '2-digit',
                               minute: '2-digit',
@@ -849,7 +853,7 @@ export function LeadListAndKanbanView({
 
                         {/* Cột 7: Liên hệ nhanh */}
                         <td
-                          className="py-3 px-2.5 align-middle text-right whitespace-nowrap"
+                          className="py-4 px-3 align-middle text-right whitespace-nowrap"
                           onClick={(e) => e.stopPropagation()}
                         >
                           {!lead.isAnonymized && cleanDigits.length >= 9 ? (

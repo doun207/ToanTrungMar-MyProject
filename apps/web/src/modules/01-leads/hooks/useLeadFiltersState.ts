@@ -20,7 +20,7 @@ export function useLeadFiltersState(params: {
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(20);
   const [missingProductOnly, setMissingProductOnly] = useState<boolean>(false);
-  const [viewMode, setViewMode] = useState<'table' | 'split' | 'kanban' | 'reminders'>('table');
+  const [viewMode, setViewMode] = useState<'table' | 'reminders'>('table');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [specialAlertFilter, setSpecialAlertFilter] = useState<
     'none' | 'all_alerts' | 'active_dup' | 'won_returning' | 'lost_returning' | 'spam_probe'
@@ -114,23 +114,7 @@ export function useLeadFiltersState(params: {
     if (urlParams.get('quickFilter') === 'overdue') setOverdueOnly(true);
     if (urlParams.get('quickAction') === 'create-lead') onQuickActionCreateLead?.();
 
-    const viewParam = urlParams.get('view');
-    if (viewParam === 'table' || viewParam === 'split') {
-      setViewMode(viewParam);
-    } else if (viewParam === 'kanban') {
-      setViewMode('table');
-    } else {
-      try {
-        const storedView = window.localStorage.getItem('toantrung_leads_view_mode');
-        if (storedView === 'table' || storedView === 'split') {
-          setViewMode(storedView);
-        } else if (storedView === 'kanban') {
-          setViewMode('table');
-        }
-      } catch {
-        // ignore storage errors
-      }
-    }
+    setViewMode('table');
     const q = urlParams.get('search');
     if (q && q.trim()) {
       const trimmed = q.trim();
@@ -178,7 +162,7 @@ export function useLeadFiltersState(params: {
         if (typeof saved.validOnly === 'boolean') setValidOnly(saved.validOnly);
         if (typeof saved.includeSpam === 'boolean') setIncludeSpam(saved.includeSpam);
         if (saved.viewMode) {
-          setViewMode(saved.viewMode === 'kanban' ? 'table' : saved.viewMode);
+          setViewMode(saved.viewMode === 'reminders' ? 'reminders' : 'table');
         }
         if (saved.currentPage && saved.currentPage > 1) setCurrentPage(saved.currentPage);
       }

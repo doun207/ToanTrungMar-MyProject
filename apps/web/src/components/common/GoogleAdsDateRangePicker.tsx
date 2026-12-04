@@ -16,6 +16,7 @@ export interface GoogleAdsDateRangePickerProps {
   from?: string;
   to?: string;
   allowAll?: boolean;
+  presetsMode?: 'full' | 'leads_simple';
   showCompareToggle?: boolean;
   compareEnabled?: boolean;
   onToggleCompare?: (checked: boolean) => void;
@@ -171,6 +172,7 @@ export function GoogleAdsDateRangePicker({
   from = '',
   to = '',
   allowAll = false,
+  presetsMode = 'full',
   showCompareToggle = false,
   compareEnabled = false,
   onToggleCompare,
@@ -197,6 +199,9 @@ export function GoogleAdsDateRangePicker({
         case 'THIS_WEEK':
           return { from: getSundayOfWeekYmd(todayStr), to: todayStr, outPreset: 'CUSTOM' };
         case '7D':
+          if (presetsMode === 'leads_simple') {
+            return { from: addDaysYmd(todayStr, -6), to: todayStr, outPreset: '7D' };
+          }
           return { from: addDaysYmd(yesterdayStr, -6), to: yesterdayStr, outPreset: 'CUSTOM' };
         case 'LAST_WEEK': {
           const thisSun = getSundayOfWeekYmd(todayStr);
@@ -238,7 +243,7 @@ export function GoogleAdsDateRangePicker({
           };
       }
     },
-    [allowAll, from, to, todayStr, yesterdayStr],
+    [allowAll, from, presetsMode, to, todayStr, yesterdayStr],
   );
 
   const resolveCurrentRange = useCallback((): {
@@ -288,11 +293,13 @@ export function GoogleAdsDateRangePicker({
   // Drag & 2-Click Selection state
   const [clickStage, setClickStage] = useState<'start' | 'end'>('start');
   const [hoverDate, setHoverDate] = useState<string | null>(null);
+  const [popoverShiftX, setPopoverShiftX] = useState(0);
   const isDraggingRef = useRef(false);
   const dragAnchorRef = useRef<string | null>(null);
   const didDragMoveRef = useRef(false);
   const stageAtMouseDownRef = useRef<'start' | 'end'>('start');
   const scrollPaneRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
   const syncDraftFromProps = useCallback(() => {
     const cur = resolveCurrentRange();
@@ -312,10 +319,20 @@ export function GoogleAdsDateRangePicker({
 
   useEffect(() => {
     if (open) {
+      setPopoverShiftX(0);
       syncDraftFromProps();
       requestAnimationFrame(() => {
         if (scrollPaneRef.current) {
           scrollPaneRef.current.scrollTop = scrollPaneRef.current.scrollHeight;
+        }
+        if (dialogRef.current && typeof window !== 'undefined') {
+          const rect = dialogRef.current.getBoundingClientRect();
+          const pad = 12;
+          if (rect.left < pad) {
+            setPopoverShiftX(pad - rect.left);
+          } else if (rect.right > window.innerWidth - pad) {
+            setPopoverShiftX(window.innerWidth - pad - rect.right);
+          }
         }
       });
     }
@@ -596,49 +613,69 @@ export function GoogleAdsDateRangePicker({
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div
+            ref={dialogRef}
             role="dialog"
             aria-label="Chọn khoảng ngày theo dõi"
+            style={popoverShiftX ? { transform: `translateX(${popoverShiftX}px)` } : undefined}
             className={`absolute ${
               align === 'left' ? 'left-0' : 'right-0'
-            } mt-2 z-50 w-[min(96vw,595px)] bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden text-xs text-slate-700`}
+            } mt-2 z-50 ${
+              presetsMode === 'leads_simple'
+                ? 'w-[min(calc(100vw-24px),540px)]'
+                : 'w-[min(calc(100vw-24px),595px)]'
+            } bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden text-xs text-slate-700`}
           >
             <div className="flex flex-col sm:flex-row">
-              {/* Cột trái: Presets giống Google Ads + N ngày tính đến hôm nay/hôm qua + So sánh */}
-              <div className="w-full sm:w-[232px] shrink-0 border-b sm:border-b-0 sm:border-r border-slate-200 bg-white flex flex-col justify-between py-1.5">
-                <div className="space-y-0.5 px-1.5">
+              {/* Cột trái: Presets ngày */}
+              <div
+                className={`w-full ${
+                  presetsMode === 'leads_simple' ? 'sm:w-[180px]' : 'sm:w-[232px]'
+                } shrink-0 border-b sm:border-b-0 sm:border-r border-slate-200 bg-white flex flex-col justify-between py-2`}
+              >
+                <div className="space-y-0.5 px-2">
                   <button
                     type="button"
                     onClick={() => setMenuKey('CUSTOM')}
-                    className={`w-full text-left px-2.5 py-1 rounded-lg transition ${
+                    className={`w-full text-left px-2.5 py-1.5 rounded-lg transition ${
                       menuKey === 'CUSTOM'
                         ? 'bg-blue-50 text-[#1E3A8A] font-semibold'
                         : 'text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    Tuỳ chỉnh
+                    Tuỳ chọn
                   </button>
 
                   <div className="my-1 border-t border-slate-100" />
 
-                  {(
-                    [
-                      { id: 'TODAY', label: 'Hôm nay' },
-                      { id: 'YESTERDAY', label: 'Hôm qua' },
-                      { id: 'THIS_WEEK', label: 'Tuần này (Chủ Nhật - Hôm nay)', arrow: true },
-                      { id: '7D', label: '7 ngày trước' },
-                      { id: 'LAST_WEEK', label: 'Tuần trước (Chủ Nhật - Thứ Bảy)', arrow: true },
-                      { id: '28D', label: '28 ngày trước' },
-                      { id: '30D', label: '30 ngày trước' },
-                      { id: 'THIS_MONTH', label: 'Tháng này' },
-                      { id: 'LAST_MONTH', label: 'Tháng trước' },
-                      ...(allowAll ? [{ id: 'ALL_TIME' as PresetMenuKey, label: 'Từ trước đến nay' }] : []),
-                    ] as Array<{ id: PresetMenuKey; label: string; arrow?: boolean }>
+                  {(presetsMode === 'leads_simple'
+                    ? ([
+                        { id: 'TODAY', label: 'Hôm nay' },
+                        { id: 'YESTERDAY', label: 'Hôm qua' },
+                        { id: '7D', label: '7 ngày trước' },
+                        ...(allowAll
+                          ? [{ id: 'ALL_TIME' as PresetMenuKey, label: 'Từ trước đến nay' }]
+                          : []),
+                      ] as Array<{ id: PresetMenuKey; label: string; arrow?: boolean }>)
+                    : ([
+                        { id: 'TODAY', label: 'Hôm nay' },
+                        { id: 'YESTERDAY', label: 'Hôm qua' },
+                        { id: 'THIS_WEEK', label: 'Tuần này (Chủ Nhật - Hôm nay)', arrow: true },
+                        { id: '7D', label: '7 ngày trước' },
+                        { id: 'LAST_WEEK', label: 'Tuần trước (Chủ Nhật - Thứ Bảy)', arrow: true },
+                        { id: '28D', label: '28 ngày trước' },
+                        { id: '30D', label: '30 ngày trước' },
+                        { id: 'THIS_MONTH', label: 'Tháng này' },
+                        { id: 'LAST_MONTH', label: 'Tháng trước' },
+                        ...(allowAll
+                          ? [{ id: 'ALL_TIME' as PresetMenuKey, label: 'Từ trước đến nay' }]
+                          : []),
+                      ] as Array<{ id: PresetMenuKey; label: string; arrow?: boolean }>)
                   ).map((opt) => (
                     <button
                       key={opt.id}
                       type="button"
                       onClick={() => selectLeftPreset(opt.id, true)}
-                      className={`w-full text-left px-2.5 py-1 rounded-lg flex items-center justify-between transition ${
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between transition ${
                         menuKey === opt.id
                           ? 'bg-blue-50 text-[#1E3A8A] font-semibold'
                           : 'text-slate-700 hover:bg-slate-50'
@@ -649,62 +686,64 @@ export function GoogleAdsDateRangePicker({
                     </button>
                   ))}
 
-                  {/* 2 ô nhập nhanh "[N] ngày tính đến hôm nay / hôm qua" */}
-                  <div className="pt-1 mt-1 border-t border-slate-100 space-y-1 px-1 pb-0.5">
-                    <div
-                      onClick={() => selectLeftPreset('N_TO_TODAY')}
-                      className={`flex items-center gap-2 px-1.5 py-1 rounded-lg cursor-pointer ${
-                        menuKey === 'N_TO_TODAY' ? 'bg-blue-50 text-[#1E3A8A] font-semibold' : 'hover:bg-slate-50'
-                      }`}
-                    >
-                      <input
-                        type="number"
-                        min={1}
-                        max={365}
-                        value={nDaysToday}
-                        onFocus={() => selectLeftPreset('N_TO_TODAY')}
-                        onChange={(e) => {
-                          const n = Math.max(1, Math.min(365, Number(e.target.value) || 1));
-                          setNDaysToday(n);
-                          setMenuKey('N_TO_TODAY');
-                          const f = addDaysYmd(todayStr, -(n - 1));
-                          setDraftStart(f);
-                          setDraftEnd(todayStr);
-                          setStartInputText(formatDisplayDate(f));
-                          setEndInputText(formatDisplayDate(todayStr));
-                        }}
-                        className="w-12 h-7 px-1.5 text-center rounded-md border border-slate-300 bg-white text-slate-900 font-semibold focus:border-[#1A73E8] focus:outline-none"
-                      />
-                      <span className="text-[11px] leading-tight">ngày tính đến hôm nay</span>
-                    </div>
+                  {/* 2 ô nhập nhanh "[N] ngày tính đến hôm nay / hôm qua" (chỉ hiện ở chế độ đầy đủ) */}
+                  {presetsMode !== 'leads_simple' && (
+                    <div className="pt-1 mt-1 border-t border-slate-100 space-y-1 px-1 pb-0.5">
+                      <div
+                        onClick={() => selectLeftPreset('N_TO_TODAY')}
+                        className={`flex items-center gap-2 px-1.5 py-1 rounded-lg cursor-pointer ${
+                          menuKey === 'N_TO_TODAY' ? 'bg-blue-50 text-[#1E3A8A] font-semibold' : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        <input
+                          type="number"
+                          min={1}
+                          max={365}
+                          value={nDaysToday}
+                          onFocus={() => selectLeftPreset('N_TO_TODAY')}
+                          onChange={(e) => {
+                            const n = Math.max(1, Math.min(365, Number(e.target.value) || 1));
+                            setNDaysToday(n);
+                            setMenuKey('N_TO_TODAY');
+                            const f = addDaysYmd(todayStr, -(n - 1));
+                            setDraftStart(f);
+                            setDraftEnd(todayStr);
+                            setStartInputText(formatDisplayDate(f));
+                            setEndInputText(formatDisplayDate(todayStr));
+                          }}
+                          className="w-12 h-7 px-1.5 text-center rounded-md border border-slate-300 bg-white text-slate-900 font-semibold focus:border-[#1A73E8] focus:outline-none"
+                        />
+                        <span className="text-[11px] leading-tight">ngày tính đến hôm nay</span>
+                      </div>
 
-                    <div
-                      onClick={() => selectLeftPreset('N_TO_YESTERDAY')}
-                      className={`flex items-center gap-2 px-1.5 py-1 rounded-lg cursor-pointer ${
-                        menuKey === 'N_TO_YESTERDAY' ? 'bg-blue-50 text-[#1E3A8A] font-semibold' : 'hover:bg-slate-50'
-                      }`}
-                    >
-                      <input
-                        type="number"
-                        min={1}
-                        max={365}
-                        value={nDaysYesterday}
-                        onFocus={() => selectLeftPreset('N_TO_YESTERDAY')}
-                        onChange={(e) => {
-                          const n = Math.max(1, Math.min(365, Number(e.target.value) || 1));
-                          setNDaysYesterday(n);
-                          setMenuKey('N_TO_YESTERDAY');
-                          const f = addDaysYmd(yesterdayStr, -(n - 1));
-                          setDraftStart(f);
-                          setDraftEnd(yesterdayStr);
-                          setStartInputText(formatDisplayDate(f));
-                          setEndInputText(formatDisplayDate(yesterdayStr));
-                        }}
-                        className="w-12 h-7 px-1.5 text-center rounded-md border border-slate-300 bg-white text-slate-900 font-semibold focus:border-[#1A73E8] focus:outline-none"
-                      />
-                      <span className="text-[11px] leading-tight">ngày tính đến hôm qua</span>
+                      <div
+                        onClick={() => selectLeftPreset('N_TO_YESTERDAY')}
+                        className={`flex items-center gap-2 px-1.5 py-1 rounded-lg cursor-pointer ${
+                          menuKey === 'N_TO_YESTERDAY' ? 'bg-blue-50 text-[#1E3A8A] font-semibold' : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        <input
+                          type="number"
+                          min={1}
+                          max={365}
+                          value={nDaysYesterday}
+                          onFocus={() => selectLeftPreset('N_TO_YESTERDAY')}
+                          onChange={(e) => {
+                            const n = Math.max(1, Math.min(365, Number(e.target.value) || 1));
+                            setNDaysYesterday(n);
+                            setMenuKey('N_TO_YESTERDAY');
+                            const f = addDaysYmd(yesterdayStr, -(n - 1));
+                            setDraftStart(f);
+                            setDraftEnd(yesterdayStr);
+                            setStartInputText(formatDisplayDate(f));
+                            setEndInputText(formatDisplayDate(yesterdayStr));
+                          }}
+                          className="w-12 h-7 px-1.5 text-center rounded-md border border-slate-300 bg-white text-slate-900 font-semibold focus:border-[#1A73E8] focus:outline-none"
+                        />
+                        <span className="text-[11px] leading-tight">ngày tính đến hôm qua</span>
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
 
                 {showCompareToggle && onToggleCompare && (

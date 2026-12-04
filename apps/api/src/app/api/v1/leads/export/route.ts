@@ -471,6 +471,7 @@ export async function GET(request: Request) {
     }
 
     const statusParam = url.searchParams.get('status') || undefined;
+    const formatParam = (url.searchParams.get('format') || 'xlsx').toLowerCase();
     const sourceWebsiteParam =
       url.searchParams.get('sourceWebsite') ||
       url.searchParams.get('websiteId') ||
@@ -582,6 +583,131 @@ export async function GET(request: Request) {
       return 'Hợp lệ (Mới)';
     };
 
+    const exportColumns = [
+      { header: 'STT', key: 'stt', width: 8, type: 'number' as const },
+      { header: 'Mã Lead', key: 'leadCode', width: 18, type: 'string' as const },
+      { header: 'Số Điện Thoại', key: 'phone', width: 16, type: 'string' as const },
+      { header: 'Người Liên Hệ', key: 'contactName', width: 20, type: 'string' as const },
+      { header: 'Tên Khách Hàng / Công Ty', key: 'customerName', width: 30, type: 'string' as const },
+      { header: 'Tên Dự Án', key: 'projectName', width: 28, type: 'string' as const },
+      { header: 'Nguồn Dự Án', key: 'source', width: 20, type: 'string' as const },
+      { header: 'Người Liên Hệ & SĐT', key: 'contactAndPhone', width: 26, type: 'string' as const },
+      { header: 'Ngày', key: 'createdAt', width: 18, type: 'string' as const },
+      { header: 'Khu Vực', key: 'region', width: 22, type: 'string' as const },
+      { header: 'Địa Chỉ Lắp Đặt', key: 'address', width: 28, type: 'string' as const },
+      { header: 'Sản Phẩm', key: 'products', width: 28, type: 'string' as const },
+      { header: 'Tag Phân Loại (Indoor/Outdoor/BĐT)', key: 'productTags', width: 24, type: 'string' as const },
+      { header: 'Trạng Thái', key: 'status', width: 20, type: 'string' as const },
+      { header: 'Phân Loại Trùng / Quay Lại', key: 'duplicateBadge', width: 28, type: 'string' as const },
+      { header: 'Ghi chú / Nguyên nhân', key: 'noteOrReason', width: 32, type: 'string' as const },
+      { header: 'Sales Phụ Trách', key: 'salesName', width: 22, type: 'string' as const },
+    ];
+
+    const exportRows = leads.map((l, idx) => {
+      const tags = Array.from(
+        new Set(
+          l.products.map((p) => {
+            const lower = p.productName.toLowerCase();
+            if (p.category === 'BANG_DIEN_TU') return 'BĐT';
+            if (lower.includes('outdoor') || lower.includes('ngoài trời')) return 'Outdoor';
+            return 'Indoor';
+          }),
+        ),
+      ).join(', ');
+
+      return {
+        stt: idx + 1,
+        leadCode: l.leadCode,
+        phone: l.phone,
+        contactName: isAnonymized ? 'Ẩn danh' : l.contactName || 'Khách liên hệ',
+        customerName: isAnonymized
+          ? 'Khách hàng ẩn danh (UC01)'
+          : l.companyName || l.contactName || 'Chưa cập nhật',
+        projectName: l.projectName || '—',
+        source:
+          l.sourceWebsite ||
+          l.tracking?.marketingSource ||
+          l.selfReportedSource ||
+          'Chưa xác định',
+        contactAndPhone: isAnonymized
+          ? l.phone
+          : `${l.contactName || 'Khách hàng'} - ${l.phone}`,
+        createdAt: l.createdAt.slice(0, 16).replace('T', ' '),
+        region:
+          l.areaType === 'hcm'
+            ? `TP.HCM - ${l.hcmDistrict || ''}`
+            : l.province || 'Chưa xác định',
+        address: isAnonymized ? 'Ẩn địa chỉ' : l.installationAddress || '—',
+        products: l.products.map((p) => p.productName).join(', ') || 'Chưa phân loại',
+        productTags: tags || 'Indoor',
+        status:
+          l.spamStatus !== 'NONE'
+            ? `Spam (${l.spamReason || ''})`
+            : (PIPELINE_STATUS_LABELS as Record<string, string>)[l.pipelineStatus] ||
+              l.pipelineStatus,
+        duplicateBadge: classifyDuplicateForExport(l),
+        noteOrReason: (() => {
+          const rawNote = isAnonymized
+            ? l.lostReason || (l.spamStatus !== 'NONE' ? 'Đã loại trừ spam' : '—')
+            : l.lostReason ||
+              l.reopenReason ||
+              l.spamReason ||
+              l.customProductNote ||
+              l.initialNote ||
+              '—';
+          return containsMonetaryAmountText(rawNote)
+            ? '[Nội dung có số tiền đã được ẩn theo quy định không công khai giá]'
+            : rawNote;
+        })(),
+        salesName: l.assignedSalesName || 'Chưa phân bổ',
+      };
+    });
+
+    if (formatParam === 'csv' || formatParam === 'gsheet' || formatParam === 'sheet') {
+      const sanitizeCsvCell = (raw: string | number): string => {
+        let str = String(raw ?? '');
+        if (/^[=+\-@\t\r]/.test(str)) {
+          str = `'${str}`;
+        }
+        if (/[",\r\n]/.test(str)) {
+          return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+      };
+      const headerLine = exportColumns.map((c) => sanitizeCsvCell(c.header)).join(',');
+      const dataLines = exportRows.map((row) =>
+        exportColumns
+          .map((c) => sanitizeCsvCell((row as Record<string, string | number>)[c.key] ?? ''))
+          .join(','),
+      );
+      const csvBody = `\uFEFF${[headerLine, ...dataLines].join('\r\n')}`;
+
+      await prisma.auditLog.create({
+        data: {
+          actorUserId: auth.user.id,
+          action: 'LEADS_EXPORTED',
+          targetType: 'LeadExport',
+          targetId: `csv_${leads.length}`,
+          detailsJson: JSON.stringify({
+            format: 'csv',
+            count: leads.length,
+            status: statusParam || 'all',
+            includeSpam,
+            overdueOnly,
+          }),
+        },
+      });
+
+      return new Response(csvBody, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': `attachment; filename="DanhSachLead_ToanTrung_${dateStamp}_GoogleSheet.csv"`,
+          'Cache-Control': 'private, no-store',
+        },
+      });
+    }
+
     const buffer = buildStandardXlsxBuffer([
       {
         name: '01_Lead_Pipeline',
@@ -601,84 +727,8 @@ export async function GET(request: Request) {
           { label: 'Chốt thành công', value: wonCount },
           { label: 'Thất bại', value: lostCount },
         ],
-        columns: [
-          { header: 'STT', key: 'stt', width: 8, type: 'number' },
-          { header: 'Mã Lead', key: 'leadCode', width: 18, type: 'string' },
-          { header: 'Số Điện Thoại', key: 'phone', width: 16, type: 'string' },
-          { header: 'Người Liên Hệ', key: 'contactName', width: 20, type: 'string' },
-          { header: 'Tên Khách Hàng / Công Ty', key: 'customerName', width: 30, type: 'string' },
-          { header: 'Tên Dự Án', key: 'projectName', width: 28, type: 'string' },
-          { header: 'Nguồn Dự Án', key: 'source', width: 20, type: 'string' },
-          { header: 'Người Liên Hệ & SĐT', key: 'contactAndPhone', width: 26, type: 'string' },
-          { header: 'Ngày', key: 'createdAt', width: 18, type: 'string' },
-          { header: 'Khu Vực', key: 'region', width: 22, type: 'string' },
-          { header: 'Địa Chỉ Lắp Đặt', key: 'address', width: 28, type: 'string' },
-          { header: 'Sản Phẩm', key: 'products', width: 28, type: 'string' },
-          { header: 'Tag Phân Loại (Indoor/Outdoor/BĐT)', key: 'productTags', width: 24, type: 'string' },
-          { header: 'Trạng Thái', key: 'status', width: 20, type: 'string' },
-          { header: 'Phân Loại Trùng / Quay Lại', key: 'duplicateBadge', width: 28, type: 'string' },
-          { header: 'Ghi chú / Nguyên nhân', key: 'noteOrReason', width: 32, type: 'string' },
-          { header: 'Sales Phụ Trách', key: 'salesName', width: 22, type: 'string' },
-        ],
-        rows: leads.map((l, idx) => {
-          const tags = Array.from(
-            new Set(
-              l.products.map((p) => {
-                const lower = p.productName.toLowerCase();
-                if (p.category === 'BANG_DIEN_TU') return 'BĐT';
-                if (lower.includes('outdoor') || lower.includes('ngoài trời')) return 'Outdoor';
-                return 'Indoor';
-              }),
-            ),
-          ).join(', ');
-
-          return {
-            stt: idx + 1,
-            leadCode: l.leadCode,
-            phone: l.phone,
-            contactName: isAnonymized ? 'Ẩn danh' : l.contactName || 'Khách liên hệ',
-            customerName: isAnonymized
-              ? 'Khách hàng ẩn danh (UC01)'
-              : l.companyName || l.contactName || 'Chưa cập nhật',
-            projectName: l.projectName || '—',
-            source:
-              l.sourceWebsite ||
-              l.tracking?.marketingSource ||
-              l.selfReportedSource ||
-              'Chưa xác định',
-            contactAndPhone: isAnonymized
-              ? l.phone
-              : `${l.contactName || 'Khách hàng'} - ${l.phone}`,
-            createdAt: l.createdAt.slice(0, 16).replace('T', ' '),
-            region:
-              l.areaType === 'hcm'
-                ? `TP.HCM - ${l.hcmDistrict || ''}`
-                : l.province || 'Chưa xác định',
-            address: isAnonymized ? 'Ẩn địa chỉ' : l.installationAddress || '—',
-            products: l.products.map((p) => p.productName).join(', ') || 'Chưa phân loại',
-            productTags: tags || 'Indoor',
-            status:
-              l.spamStatus !== 'NONE'
-                ? `Spam (${l.spamReason || ''})`
-                : (PIPELINE_STATUS_LABELS as Record<string, string>)[l.pipelineStatus] ||
-                l.pipelineStatus,
-            duplicateBadge: classifyDuplicateForExport(l),
-            noteOrReason: (() => {
-              const rawNote = isAnonymized
-                ? l.lostReason || (l.spamStatus !== 'NONE' ? 'Đã loại trừ spam' : '—')
-                : l.lostReason ||
-                  l.reopenReason ||
-                  l.spamReason ||
-                  l.customProductNote ||
-                  l.initialNote ||
-                  '—';
-              return containsMonetaryAmountText(rawNote)
-                ? '[Nội dung có số tiền đã được ẩn theo quy định không công khai giá]'
-                : rawNote;
-            })(),
-            salesName: l.assignedSalesName || 'Chưa phân bổ',
-          };
-        }),
+        columns: exportColumns,
+        rows: exportRows,
         summaryRow: {
           stt: '',
           leadCode: 'TỔNG CỘNG',

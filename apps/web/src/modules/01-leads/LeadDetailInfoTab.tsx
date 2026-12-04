@@ -6,7 +6,6 @@ import {
   CONTACT_CHANNEL_LABELS,
   PIPELINE_STATUS_LABELS,
   formatLeadLocationLabel,
-  hasBaPermission,
   type LeadItemDto,
   type ProductCatalogDto,
   type SessionUserDto,
@@ -151,22 +150,22 @@ export function LeadDetailInfoTab({
       />
 
       {canEditSelectedLead ? (
-        <form onSubmit={(e) => void onUpdateLeadInfo(e)} className="space-y-3.5">
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-          {/* 1. CỘT TRÁI (6/12): Thông tin Khách hàng & Công trình */}
-          <div className="xl:col-span-6 p-4 rounded-xl border border-slate-200/90 bg-white space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <span className="font-bold text-slate-900 text-sm">
+        <form onSubmit={(e) => void onUpdateLeadInfo(e)} className="space-y-4">
+          <div className="space-y-4">
+          {/* 1. KHỐI TRÊN: Thông tin Khách hàng & Công trình */}
+          <div className="p-4 sm:p-5 rounded-xl border border-slate-200/90 bg-white space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <span className="font-bold text-slate-900 text-base">
                 1. Thông tin Khách hàng &amp; Địa điểm Công trình
               </span>
-              <span className="text-[11px] text-slate-400">
+              <span className="text-xs text-slate-400">
                 Phiên bản v{selectedLead.version}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
+                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
                   Số điện thoại (10 số) *
                 </label>
                 <input
@@ -177,11 +176,11 @@ export function LeadDetailInfoTab({
                   pattern="0[0-9]{9}"
                   value={editPhone}
                   onChange={(e) => setEditPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                  className="w-full h-9 px-3 rounded-lg border border-slate-200 font-mono font-semibold text-[#1E3A8A] focus:outline-none focus:border-[#1E3A8A]"
+                  className="w-full h-10 px-3.5 rounded-lg border border-slate-200 text-sm font-mono font-semibold text-[#1E3A8A] focus:outline-none focus:border-[#1E3A8A]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
+                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
                   Người liên hệ
                 </label>
                 <input
@@ -189,11 +188,11 @@ export function LeadDetailInfoTab({
                   value={editContactName}
                   onChange={(e) => setEditContactName(e.target.value)}
                   placeholder="Họ tên khách hàng..."
-                  className="w-full h-9 px-3 rounded-lg border border-slate-200 font-medium text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
+                  className="w-full h-10 px-3.5 rounded-lg border border-slate-200 text-sm font-medium text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
+                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
                   Email
                 </label>
                 <input
@@ -201,12 +200,12 @@ export function LeadDetailInfoTab({
                   value={editEmail}
                   onChange={(e) => setEditEmail(e.target.value)}
                   placeholder="email@congty.vn"
-                  className="w-full h-9 px-3 rounded-lg border border-slate-200 text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                  className="w-full h-10 px-3.5 rounded-lg border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
+                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
                   Đơn vị / Công ty
                 </label>
                 <input
@@ -214,11 +213,11 @@ export function LeadDetailInfoTab({
                   value={editCompanyName}
                   onChange={(e) => setEditCompanyName(e.target.value)}
                   placeholder="Tên doanh nghiệp / đơn vị..."
-                  className="w-full h-9 px-3 rounded-lg border border-slate-200 font-medium text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
+                  className="w-full h-10 px-3.5 rounded-lg border border-slate-200 text-sm font-medium text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
+                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
                   Tên công trình / Dự án cụ thể
                 </label>
                 <input
@@ -226,14 +225,14 @@ export function LeadDetailInfoTab({
                   value={editProjectName}
                   onChange={(e) => setEditProjectName(e.target.value)}
                   placeholder="VD: Hội trường UBND Q.1, Showroom Toyota Thủ Đức..."
-                  className="w-full h-9 px-3 rounded-lg border border-slate-200 font-medium text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
+                  className="w-full h-10 px-3.5 rounded-lg border border-slate-200 text-sm font-medium text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
                 />
-                <span className="block text-[10.5px] text-slate-400 mt-0.5">
+                <span className="block text-[11px] text-slate-400 mt-1">
                   Tên công trình dùng kiểm tra trùng dự án; chủng loại SP tick chọn ở khối bên dưới.
                 </span>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
+                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
                   Nguồn dự án *
                 </label>
                 <select
@@ -251,7 +250,7 @@ export function LeadDetailInfoTab({
                       : editSelfSource
                   }
                   onChange={(e) => setEditSelfSource(e.target.value)}
-                  className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white font-semibold text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                  className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                 >
                   <option value="SĐT / Hotline">SĐT / Hotline</option>
                   <option value="Zalo">Zalo</option>
@@ -263,8 +262,8 @@ export function LeadDetailInfoTab({
                   <option value="Hồ sơ Đấu thầu">Hồ sơ Đấu thầu</option>
                 </select>
               </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
+              <div className="md:col-span-2">
+                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
                   Từ Website nào đổ vào (Ads / GA4)
                 </label>
                 <input
@@ -273,7 +272,7 @@ export function LeadDetailInfoTab({
                   value={editSourceWebsite}
                   onChange={(e) => setEditSourceWebsite(e.target.value)}
                   placeholder="Chọn hoặc tự nhập domain (VD: bangled.vn)..."
-                  className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white font-semibold text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                  className="w-full h-10 px-3.5 rounded-lg border border-slate-200 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                 />
                 <datalist id="lead-detail-website-presets">
                   <option value="toantrung.com.vn" />
@@ -296,21 +295,21 @@ export function LeadDetailInfoTab({
             </div>
           </div>
 
-          {/* 2. CỘT PHẢI (6/12): Khối Sản phẩm quan tâm & Ghi chú */}
-          <div className="xl:col-span-6 p-4 rounded-xl border border-slate-200/90 bg-white space-y-3">
+          {/* 2. KHỐI DƯỚI: Khối Sản phẩm quan tâm & Ghi chú (xếp dọc thoáng, không cắt chữ) */}
+          <div className="p-4 sm:p-5 rounded-xl border border-slate-200/90 bg-white space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Layers className="w-4 h-4 text-[#1E3A8A]" />
-                <span className="font-bold text-slate-900 text-sm">
+                <span className="font-bold text-slate-900 text-base">
                   2. Sản phẩm quan tâm *
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                {user && hasBaPermission(user.roleCode, 'SYSTEM_USER_ADMIN') && (
+                {user?.roleCode === 'ADMIN' && (
                   <button
                     type="button"
                     onClick={onOpenProductCatalogModal}
-                    className="px-2 py-0.5 rounded-md border border-blue-200 bg-white hover:bg-blue-50 text-[#1E3A8A] text-[11px] font-bold transition"
+                    className="px-2.5 py-1 rounded-md border border-blue-200 bg-white hover:bg-blue-50 text-[#1E3A8A] text-xs font-bold transition"
                   >
                     + Quản lý danh mục
                   </button>
@@ -499,43 +498,58 @@ export function LeadDetailInfoTab({
                       <div className="text-[11px] text-slate-500">
                         Tick chọn nhiều sản phẩm cùng lúc (trong cùng nhóm hoặc khác nhóm).
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {filteredProducts.map((p) => {
-                          const checked = editProductIds.includes(p.id);
-                          const cleanName = p.productName
-                            .replace(/^Khác\s*\(([^)]+)\)$/i, '$1 khác')
-                            .replace(/\s*\([^)]*\)/g, '')
-                            .trim();
-                          return (
-                            <label
-                              key={p.id}
-                              className={`flex items-center gap-2.5 p-2 rounded-lg border text-xs cursor-pointer select-none transition ${
-                                checked
-                                  ? 'bg-blue-50/80 border-blue-300 text-[#1E3A8A] font-semibold'
-                                  : 'bg-white border-slate-200/80 text-slate-700 hover:border-slate-300'
-                              }`}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        {filteredProducts.length === 0 ? (
+                          <div className="col-span-full p-5 rounded-xl border border-dashed border-slate-300 bg-white text-center space-y-2.5">
+                            <p className="text-sm font-medium text-slate-600">
+                              Không tìm thấy sản phẩm nào khớp với từ khóa &ldquo;{editProductSearch.trim()}&rdquo;.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => setEditProductSearch('')}
+                              className="h-8 px-3.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[#1E3A8A] text-xs font-bold transition"
                             >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() => {
-                                  setEditProductIds((prev) =>
-                                    prev.includes(p.id)
-                                      ? prev.length > 1 || editCustomServiceItems.length > 0
-                                        ? prev.filter((id) => id !== p.id)
-                                        : prev
-                                      : [...prev, p.id],
-                                  );
-                                }}
-                                className="w-4 h-4 accent-[#2563EB] rounded cursor-pointer"
-                              />
-                              <span className="truncate">{cleanName}</span>
-                            </label>
-                          );
-                        })}
+                              Xóa từ khóa tìm kiếm
+                            </button>
+                          </div>
+                        ) : (
+                          filteredProducts.map((p) => {
+                            const checked = editProductIds.includes(p.id);
+                            const cleanName = p.productName
+                              .replace(/^Khác\s*\(([^)]+)\)$/i, '$1 khác')
+                              .replace(/\s*\([^)]*\)/g, '')
+                              .trim();
+                            return (
+                              <label
+                                key={p.id}
+                                className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-[13px] leading-snug cursor-pointer select-none transition ${
+                                  checked
+                                    ? 'bg-blue-50/80 border-blue-300 text-[#1E3A8A] font-semibold'
+                                    : 'bg-white border-slate-200/80 text-slate-700 hover:border-slate-300'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => {
+                                    setEditProductIds((prev) =>
+                                      prev.includes(p.id)
+                                        ? prev.length > 1 || editCustomServiceItems.length > 0
+                                          ? prev.filter((id) => id !== p.id)
+                                          : prev
+                                        : [...prev, p.id],
+                                    );
+                                  }}
+                                  className="w-4 h-4 accent-[#2563EB] rounded cursor-pointer shrink-0"
+                                />
+                                <span className="break-words">{cleanName}</span>
+                              </label>
+                            );
+                          })
+                        )}
                       </div>
 
-                      <div className="pt-2 border-t border-slate-200/80 flex gap-1.5">
+                      <div className="pt-2 border-t border-slate-200/80 flex gap-2">
                         <input
                           type="text"
                           value={editCustomServiceDraft}
@@ -548,12 +562,12 @@ export function LeadDetailInfoTab({
                             }
                           }}
                           placeholder="Bổ sung sản phẩm / quy cách chưa có trong danh mục..."
-                          className="flex-1 min-w-0 h-8 px-2.5 rounded-lg border border-amber-300 bg-white text-xs text-slate-800 focus:border-[#1E3A8A] outline-none"
+                          className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-amber-300 bg-white text-sm text-slate-800 focus:border-[#1E3A8A] outline-none"
                         />
                         <button
                           type="button"
                           onClick={addCustomService}
-                          className="h-8 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0 transition"
+                          className="h-9 px-3.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0 transition"
                         >
                           <span>+ Bổ sung</span>
                         </button>
@@ -564,9 +578,9 @@ export function LeadDetailInfoTab({
               })()}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-slate-100">
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
+                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
                   Ghi chú kích thước / cấu hình kỹ thuật
                 </label>
                 <input
@@ -574,11 +588,11 @@ export function LeadDetailInfoTab({
                   value={editCustomProductNote}
                   onChange={(e) => setEditCustomProductNote(e.target.value)}
                   placeholder="VD: Kích thước 4m x 2.5m, lắp hội trường..."
-                  className="w-full h-9 px-3 rounded-lg border border-slate-200 text-slate-800 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                  className="w-full h-10 px-3.5 rounded-lg border border-slate-200 text-slate-800 text-sm focus:outline-none focus:border-[#1E3A8A]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
+                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
                   Ghi chú tư vấn
                 </label>
                 <input
@@ -586,7 +600,7 @@ export function LeadDetailInfoTab({
                   value={editUpdateNote}
                   onChange={(e) => setEditUpdateNote(e.target.value)}
                   placeholder="VD: Đã gửi phương án sơ bộ qua Zalo..."
-                  className="w-full h-9 px-3 rounded-lg border border-slate-200 text-slate-800 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                  className="w-full h-10 px-3.5 rounded-lg border border-slate-200 text-slate-800 text-sm focus:outline-none focus:border-[#1E3A8A]"
                 />
               </div>
             </div>

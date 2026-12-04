@@ -32,7 +32,7 @@ export function LeadExcelImportModal({
   onClose: () => void;
   user: SessionUserDto | null;
   leads: LeadItemDto[];
-  onImported: (message: string) => Promise<void> | void;
+  onImported: (message: string, tone?: 'success' | 'warning') => Promise<void> | void;
   onOpenLeadDetail: (leadId: number) => void;
   onError: (msg: string | null) => void;
 }) {
@@ -42,6 +42,11 @@ export function LeadExcelImportModal({
   const [importSkipOpenDup, setImportSkipOpenDup] = useState(true);
   const [importPastedText, setImportPastedText] = useState('');
   const [importFileName, setImportFileName] = useState<string | null>(null);
+  const [emptyFileDetected, setEmptyFileDetected] = useState(false);
+  const [pasteFeedback, setPasteFeedback] = useState<{
+    tone: 'info' | 'warning' | 'error';
+    message: string;
+  } | null>(null);
   const importFileInputRef = useRef<HTMLInputElement | null>(null);
 
   if (!open) return null;
@@ -139,6 +144,8 @@ export function LeadExcelImportModal({
             <button
               type="button"
               onClick={() => {
+                setEmptyFileDetected(false);
+                setPasteFeedback(null);
                 setImportFileName('5_Truong_Hop_Test_Mau.xlsx');
                 setImportPreviewRows([
                   {
@@ -245,6 +252,8 @@ export function LeadExcelImportModal({
                   if (!file || !user) return;
                   setImportFileName(file.name);
                   setImportParsing(true);
+                  setEmptyFileDetected(false);
+                  setPasteFeedback(null);
                   onError(null);
                   void (async () => {
                     try {
@@ -259,8 +268,11 @@ export function LeadExcelImportModal({
                           body: fd,
                         },
                       );
-                      setImportPreviewRows(res.rows || []);
+                      const parsedRows = res.rows || [];
+                      setImportPreviewRows(parsedRows);
+                      setEmptyFileDetected(parsedRows.length === 0);
                     } catch (err) {
+                      setEmptyFileDetected(false);
                       onError(err instanceof Error ? err.message : 'Không thể đọc file Excel.');
                     } finally {
                       setImportParsing(false);
@@ -283,7 +295,7 @@ export function LeadExcelImportModal({
             </div>
 
             <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 flex flex-col gap-2">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold text-slate-700">
                   Hoặc dán trực tiếp các dòng copy từ bảng Excel:
                 </span>
@@ -293,6 +305,8 @@ export function LeadExcelImportModal({
                   onClick={() => {
                     if (!user || !importPastedText.trim()) return;
                     setImportParsing(true);
+                    setEmptyFileDetected(false);
+                    setPasteFeedback(null);
                     onError(null);
                     void (async () => {
                       try {
@@ -307,28 +321,58 @@ export function LeadExcelImportModal({
                             body: fd,
                           },
                         );
-                        setImportPreviewRows(res.rows || []);
+                        const parsedRows = res.rows || [];
+                        setImportPreviewRows(parsedRows);
+                        if (parsedRows.length === 0) {
+                          setPasteFeedback({
+                            tone: 'warning',
+                            message:
+                              'Không đọc được dòng Lead hợp lệ nào từ dữ liệu đã dán. Vui lòng kiểm tra cột Số điện thoại và giữ nguyên dữ liệu để chỉnh sửa.',
+                          });
+                        } else {
+                          setPasteFeedback({
+                            tone: 'info',
+                            message: `Đã nhận diện ${parsedRows.length} dòng từ dữ liệu đã dán.`,
+                          });
+                        }
                       } catch (err) {
-                        onError(
-                          err instanceof Error ? err.message : 'Không thể phân tích dữ liệu dán.',
-                        );
+                        const msg =
+                          err instanceof Error ? err.message : 'Không thể phân tích dữ liệu dán.';
+                        setPasteFeedback({ tone: 'error', message: msg });
+                        onError(msg);
                       } finally {
                         setImportParsing(false);
                       }
                     })();
                   }}
-                  className="h-7 px-2.5 rounded-lg bg-[#1E3A8A] hover:bg-blue-900 text-white text-xs font-bold disabled:opacity-40 transition"
+                  className="min-h-9 px-3.5 rounded-lg bg-[#1E3A8A] hover:bg-blue-900 text-white text-xs font-bold disabled:opacity-40 whitespace-nowrap shrink-0 transition"
                 >
-                  Kiểm tra dữ liệu dán
+                  {importParsing ? 'Đang kiểm tra...' : 'Kiểm tra dữ liệu dán'}
                 </button>
               </div>
               <textarea
                 rows={2}
                 value={importPastedText}
-                onChange={(e) => setImportPastedText(e.target.value)}
+                onChange={(e) => {
+                  setImportPastedText(e.target.value);
+                  if (pasteFeedback) setPasteFeedback(null);
+                }}
                 placeholder="Copy các dòng từ Excel (Số điện thoại | Người liên hệ | Công ty | Dự án...) và dán vào đây..."
                 className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
               />
+              {pasteFeedback && (
+                <div
+                  className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-medium ${
+                    pasteFeedback.tone === 'error'
+                      ? 'bg-rose-50 border-rose-200 text-rose-800'
+                      : pasteFeedback.tone === 'warning'
+                        ? 'bg-amber-50 border-amber-300 text-amber-900'
+                        : 'bg-blue-50 border-blue-200 text-[#1E3A8A]'
+                  }`}
+                >
+                  {pasteFeedback.message}
+                </div>
+              )}
             </div>
           </div>
 
@@ -422,7 +466,6 @@ export function LeadExcelImportModal({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onClose();
                                   onOpenLeadDetail(r.matchedLead!.id);
                                 }}
                                 className="text-[11px] font-bold text-[#1E3A8A] underline"
@@ -444,7 +487,6 @@ export function LeadExcelImportModal({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onClose();
                                   onOpenLeadDetail(r.matchedLead!.id);
                                 }}
                                 className="text-[11px] font-bold text-emerald-800 underline"
@@ -461,7 +503,6 @@ export function LeadExcelImportModal({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onClose();
                                   onOpenLeadDetail(r.matchedLead!.id);
                                 }}
                                 className="text-[11px] font-bold text-[#1E3A8A] underline"
@@ -481,6 +522,23 @@ export function LeadExcelImportModal({
                   </tbody>
                 </table>
               </div>
+            </div>
+          ) : emptyFileDetected ? (
+            <div className="p-6 text-center bg-amber-50/90 rounded-xl border border-amber-300 space-y-2.5">
+              <p className="text-sm font-bold text-amber-900">
+                File Excel {importFileName ? `"${importFileName}" ` : ''}không có hồ sơ (0 dòng dữ liệu)
+              </p>
+              <p className="text-xs text-amber-800">
+                File chỉ có dòng tiêu đề hoặc không chứa dòng Lead hợp lệ nào. Vui lòng kiểm tra lại hoặc chọn file khác.
+              </p>
+              <button
+                type="button"
+                onClick={() => importFileInputRef.current?.click()}
+                className="h-9 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
+              >
+                <FolderUp className="w-3.5 h-3.5" />
+                <span>Chọn file khác</span>
+              </button>
             </div>
           ) : (
             <div className="p-6 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-slate-200">
@@ -521,11 +579,21 @@ export function LeadExcelImportModal({
                       body: { rows: rowsToCommit },
                     });
                     onClose();
-                    await onImported(
-                      `Đã nhập thành công ${res.createdCount} hồ sơ Lead từ Excel${
-                        res.failedCount > 0 ? ` (${res.failedCount} dòng lỗi bị bỏ qua)` : ''
-                      }.`,
-                    );
+                    if (res.createdCount === 0) {
+                      await onImported(
+                        `Không có hồ sơ nào được nhập vào hệ thống (0 thành công${
+                          res.failedCount > 0 ? `, ${res.failedCount} dòng lỗi/bỏ qua` : ''
+                        }).`,
+                        'warning',
+                      );
+                    } else {
+                      await onImported(
+                        `Đã nhập thành công ${res.createdCount} hồ sơ Lead từ Excel${
+                          res.failedCount > 0 ? ` (${res.failedCount} dòng lỗi bị bỏ qua)` : ''
+                        }.`,
+                        'success',
+                      );
+                    }
                   } catch (err) {
                     onError(err instanceof Error ? err.message : 'Lỗi khi nhập danh sách Excel.');
                   } finally {

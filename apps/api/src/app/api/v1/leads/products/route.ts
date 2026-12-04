@@ -34,6 +34,9 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const auth = await requirePermissionSession(req, 'SYSTEM_USER_ADMIN');
   if (!auth.ok) return auth.response;
+  if (auth.user.roleCode !== 'ADMIN') {
+    return jsonError('FORBIDDEN', 'Chỉ tài khoản Quản trị viên (Admin) mới được thêm danh mục sản phẩm.', 403);
+  }
   const limited = enforceMutationRateLimit(req, 'leads_products_post', auth.user.id);
   if (limited) return limited;
 
@@ -62,6 +65,9 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const auth = await requirePermissionSession(req, 'SYSTEM_USER_ADMIN');
   if (!auth.ok) return auth.response;
+  if (auth.user.roleCode !== 'ADMIN') {
+    return jsonError('FORBIDDEN', 'Chỉ tài khoản Quản trị viên (Admin) mới được chỉnh sửa danh mục sản phẩm.', 403);
+  }
   const limited = enforceMutationRateLimit(req, 'leads_products_patch', auth.user.id);
   if (limited) return limited;
 

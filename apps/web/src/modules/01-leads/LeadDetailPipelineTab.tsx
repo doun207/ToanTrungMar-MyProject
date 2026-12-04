@@ -77,8 +77,6 @@ export function LeadDetailPipelineTab({
   setPriceCheckReason,
   spamReason,
   setSpamReason,
-  reassignCategory,
-  setReassignCategory,
   reassignTargetId,
   setReassignTargetId,
   reassignDetail,
@@ -330,28 +328,10 @@ export function LeadDetailPipelineTab({
                 <ArrowRightLeft className="w-4 h-4 text-[#1E3A8A]" />
                 <span>Chuyển giao Nhân viên kinh doanh</span>
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Lý do chuyển <span className="text-rose-600">*</span>
-                  </label>
-                  <select
-                    value={reassignCategory}
-                    onChange={(e) =>
-                      setReassignCategory(e.target.value as (typeof REASSIGN_REASONS)[number])
-                    }
-                    className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800"
-                  >
-                    {REASSIGN_REASONS.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    NVKD nhận <span className="text-rose-600">*</span>
+                    NVKD nhận bàn giao <span className="text-rose-600">*</span>
                   </label>
                   <select
                     required
@@ -359,9 +339,9 @@ export function LeadDetailPipelineTab({
                     onChange={(e) =>
                       setReassignTargetId(e.target.value ? Number(e.target.value) : '')
                     }
-                    className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                   >
-                    <option value="">-- Chọn nhân viên --</option>
+                    <option value="">-- Chọn nhân viên nhận bàn giao --</option>
                     {filteredSalesForReassign.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.fullName} ({s.activeLeadCount} Lead)
@@ -369,23 +349,24 @@ export function LeadDetailPipelineTab({
                     ))}
                   </select>
                 </div>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Chi tiết lý do &amp; ghi chú bàn giao
-                </label>
-                <textarea
-                  rows={2}
-                  value={reassignDetail}
-                  onChange={(e) => setReassignDetail(e.target.value)}
-                  placeholder="Nhập chi tiết lý do chuyển giao hoặc dặn dò Sales nhận..."
-                  className="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-                />
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Lý do chuyển giao Sales <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={reassignDetail}
+                    onChange={(e) => setReassignDetail(e.target.value)}
+                    placeholder="Nhập lý do chuyển giao Sales..."
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                  />
+                </div>
               </div>
               <button
                 type="submit"
-                disabled={submitting || !reassignTargetId}
-                className="w-full h-9 px-4 rounded-xl bg-[#1E3A8A] hover:bg-blue-900 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-2xs transition"
+                disabled={submitting || !reassignTargetId || !reassignDetail.trim()}
+                className="w-full h-10 px-4 rounded-xl bg-[#1E3A8A] hover:bg-blue-900 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-2xs transition"
               >
                 <ArrowRightLeft className="w-3.5 h-3.5" />
                 <span>Chuyển giao</span>

@@ -59,6 +59,8 @@ export interface StandardDateRangeDropdownProps {
   onChangePreset: (preset: StandardDatePreset) => void;
   onChangeCustomRange?: (startDate: string, endDate: string) => void;
   include90Days?: boolean;
+  align?: 'left' | 'right';
+  presetsMode?: 'full' | 'leads_simple';
   className?: string;
   size?: 'sm' | 'md';
 }
@@ -69,6 +71,8 @@ export function StandardDateRangeDropdown({
   customEndDate = '',
   onChangePreset,
   onChangeCustomRange,
+  align = 'right',
+  presetsMode = 'full',
   className = '',
   size = 'md',
 }: StandardDateRangeDropdownProps) {
@@ -78,7 +82,8 @@ export function StandardDateRangeDropdown({
       from={customStartDate}
       to={customEndDate}
       allowAll={true}
-      align="right"
+      align={align}
+      presetsMode={presetsMode}
       size={size}
       className={className}
       onApply={(next) => {

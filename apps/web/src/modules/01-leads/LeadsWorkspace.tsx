@@ -99,7 +99,6 @@ import { LeadTransferBanners } from './LeadTransferBanners';
 import { useLeadsDerivedAnalytics } from './hooks/useLeadsDerivedAnalytics';
 import { useLeadsSecondaryActions } from './hooks/useLeadsSecondaryActions';
 const LeadDetailModal = dynamic(() => import('./LeadDetailModal').then((m) => m.LeadDetailModal), { ssr: false });
-const LeadSplitTriageView = dynamic(() => import('./LeadSplitTriageView').then((m) => m.LeadSplitTriageView), { ssr: false });
 
 import {
   B2B_HORIZON_OPTIONS,
@@ -203,6 +202,7 @@ export function LeadsWorkspace() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+  const [feedbackTone, setFeedbackTone] = useState<'success' | 'warning'>('success');
 
   const [quickReminderNotes, setQuickReminderNotes] = useState<Record<number, string>>({});
   const [collabNoteDraft, setCollabNoteDraft] = useState('');
@@ -873,6 +873,7 @@ export function LeadsWorkspace() {
         },
       });
       isDetailDirtyRef.current = false;
+      setFeedbackTone('success');
       setFeedbackMsg(
         `Đã lưu cập nhật trực tiếp thông tin hồ sơ ${selectedLead.leadCode} thành công.`,
       );
@@ -923,9 +924,14 @@ export function LeadsWorkspace() {
   const handleReassignSales = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !selectedLead || !reassignTargetId) return;
+    if (!reassignDetail.trim()) {
+      setErrorMsg('Vui lòng nhập lý do chuyển giao Sales.');
+      return;
+    }
     setSubmitting(true);
     setErrorMsg(null);
     try {
+      const reasonText = reassignDetail.trim();
       await apiRequest(`/api/v1/leads/${selectedLead.id}`, {
         method: 'PATCH',
         csrfToken: user.csrfToken,
@@ -933,22 +939,23 @@ export function LeadsWorkspace() {
           action: 'reassign_sales',
           expectedVersion: selectedLead.version,
           toSalesId: Number(reassignTargetId),
-          reasonCategory: reassignCategory,
-          reasonDetail: reassignDetail || null,
+          reasonCategory: 'Lý do khác',
+          reasonDetail: reasonText,
         },
       });
       const targetSalesObj = salesOptions.find((s) => s.id === Number(reassignTargetId));
-      const fullTransferReason = reassignDetail ? `${reassignCategory}: ${reassignDetail}` : reassignCategory;
       isDetailDirtyRef.current = false;
+      setFeedbackTone('success');
       setFeedbackMsg(`Đã chuyển giao Lead ${selectedLead.leadCode} cho ${targetSalesObj?.fullName || 'NVKD mới'} và gửi thông báo CRM.`);
       setLastTransferShare({
         leadId: selectedLead.id,
         leadCode: selectedLead.leadCode,
         targetSalesName: targetSalesObj?.fullName || `NVKD #${reassignTargetId}`,
-        reason: fullTransferReason,
+        reason: reasonText,
         label: selectedLead.projectName || selectedLead.companyName || selectedLead.leadCode,
         copied: false,
       });
+      setReassignDetail('');
       await fetchLeads();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Lỗi chuyển giao Lead.');
@@ -1214,19 +1221,30 @@ export function LeadsWorkspace() {
       )}
 
       {feedbackMsg && (
-        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800 flex items-center justify-between">
+        <div
+          className={`p-3 rounded-xl border text-sm flex items-center justify-between gap-2 ${
+            feedbackTone === 'warning'
+              ? 'bg-amber-50 border-amber-300 text-amber-900 font-medium'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          }`}
+        >
           <span>{feedbackMsg}</span>
           <button
             type="button"
-            onClick={() => setFeedbackMsg(null)}
-            className="text-emerald-700 font-semibold"
+            onClick={() => {
+              setFeedbackMsg(null);
+              setFeedbackTone('success');
+            }}
+            className={`font-semibold shrink-0 ${
+              feedbackTone === 'warning' ? 'text-amber-800' : 'text-emerald-700'
+            }`}
           >
             Đóng
           </button>
         </div>
       )}
 
-      {/* Main Content: Table View vs Kanban View */}
+      {/* Main Content: Table View */}
       {loading ? (
         <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs space-y-3 animate-pulse">
           <div className="h-10 bg-slate-100 rounded-xl w-full" />
@@ -1234,18 +1252,6 @@ export function LeadsWorkspace() {
             <div key={idx} className="h-14 bg-slate-50 rounded-xl w-full border border-slate-100" />
           ))}
         </div>
-      ) : viewMode === 'split' ? (
-        <LeadSplitTriageView
-          leads={displayedLeads}
-          allScopedLeads={leads}
-          user={user}
-          canEditLead={canEditLead}
-          onOpenFullModal={(id) => openLeadDetail(id, 'info')}
-          onOpenLedSpec={(lead) => openLeadDetail(lead.id, 'info')}
-          onRefreshLeads={async () => { await fetchLeads(true); }}
-          onFeedback={setFeedbackMsg}
-          onError={setErrorMsg}
-        />
       ) : (
         <LeadListAndKanbanView
           mode="table"
@@ -1299,6 +1305,7 @@ export function LeadsWorkspace() {
             setLeadDetailTab('info');
           }}
           onCreatedSuccess={async (leadCode, assignedMsg, transferMeta) => {
+            setFeedbackTone('success');
             setFeedbackMsg(`Đã tạo thành công hồ sơ ${leadCode}. ${assignedMsg}`);
             if (transferMeta) {
               setLastTransferShare({ ...transferMeta, copied: false });
@@ -1336,7 +1343,8 @@ export function LeadsWorkspace() {
           onClose={() => setShowImportModal(false)}
           user={user}
           leads={leads}
-          onImported={async (msg) => {
+          onImported={async (msg, tone) => {
+            setFeedbackTone(tone === 'warning' ? 'warning' : 'success');
             setFeedbackMsg(msg);
             await fetchLeads();
           }}
