@@ -1,3 +1,8 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: false,
@@ -9,6 +14,11 @@ const nextConfig = {
     externalDir: true,
     instrumentationHook: true,
     optimizePackageImports: ['lucide-react', '@toantrung/contracts'],
+    outputFileTracingRoot: path.join(__dirname, '../..'),
+    outputFileTracingIncludes: {
+      '/api/**/*': ['../../packages/database/generated/postgres-client/**/*'],
+      '/*': ['../../packages/database/generated/postgres-client/**/*'],
+    },
   },
   async headers() {
     const isProd = process.env.NODE_ENV === 'production';
