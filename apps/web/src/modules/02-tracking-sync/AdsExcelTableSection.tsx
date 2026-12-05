@@ -8,17 +8,21 @@ import {
   ArrowUpDown,
   Calculator,
   ChevronDown,
+  ChevronRight,
   Columns3,
   ExternalLink,
-  Globe,
   MoreHorizontal,
   RotateCcw,
   Search,
 } from 'lucide-react';
 import { UI_VOCABULARY, type M02CampaignRowDto } from '@toantrung/contracts';
 import { useVirtualRows } from '@/core/components/common/VirtualizedExcelGrid';
+import {
+  ActiveColumnFiltersBar,
+  ColumnFilterHeader,
+  useTableColumnFilters,
+} from '@/components/common/TableColumnFilter';
 
-type AdsStatusFilter = 'ENABLED' | 'HAS_COST' | 'ALL';
 type AdsViewMode = 'summary' | 'daily';
 type FormulaOp = '/' | 'pct' | '*' | '+' | '-';
 type FormulaFormat = 'number' | 'vnd' | 'percent';
@@ -164,8 +168,6 @@ export function AdsExcelTableSection({
   adsConnected,
   scopeWebsiteId,
   scopeDateLabel,
-  adsScopeMode,
-  onChangeAdsScopeMode,
   searchTerm,
   canDirectDesign,
   briefSubmittingId,
@@ -176,7 +178,6 @@ export function AdsExcelTableSection({
   controlledViewMode,
   onChangeViewMode,
 }: AdsExcelTableSectionProps) {
-  const [statusFilter, setStatusFilter] = useState<AdsStatusFilter>('ENABLED');
   const [localSearch, setLocalSearch] = useState<string>('');
   const [internalViewMode, setInternalViewMode] = useState<AdsViewMode>('summary');
   const viewMode: AdsViewMode = controlledViewMode ?? internalViewMode;
@@ -184,6 +185,7 @@ export function AdsExcelTableSection({
     setInternalViewMode(next);
     onChangeViewMode?.(next);
   };
+  const [expandedDates, setExpandedDates] = useState<Set<string>>(() => new Set());
 
   const [visibleCols, setVisibleCols] = useState<StandardColKey[]>(() => {
     if (typeof window === 'undefined') return DEFAULT_VISIBLE_COLS;
@@ -235,26 +237,10 @@ export function AdsExcelTableSection({
     );
   };
 
-  const enabledCount = useMemo(
-    () => campaigns.filter((c) => c.status === 'ENABLED').length,
-    [campaigns],
-  );
-  const withCostCount = useMemo(
-    () => campaigns.filter((c) => c.cost > 0 || c.clicks > 0).length,
-    [campaigns],
-  );
-
-  const effectiveStatusFilter: AdsStatusFilter =
-    statusFilter === 'ENABLED' && enabledCount === 0 && campaigns.length > 0
-      ? 'HAS_COST'
-      : statusFilter;
-
   const filteredCampaigns = useMemo(() => {
     const localQ = localSearch.trim().toLowerCase();
     const globalQ = searchTerm.trim().toLowerCase();
     return campaigns.filter((c) => {
-      if (effectiveStatusFilter === 'ENABLED' && c.status !== 'ENABLED') return false;
-      if (effectiveStatusFilter === 'HAS_COST' && c.cost <= 0 && c.clicks <= 0) return false;
       if (globalQ || localQ) {
         const hay = [
           c.campaignName,
@@ -269,7 +255,7 @@ export function AdsExcelTableSection({
       }
       return true;
     });
-  }, [campaigns, effectiveStatusFilter, searchTerm, localSearch]);
+  }, [campaigns, searchTerm, localSearch]);
 
   const displayRows = useMemo<TableDisplayRow[]>(() => {
     const sortList = (list: TableDisplayRow[]): TableDisplayRow[] => {
@@ -438,24 +424,128 @@ export function AdsExcelTableSection({
     return 'cursor-cell hover:bg-blue-50/60';
   };
 
+  const showActionsCol = viewMode !== 'daily' && isVisible('actions');
+
   const excelColLetters = useMemo(() => {
     const count =
       1 +
       (viewMode === 'daily' ? 1 : 0) +
-      STANDARD_COLUMN_META.filter((m) => isVisible(m.key)).length;
+      STANDARD_COLUMN_META.filter((m) => (m.key === 'actions' ? showActionsCol : isVisible(m.key))).length;
     return Array.from({ length: count }, (_, idx) => getExcelColLetter(idx));
-  }, [viewMode, visibleCols]);
+  }, [viewMode, visibleCols, showActionsCol]);
 
   const colSpanCount = 1 + excelColLetters.length;
+  const adsColAccessors = useMemo<Record<string, (row: TableDisplayRow) => string>>(
+    () => ({
+      date: (r) => r.date || 'Kỳ lọc',
+      link: (r) =>
+        r.campaign.finalUrls?.[0] || r.campaign.primaryDestinationUrl || 'Chưa gắn link đích',
+      website: (r) => r.campaign.targetWebsiteDomain || 'Đa website',
+    }),
+    [],
+  );
+  const adsColFilter = useTableColumnFilters(displayRows, adsColAccessors);
+
+  const dailyGroups = useMemo(() => {
+    if (viewMode !== 'daily') return [];
+    const map = new Map<
+      string,
+      {
+        date: string;
+        rows: TableDisplayRow[];
+        cost: number;
+        impressions: number;
+        clicks: number;
+        conversions: number;
+      }
+    >();
+    for (const r of adsColFilter.filteredRows) {
+      const dateKey = r.date || 'Kỳ lọc';
+      const existing = map.get(dateKey) || {
+        date: dateKey,
+        rows: [],
+        cost: 0,
+        impressions: 0,
+        clicks: 0,
+        conversions: 0,
+      };
+      existing.rows.push(r);
+      existing.cost += r.cost;
+      existing.impressions += r.impressions;
+      existing.clicks += r.clicks;
+      existing.conversions += r.conversions;
+      map.set(dateKey, existing);
+    }
+    const groups = Array.from(map.values()).map((g) => ({
+      ...g,
+      ctrPct: g.impressions > 0 ? Number(((g.clicks / g.impressions) * 100).toFixed(2)) : null,
+      avgCpc: g.clicks > 0 ? Number((g.cost / g.clicks).toFixed(0)) : null,
+      costPerConversion: g.conversions > 0 ? Number((g.cost / g.conversions).toFixed(0)) : null,
+      validAttributedLeadCount: null as number | null,
+      costPerValidLead: null as number | null,
+    }));
+    if (sortCol === 'date') {
+      const factor = sortDir === 'ascending' ? 1 : -1;
+      groups.sort((a, b) => factor * textCollator.compare(a.date, b.date));
+    } else if (sortCol && sortCol !== 'campaignName') {
+      const factor = sortDir === 'ascending' ? 1 : -1;
+      groups.sort((a, b) => {
+        const va = a[sortCol as MetricColKey];
+        const vb = b[sortCol as MetricColKey];
+        const na = va === null || va === undefined ? -Infinity : Number(va);
+        const nb = vb === null || vb === undefined ? -Infinity : Number(vb);
+        return factor * (na - nb);
+      });
+    } else {
+      groups.sort((a, b) => b.date.localeCompare(a.date));
+    }
+    return groups;
+  }, [viewMode, adsColFilter.filteredRows, sortCol, sortDir, textCollator]);
+
+  const toggleDateExpand = (dateKey: string) => {
+    setExpandedDates((prev) => {
+      const next = new Set(prev);
+      if (next.has(dateKey)) next.delete(dateKey);
+      else next.add(dateKey);
+      return next;
+    });
+  };
+
+  const getDailyGroupMetric = (
+    group: (typeof dailyGroups)[number],
+    key: MetricColKey,
+  ): number | null => {
+    switch (key) {
+      case 'cost':
+        return group.cost;
+      case 'impressions':
+        return group.impressions;
+      case 'clicks':
+        return group.clicks;
+      case 'ctrPct':
+        return group.ctrPct;
+      case 'avgCpc':
+        return group.avgCpc;
+      case 'conversions':
+        return group.conversions;
+      case 'costPerConversion':
+        return group.costPerConversion;
+      case 'validAttributedLeadCount':
+        return group.validAttributedLeadCount;
+      case 'costPerValidLead':
+        return group.costPerValidLead;
+    }
+  };
+
   const virtualGrid = useVirtualRows({
-    totalCount: displayRows.length,
+    totalCount: adsColFilter.filteredRows.length,
     rowHeight: 46,
     overscan: 14,
     enabledThreshold: 60,
   });
   const visibleDisplayRows = virtualGrid.isVirtualized
-    ? displayRows.slice(virtualGrid.startIndex, virtualGrid.endIndex)
-    : displayRows;
+    ? adsColFilter.filteredRows.slice(virtualGrid.startIndex, virtualGrid.endIndex)
+    : adsColFilter.filteredRows;
 
   return (
     <section
@@ -485,65 +575,6 @@ export function AdsExcelTableSection({
               className="h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-[11px] text-slate-800 placeholder:text-slate-400 w-44 sm:w-52 focus:outline-none focus:border-[#1E3A8A]"
             />
           </div>
-          <div
-            role="group"
-            aria-label="Phạm vi website phần Quảng cáo"
-            className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200/80 text-[11px]"
-          >
-            <button
-              type="button"
-              onClick={() => onChangeAdsScopeMode('all')}
-              className={`px-2.5 py-1 rounded-md font-semibold transition inline-flex items-center gap-1 ${
-                adsScopeMode === 'all' || scopeWebsiteId === 'all'
-                  ? 'bg-[#0F275C] text-white shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Globe className="w-3 h-3" />
-              <span>Tất cả web</span>
-            </button>
-            <button
-              type="button"
-              disabled={scopeWebsiteId === 'all'}
-              onClick={() => onChangeAdsScopeMode('website')}
-              title={
-                scopeWebsiteId === 'all'
-                  ? 'Chọn 1 website cụ thể ở thanh trên để lọc riêng từng web'
-                  : `Chỉ xem chiến dịch của ${scopeWebsiteId}`
-              }
-              className={`px-2.5 py-1 rounded-md font-semibold transition disabled:opacity-45 ${
-                adsScopeMode === 'website' && scopeWebsiteId !== 'all'
-                  ? 'bg-[#0F275C] text-white shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Chỉ web đang chọn
-            </button>
-          </div>
-
-          <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200/80 text-[11px]">
-            {(
-              [
-                { id: 'ENABLED', label: `Đang chạy (${enabledCount})` },
-                { id: 'HAS_COST', label: `Có phát sinh (${withCostCount})` },
-                { id: 'ALL', label: `Tất cả (${campaigns.length})` },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setStatusFilter(opt.id)}
-                className={`px-2.5 py-1 rounded-md font-semibold transition ${
-                  statusFilter === opt.id
-                    ? 'bg-white text-[#0F275C] shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
           <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200/80 text-[11px]">
             <button
               type="button"
@@ -564,6 +595,32 @@ export function AdsExcelTableSection({
               Theo từng ngày
             </button>
           </div>
+
+          {viewMode === 'daily' && dailyGroups.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                if (expandedDates.size >= dailyGroups.length) {
+                  setExpandedDates(new Set());
+                } else {
+                  setExpandedDates(new Set(dailyGroups.map((g) => g.date)));
+                }
+              }}
+              className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 transition"
+            >
+              {expandedDates.size >= dailyGroups.length ? (
+                <>
+                  <ChevronDown className="w-3.5 h-3.5 text-[#1E3A8A]" />
+                  <span>Thu gọn ngày</span>
+                </>
+              ) : (
+                <>
+                  <ChevronRight className="w-3.5 h-3.5 text-[#1E3A8A]" />
+                  <span>Mở tất cả ngày</span>
+                </>
+              )}
+            </button>
+          )}
 
           {/* Nút Tính Nhanh đồng bộ toàn hệ thống */}
           <button
@@ -615,7 +672,9 @@ export function AdsExcelTableSection({
                     </button>
                   </div>
                   <div className="max-h-60 overflow-y-auto space-y-1">
-                    {STANDARD_COLUMN_META.map((col) => (
+                    {STANDARD_COLUMN_META.filter(
+                      (col) => !(viewMode === 'daily' && col.key === 'actions'),
+                    ).map((col) => (
                       <label
                         key={col.key}
                         className="flex items-center gap-2 py-1 px-1.5 rounded-md hover:bg-slate-50 cursor-pointer"
@@ -759,6 +818,17 @@ export function AdsExcelTableSection({
         {sortAnnouncement}
       </div>
 
+      <ActiveColumnFiltersBar
+        filters={adsColFilter.filters}
+        labels={{
+          date: 'Ngày',
+          link: 'Link đích',
+          website: 'Website nguồn',
+        }}
+        onClearOne={(k) => adsColFilter.setColumnFilter(k, null)}
+        onClearAll={adsColFilter.clearAllFilters}
+      />
+
       {/* Bảng dữ liệu chính — mặc định luôn bật lưới A-Z rõ nét, hỗ trợ ảo hóa 10,000+ dòng 60 FPS */}
       <div
         ref={virtualGrid.containerRef}
@@ -804,37 +874,35 @@ export function AdsExcelTableSection({
                   </button>
                 </th>
               )}
-              <th
-                scope="col"
-                aria-sort={sortCol === 'campaignName' ? sortDir : undefined}
-                className="p-0 font-semibold"
-              >
-                <button
-                  type="button"
-                  onClick={() => toggleSort('campaignName', 'Tên chiến dịch')}
-                  className="w-full min-h-9 py-2 px-4 inline-flex items-center gap-1 hover:bg-slate-200/70 focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
-                >
-                  <span>Tên chiến dịch</span>
-                  {sortCol === 'campaignName' ? (
-                    sortDir === 'ascending' ? <ArrowUp aria-hidden="true" className="w-3 h-3" /> : <ArrowDown aria-hidden="true" className="w-3 h-3" />
-                  ) : (
-                    <ArrowUpDown aria-hidden="true" className="w-3 h-3 opacity-40" />
-                  )}
-                </button>
+              <th scope="col" className="py-2 px-4 font-semibold">
+                <span>Tên chiến dịch</span>
               </th>
               {isVisible('link') && (
-                <th scope="col" className="py-2.5 px-3 font-semibold">
-                  Link đích chiến dịch
+                <th scope="col" className="py-2 px-3 font-semibold">
+                  <ColumnFilterHeader
+                    colKey="link"
+                    label="Link đích chiến dịch"
+                    popoverWidthClass="w-[340px] sm:w-[420px]"
+                    filters={adsColFilter.filters}
+                    options={adsColFilter.getUniqueOptions('link')}
+                    onChangeFilter={adsColFilter.setColumnFilter}
+                  />
                 </th>
               )}
               {isVisible('website') && (
-                <th scope="col" className="py-2.5 px-3 font-semibold">
-                  Website nguồn
+                <th scope="col" className="py-2 px-3 font-semibold">
+                  <ColumnFilterHeader
+                    colKey="website"
+                    label="Website nguồn"
+                    filters={adsColFilter.filters}
+                    options={adsColFilter.getUniqueOptions('website')}
+                    onChangeFilter={adsColFilter.setColumnFilter}
+                  />
                 </th>
               )}
               {isVisible('status') && (
-                <th scope="col" className="py-2.5 px-3 font-semibold">
-                  Trạng thái
+                <th scope="col" className="py-2 px-3 font-semibold">
+                  <span>Trạng thái</span>
                 </th>
               )}
               {METRIC_FIELDS.filter((mf) => isVisible(mf.key)).map((mf) => (
@@ -858,7 +926,7 @@ export function AdsExcelTableSection({
                   </button>
                 </th>
               ))}
-              {isVisible('actions') && (
+              {showActionsCol && (
                 <th scope="col" className="py-2.5 px-4 font-semibold text-right">
                   Thao tác
                 </th>
@@ -871,12 +939,208 @@ export function AdsExcelTableSection({
               <tr>
                 <td colSpan={colSpanCount} className="py-10 px-4 text-center text-slate-500">
                   {adsConnected
-                    ? effectiveStatusFilter === 'ENABLED'
-                      ? 'Không có chiến dịch đang chạy phát sinh số liệu trong phạm vi chọn.'
-                      : 'Chưa có chiến dịch phát sinh số liệu trong phạm vi đang chọn.'
+                    ? 'Chưa có chiến dịch phát sinh số liệu trong phạm vi đang chọn.'
                     : 'Chưa kết nối tài khoản Google Ads API — hệ thống không tạo chiến dịch hoặc chi phí mẫu.'}
                 </td>
               </tr>
+            ) : viewMode === 'daily' ? (
+              dailyGroups.length === 0 ? (
+                <tr>
+                  <td colSpan={colSpanCount} className="py-8 px-4 text-center text-slate-500">
+                    Không có ngày nào khớp bộ lọc đang chọn.
+                  </td>
+                </tr>
+              ) : (
+                dailyGroups.map((group, gIdx) => {
+                  const isExpanded = expandedDates.has(group.date);
+                  return (
+                    <React.Fragment key={`daily-grp-${group.date}`}>
+                      <tr
+                        onClick={() => {
+                          if (!calcActive) toggleDateExpand(group.date);
+                        }}
+                        className={`transition-colors cursor-pointer ${
+                          isExpanded
+                            ? 'bg-blue-50/70 hover:bg-blue-100/60'
+                            : 'bg-white hover:bg-slate-50'
+                        }`}
+                      >
+                        <td className="py-2.5 px-2 text-center font-mono text-[11px] text-slate-500 bg-slate-50/90 w-10 select-none">
+                          <button
+                            type="button"
+                            aria-expanded={isExpanded}
+                            aria-label={isExpanded ? `Thu gọn ngày ${group.date}` : `Mở chi tiết ngày ${group.date}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleDateExpand(group.date);
+                            }}
+                            className="w-6 h-6 rounded hover:bg-blue-100 inline-grid place-items-center text-[#1E3A8A]"
+                          >
+                            {isExpanded ? (
+                              <ChevronDown className="w-3.5 h-3.5" />
+                            ) : (
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </td>
+                        <td
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleDateExpand(group.date);
+                          }}
+                          className="py-2.5 px-3 font-mono font-bold text-[#0F275C] whitespace-nowrap tabular-nums"
+                        >
+                          {group.date}
+                        </td>
+                        <th
+                          scope="row"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleDateExpand(group.date);
+                          }}
+                          className="py-2.5 px-4 font-semibold text-slate-900 min-w-[200px]"
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-[#1E3A8A] text-[11px] font-bold">
+                              {group.rows.length} chiến dịch
+                            </span>
+                            <span className="text-[11px] font-normal text-slate-500">
+                              {isExpanded ? 'Nhấn để thu gọn' : `Ngày #${gIdx + 1} · Nhấn để sổ chi tiết`}
+                            </span>
+                          </div>
+                        </th>
+                        {isVisible('link') && <td className="py-2.5 px-3 text-slate-400">—</td>}
+                        {isVisible('website') && <td className="py-2.5 px-3 text-slate-400">—</td>}
+                        {isVisible('status') && <td className="py-2.5 px-3 text-slate-400">—</td>}
+                        {METRIC_FIELDS.filter((mf) => isVisible(mf.key)).map((mf) => {
+                          const val = getDailyGroupMetric(group, mf.key);
+                          const grpRowId = `__DAY_${group.date}`;
+                          return (
+                            <td
+                              key={`${grpRowId}-${mf.key}`}
+                              onClick={(e) => {
+                                if (calcActive) {
+                                  e.stopPropagation();
+                                  handleCellPick(grpRowId, `Ngày ${group.date}`, mf.key, mf.shortLabel, val);
+                                }
+                              }}
+                              className={`py-2.5 px-3 text-right font-bold tabular-nums whitespace-nowrap ${
+                                mf.key === 'cost' ? 'text-[#0F275C]' : 'text-slate-800'
+                              } ${cellHighlightClass(grpRowId, mf.key)}`}
+                            >
+                              {val === null
+                                ? '—'
+                                : mf.format === 'vnd'
+                                  ? `${Math.round(val).toLocaleString('vi-VN')} ₫`
+                                  : mf.format === 'percent'
+                                    ? `${val}%`
+                                    : Number.isInteger(val)
+                                      ? val.toLocaleString('vi-VN')
+                                      : val.toFixed(2)}
+                            </td>
+                          );
+                        })}
+                      </tr>
+
+                      {isExpanded &&
+                        group.rows.map((row, subIdx) => {
+                          const c = row.campaign;
+                          const rowLabel = `${c.campaignName} (${row.date})`;
+                          const realUrls = c.finalUrls || [];
+                          const displayUrl = realUrls[0] || c.primaryDestinationUrl || null;
+                          const isDomainFallback =
+                            realUrls.length === 0 && Boolean(c.targetWebsiteDomain);
+
+                          return (
+                            <tr
+                              key={row.rowId}
+                              className="bg-slate-50/70 hover:bg-blue-50/40 transition-colors"
+                            >
+                              <td className="py-2 px-2 text-center font-mono text-[10px] text-slate-400 w-10 select-none tabular-nums">
+                                ↳ {subIdx + 1}
+                              </td>
+                              <td className="py-2 px-3 pl-5 font-mono text-[11px] text-slate-500 whitespace-nowrap tabular-nums">
+                                {row.date}
+                              </td>
+                              <th scope="row" className="py-2 px-4 pl-6 font-medium text-slate-800 min-w-[200px]">
+                                <div>{c.campaignName}</div>
+                                {c.attributionNote && (
+                                  <div className="text-[11px] font-normal text-slate-500 mt-0.5">
+                                    {c.attributionNote}
+                                  </div>
+                                )}
+                              </th>
+                              {isVisible('link') && (
+                                <td className="py-2 px-3 max-w-[260px]">
+                                  {displayUrl ? (
+                                    <a
+                                      href={displayUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      title={displayUrl}
+                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-mono max-w-[235px] truncate ${
+                                        isDomainFallback
+                                          ? 'bg-slate-50 border-slate-200 text-slate-600'
+                                          : 'bg-blue-50/80 border-blue-200 text-[#1E3A8A]'
+                                      }`}
+                                    >
+                                      <span className="truncate">{formatCompactUrl(displayUrl)}</span>
+                                      <ExternalLink className="w-3 h-3 shrink-0" />
+                                    </a>
+                                  ) : (
+                                    <span className="text-[11px] text-slate-400">Chưa gắn link đích</span>
+                                  )}
+                                </td>
+                              )}
+                              {isVisible('website') && (
+                                <td className="py-2 px-3 text-slate-600 font-mono text-[11px] whitespace-nowrap">
+                                  {c.targetWebsiteDomain || 'Đa website'}
+                                </td>
+                              )}
+                              {isVisible('status') && (
+                                <td className="py-2 px-3 whitespace-nowrap">
+                                  <span
+                                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                                      c.status === 'ENABLED'
+                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                        : 'bg-slate-100 text-slate-600'
+                                    }`}
+                                  >
+                                    {c.status === 'ENABLED' ? 'Đang chạy' : 'Tạm dừng'}
+                                  </span>
+                                </td>
+                              )}
+                              {METRIC_FIELDS.filter((mf) => isVisible(mf.key)).map((mf) => {
+                                const val = getRowMetric(row, mf.key);
+                                return (
+                                  <td
+                                    key={mf.key}
+                                    onClick={() =>
+                                      handleCellPick(row.rowId, rowLabel, mf.key, mf.shortLabel, val)
+                                    }
+                                    className={`py-2 px-3 text-right tabular-nums whitespace-nowrap ${
+                                      mf.key === 'cost' ? 'font-semibold text-slate-900' : 'text-slate-700'
+                                    } ${cellHighlightClass(row.rowId, mf.key)}`}
+                                  >
+                                    {val === null
+                                      ? '—'
+                                      : mf.format === 'vnd'
+                                        ? `${Math.round(val).toLocaleString('vi-VN')} ₫`
+                                        : mf.format === 'percent'
+                                          ? `${val}%`
+                                          : Number.isInteger(val)
+                                            ? val.toLocaleString('vi-VN')
+                                            : val.toFixed(2)}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          );
+                        })}
+                    </React.Fragment>
+                  );
+                })
+              )
             ) : (
               <>
                 {virtualGrid.topSpacerHeight > 0 && (
@@ -890,7 +1154,7 @@ export function AdsExcelTableSection({
                 {visibleDisplayRows.map((row, sliceIdx) => {
                   const rowIdx = virtualGrid.startIndex + sliceIdx;
                   const c = row.campaign;
-                const rowLabel = viewMode === 'daily' ? `${c.campaignName} (${row.date})` : c.campaignName;
+                const rowLabel = c.campaignName;
                 const realUrls = c.finalUrls || [];
                 const displayUrl = realUrls[0] || c.primaryDestinationUrl || null;
                 const isDomainFallback = realUrls.length === 0 && Boolean(c.targetWebsiteDomain);
@@ -900,11 +1164,6 @@ export function AdsExcelTableSection({
                     <td className="py-2.5 px-2 text-center font-mono text-[11px] text-slate-400 bg-slate-50/80 w-10 select-none tabular-nums">
                       {rowIdx + 1}
                     </td>
-                    {viewMode === 'daily' && (
-                      <td className="py-2.5 px-3 font-mono text-slate-600 whitespace-nowrap tabular-nums">
-                        {row.date}
-                      </td>
-                    )}
                     <th scope="row" className="py-2.5 px-4 font-semibold text-slate-900 min-w-[190px]">
                       <div className="flex items-center gap-1.5">
                         <span>{c.campaignName}</span>
@@ -987,7 +1246,7 @@ export function AdsExcelTableSection({
                       );
                     })}
 
-                    {isVisible('actions') && (
+                    {showActionsCol && (
                       <td className="py-2 px-2.5 text-center whitespace-nowrap relative">
                         <button
                           type="button"
@@ -1104,7 +1363,7 @@ export function AdsExcelTableSection({
                     </td>
                   );
                 })}
-                {isVisible('actions') && <td className="py-2.5 px-4" />}
+                {showActionsCol && <td className="py-2.5 px-4" />}
               </tr>
             </tfoot>
           )}

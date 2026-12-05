@@ -546,7 +546,7 @@ export function GoogleAdsDateRangePicker({
             } font-semibold inline-flex items-center gap-2 text-slate-800 rounded-xl`}
           >
             <Calendar className="w-3.5 h-3.5 text-[#1E3A8A] shrink-0" />
-            <span className="truncate max-w-[260px]">{buttonLabel}</span>
+            <span className="whitespace-nowrap">{buttonLabel}</span>
             <ChevronDown
               className={`w-3.5 h-3.5 text-slate-400 transition-transform ${open ? 'rotate-180 text-[#1E3A8A]' : ''}`}
             />

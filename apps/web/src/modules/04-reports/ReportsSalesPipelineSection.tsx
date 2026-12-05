@@ -4,6 +4,11 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Clock, Search } from 'lucide-react';
 import type { M04ResultsReportDto } from '@toantrung/contracts';
+import {
+  ActiveColumnFiltersBar,
+  ColumnFilterHeader,
+  useTableColumnFilters,
+} from '@/components/common/TableColumnFilter';
 
 export interface ReportsSalesPipelineSectionProps {
   data: M04ResultsReportDto;
@@ -41,7 +46,7 @@ export function ReportsSalesPipelineSection({
   const [salesQuery, setSalesQuery] = useState('');
   const [pendingQuery, setPendingQuery] = useState('');
 
-  const filteredSales = useMemo(() => {
+  const filteredSalesBase = useMemo(() => {
     const q = salesQuery.trim().toLowerCase();
     if (!q) return sortedSales;
     return sortedSales.filter(
@@ -51,8 +56,13 @@ export function ReportsSalesPipelineSection({
     );
   }, [sortedSales, salesQuery]);
 
+  const salesColFilter = useTableColumnFilters(filteredSalesBase, {
+    assignedSalesName: (s) => s.salesName,
+  });
+  const filteredSales = salesColFilter.filteredRows;
+
   const pendingLeadRows = data.tables.pendingActionLeads.rows;
-  const filteredPendingRows = useMemo(() => {
+  const filteredPendingBase = useMemo(() => {
     const q = pendingQuery.trim().toLowerCase();
     if (!q) return pendingLeadRows;
     return pendingLeadRows.filter((p) =>
@@ -62,6 +72,14 @@ export function ReportsSalesPipelineSection({
         .includes(q),
     );
   }, [pendingLeadRows, pendingQuery]);
+
+  const pendingColFilter = useTableColumnFilters(filteredPendingBase, {
+    leadCode: (p) => p.leadCode,
+    customerLabel: (p) => p.customerLabel,
+    assignedSalesName: (p) => p.assignedSalesName,
+    website: (p) => p.website,
+  });
+  const filteredPendingRows = pendingColFilter.filteredRows;
 
   return (
     <div className="space-y-4">
@@ -130,7 +148,15 @@ export function ReportsSalesPipelineSection({
           <table className="w-full text-xs text-left tabular-nums">
             <thead className="bg-slate-50 text-slate-600 uppercase border-b border-slate-200">
               <tr>
-                <th className="px-4 py-2.5">Sales phụ trách</th>
+                <th className="px-4 py-2.5">
+                  <ColumnFilterHeader
+                    colKey="assignedSalesName"
+                    label="Sales phụ trách"
+                    filters={salesColFilter.filters}
+                    options={salesColFilter.getUniqueOptions('assignedSalesName')}
+                    onChangeFilter={salesColFilter.setColumnFilter}
+                  />
+                </th>
                 <th
                   className="px-3 py-2.5 text-right"
                   aria-sort={getAriaSort('leadCount', salesSortCol, salesSortDir)}
@@ -282,13 +308,56 @@ export function ReportsSalesPipelineSection({
           </div>
         </div>
         <div className="overflow-x-auto">
+          <ActiveColumnFiltersBar
+            filters={pendingColFilter.filters}
+            labels={{
+              leadCode: 'Mã Lead',
+              customerLabel: 'Khách hàng / Dự án',
+              assignedSalesName: 'Sales',
+              website: 'Website',
+            }}
+            onClearOne={(k) => pendingColFilter.setColumnFilter(k, null)}
+            onClearAll={pendingColFilter.clearAllFilters}
+          />
           <table className="w-full text-xs text-left tabular-nums">
             <thead className="bg-slate-50 text-slate-600 uppercase border-b border-slate-200">
               <tr>
-                <th className="px-4 py-2.5">Mã Lead</th>
-                <th className="px-3 py-2.5">Khách hàng / Dự án</th>
-                <th className="px-3 py-2.5">Sales</th>
-                <th className="px-3 py-2.5">Website</th>
+                <th className="px-4 py-2.5">
+                  <ColumnFilterHeader
+                    colKey="leadCode"
+                    label="Mã Lead"
+                    filters={pendingColFilter.filters}
+                    options={pendingColFilter.getUniqueOptions('leadCode')}
+                    onChangeFilter={pendingColFilter.setColumnFilter}
+                  />
+                </th>
+                <th className="px-3 py-2.5">
+                  <ColumnFilterHeader
+                    colKey="customerLabel"
+                    label="Khách hàng / Dự án"
+                    filters={pendingColFilter.filters}
+                    options={pendingColFilter.getUniqueOptions('customerLabel')}
+                    onChangeFilter={pendingColFilter.setColumnFilter}
+                  />
+                </th>
+                <th className="px-3 py-2.5">
+                  <ColumnFilterHeader
+                    colKey="assignedSalesName"
+                    label="Sales"
+                    filters={pendingColFilter.filters}
+                    options={pendingColFilter.getUniqueOptions('assignedSalesName')}
+                    onChangeFilter={pendingColFilter.setColumnFilter}
+                  />
+                </th>
+                <th className="px-3 py-2.5">
+                  <ColumnFilterHeader
+                    colKey="website"
+                    label="Website"
+                    filters={pendingColFilter.filters}
+                    options={pendingColFilter.getUniqueOptions('website')}
+                    onChangeFilter={pendingColFilter.setColumnFilter}
+                  />
+                </th>
                 <th className="px-4 py-2.5 text-right">Đã chờ</th>
               </tr>
             </thead>

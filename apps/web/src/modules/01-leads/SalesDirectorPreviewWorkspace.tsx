@@ -15,6 +15,11 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '@/core/http/client';
 import { useSession } from '@/core/session/SessionContext';
+import {
+  ActiveColumnFiltersBar,
+  ColumnFilterHeader,
+  useTableColumnFilters,
+} from '@/components/common/TableColumnFilter';
 
 type SalesPresetKey = 'TODAY' | 'YESTERDAY' | '7D' | 'CUSTOM';
 type ActionBucketKey = 'pendingReceive' | 'overdueFollowUp' | 'quoteOverdue7d' | null;
@@ -163,6 +168,19 @@ export function SalesDirectorPreviewWorkspace() {
     if (!data || !selectedSalesId) return null;
     return data.bySalesSummary.find((s) => s.salesId === selectedSalesId) || null;
   }, [data, selectedSalesId]);
+
+  const salesColAccessors = useMemo<Record<string, (r: SalesSummaryRowDto) => string | number>>(
+    () => ({
+      salesName: (r) => r.salesName,
+      assignedInPeriod: (r) => r.assignedInPeriod,
+      receivedInPeriod: (r) => r.receivedInPeriod,
+      quotesSentInPeriod: (r) => r.quotesSentInPeriod,
+      currentOverdueCount: (r) => r.currentOverdueCount,
+      lastActivity: (r) => r.lastBusinessActivityLabel || 'Chưa ghi nhận hoạt động trong CRM',
+    }),
+    [],
+  );
+  const salesColFilter = useTableColumnFilters(data?.bySalesSummary || [], salesColAccessors);
 
   return (
     <div className="space-y-5 max-w-6xl mx-auto">
@@ -499,40 +517,94 @@ export function SalesDirectorPreviewWorkspace() {
           </span>
         </div>
 
+        <ActiveColumnFiltersBar
+          filters={salesColFilter.filters}
+          labels={{
+            salesName: 'Nhân viên',
+            assignedInPeriod: 'Lead được giao',
+            receivedInPeriod: 'Đã tiếp nhận',
+            quotesSentInPeriod: 'Báo giá đã gửi',
+            currentOverdueCount: 'Việc quá hạn',
+            lastActivity: 'Hoạt động gần nhất',
+          }}
+          onClearOne={(k) => salesColFilter.setColumnFilter(k, null)}
+          onClearAll={salesColFilter.clearAllFilters}
+        />
+
         <div className="rounded-xl border border-slate-200/80 bg-white overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-600">
                 <tr>
-                  <th scope="col" className="py-3 px-4 min-w-[180px]">
-                    Nhân viên kinh doanh
+                  <th scope="col" className="py-2.5 px-4 min-w-[180px]">
+                    <ColumnFilterHeader
+                      colKey="salesName"
+                      label="Nhân viên kinh doanh"
+                      filters={salesColFilter.filters}
+                      options={salesColFilter.getUniqueOptions('salesName')}
+                      onChangeFilter={salesColFilter.setColumnFilter}
+                    />
                   </th>
-                  <th scope="col" className="py-3 px-3 text-right whitespace-nowrap">
-                    Lead được giao (trong kỳ)
+                  <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">
+                    <ColumnFilterHeader
+                      colKey="assignedInPeriod"
+                      label="Lead được giao (trong kỳ)"
+                      align="right"
+                      filters={salesColFilter.filters}
+                      options={salesColFilter.getUniqueOptions('assignedInPeriod')}
+                      onChangeFilter={salesColFilter.setColumnFilter}
+                    />
                   </th>
-                  <th scope="col" className="py-3 px-3 text-right whitespace-nowrap">
-                    Đã tiếp nhận (trong kỳ)
+                  <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">
+                    <ColumnFilterHeader
+                      colKey="receivedInPeriod"
+                      label="Đã tiếp nhận (trong kỳ)"
+                      align="right"
+                      filters={salesColFilter.filters}
+                      options={salesColFilter.getUniqueOptions('receivedInPeriod')}
+                      onChangeFilter={salesColFilter.setColumnFilter}
+                    />
                   </th>
-                  <th scope="col" className="py-3 px-3 text-right whitespace-nowrap">
-                    Báo giá đã gửi (trong kỳ)
+                  <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">
+                    <ColumnFilterHeader
+                      colKey="quotesSentInPeriod"
+                      label="Báo giá đã gửi (trong kỳ)"
+                      align="right"
+                      filters={salesColFilter.filters}
+                      options={salesColFilter.getUniqueOptions('quotesSentInPeriod')}
+                      onChangeFilter={salesColFilter.setColumnFilter}
+                    />
                   </th>
-                  <th scope="col" className="py-3 px-3 text-right whitespace-nowrap">
-                    Việc quá hạn (hiện tại)
+                  <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">
+                    <ColumnFilterHeader
+                      colKey="currentOverdueCount"
+                      label="Việc quá hạn (hiện tại)"
+                      align="right"
+                      filters={salesColFilter.filters}
+                      options={salesColFilter.getUniqueOptions('currentOverdueCount')}
+                      onChangeFilter={salesColFilter.setColumnFilter}
+                    />
                   </th>
-                  <th scope="col" className="py-3 px-4 min-w-[230px]">
-                    Hoạt động nghiệp vụ gần nhất
+                  <th scope="col" className="py-2.5 px-4 min-w-[230px]">
+                    <ColumnFilterHeader
+                      colKey="lastActivity"
+                      label="Hoạt động nghiệp vụ gần nhất"
+                      filters={salesColFilter.filters}
+                      options={salesColFilter.getUniqueOptions('lastActivity')}
+                      onChangeFilter={salesColFilter.setColumnFilter}
+                    />
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
-                {(data?.bySalesSummary || []).length === 0 ? (
+                {salesColFilter.filteredRows.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-10 px-4 text-center text-xs text-slate-500">
                       Không có dữ liệu nhân viên trong phạm vi lọc.
                     </td>
                   </tr>
                 ) : (
-                  (data?.bySalesSummary || []).map((row) => {
+                  salesColFilter.filteredRows.map((row) => {
                     const isSelected = selectedSalesId === row.salesId;
                     return (
                       <tr

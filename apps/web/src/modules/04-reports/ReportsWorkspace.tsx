@@ -81,6 +81,18 @@ const ReportDocComposer = dynamic(
   },
 );
 
+const MonthlyLeadExecutiveReport = dynamic(
+  () => import('./MonthlyLeadExecutiveReport').then((m) => m.MonthlyLeadExecutiveReport),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="rounded-[14px] border border-slate-200 bg-white p-6 text-xs text-slate-500">
+        Đang tải mẫu báo cáo khách hàng theo tháng...
+      </div>
+    ),
+  },
+);
+
 const SharedTeamFilesPanel = dynamic(
   () => import('./SharedTeamFilesPanel').then((m) => m.SharedTeamFilesPanel),
   {
@@ -225,6 +237,9 @@ export function ReportsWorkspace() {
   const [importModalOpen, setImportModalOpen] = useState<boolean>(false);
   const [importBatchesCount, setImportBatchesCount] = useState<number>(0);
   const [rightCardMode, setRightCardMode] = useState<'channel' | 'pipeline'>('channel');
+  const [composerTemplate, setComposerTemplate] = useState<'monthly_lead' | 'executive_doc'>(
+    'monthly_lead',
+  );
 
   // Công cụ chia nhanh chỉ số A ÷ B kiểu Excel trong Đối chiếu nguồn
   const [ratioCalcOpen, setRatioCalcOpen] = useState(false);
@@ -1092,23 +1107,73 @@ export function ReportsWorkspace() {
           {activeSection === 'shared_files' ? (
             <SharedTeamFilesPanel />
           ) : activeSection === 'composer' && canExport ? (
-            legacyData ? (
-              <ReportDocComposer
-                user={user}
-                data={legacyData}
-                scope={{
-                  websiteId: scope.websiteId || 'all',
-                  preset: scope.preset || '7D',
-                  from: scope.from,
-                  to: scope.to,
-                }}
-                m04Data={data}
-              />
-            ) : (
-              <div className="rounded-[14px] border border-slate-200 bg-white p-6 text-xs text-slate-500">
-                Đang tải trình soạn thảo...
+            <div className="space-y-4">
+              {/* Chọn dạng báo cáo trong mục Soạn & Phát hành */}
+              <div className="rounded-[12px] bg-white border border-slate-200/90 p-3 flex flex-wrap items-center justify-between gap-2.5 shadow-2xs">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">
+                    Soạn &amp; Phát hành Báo cáo
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    Chọn mẫu báo cáo phù hợp để xuất Excel / Word / PDF nộp Ban Giám Đốc
+                  </p>
+                </div>
+                <div
+                  role="tablist"
+                  aria-label="Chọn dạng báo cáo"
+                  className="inline-flex flex-wrap rounded-xl bg-slate-100 p-1 border border-slate-200/80 gap-1 text-xs"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={composerTemplate === 'monthly_lead'}
+                    onClick={() => setComposerTemplate('monthly_lead')}
+                    className={`px-3 py-1.5 rounded-lg font-semibold transition ${
+                      composerTemplate === 'monthly_lead'
+                        ? 'bg-[#0F275C] text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                    }`}
+                  >
+                    Báo cáo Tổng hợp Khách hàng theo Tháng (Mẫu 1)
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={composerTemplate === 'executive_doc'}
+                    onClick={() => setComposerTemplate('executive_doc')}
+                    className={`px-3 py-1.5 rounded-lg font-semibold transition ${
+                      composerTemplate === 'executive_doc'
+                        ? 'bg-[#0F275C] text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                    }`}
+                  >
+                    Báo cáo Tổng hợp Hiệu suất MKT &amp; Kinh doanh (Word)
+                  </button>
+                </div>
               </div>
-            )
+
+              {composerTemplate === 'monthly_lead' ? (
+                <div className="rounded-[14px] border border-slate-200 bg-white overflow-hidden shadow-2xs">
+                  <MonthlyLeadExecutiveReport websiteId={scope.websiteId} />
+                </div>
+              ) : legacyData ? (
+                <ReportDocComposer
+                  user={user}
+                  data={legacyData}
+                  scope={{
+                    websiteId: scope.websiteId || 'all',
+                    preset: scope.preset || '7D',
+                    from: scope.from,
+                    to: scope.to,
+                  }}
+                  m04Data={data}
+                />
+              ) : (
+                <div className="rounded-[14px] border border-slate-200 bg-white p-6 text-xs text-slate-500">
+                  Đang tải trình soạn thảo...
+                </div>
+              )}
+            </div>
           ) : loading && !data ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {Array.from({ length: 6 }).map((_, i) => (

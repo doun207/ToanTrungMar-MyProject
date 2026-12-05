@@ -1324,6 +1324,7 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
           products={products}
           salesOptions={salesOptions}
           currentUserId={user?.id}
+          currentUserRole={user?.roleCode}
           csrfToken={user?.csrfToken}
           existingLeads={leads}
           onOpenExistingLead={(leadId) => {

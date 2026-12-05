@@ -3,6 +3,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   Ban,
   Check,
   CheckCircle2,
@@ -28,6 +30,11 @@ import {
 } from '@toantrung/contracts';
 import type { StandardDatePreset } from '@/components/common/StandardDateRangeDropdown';
 import {
+  ActiveColumnFiltersBar,
+  ColumnFilterHeader,
+  useTableColumnFilters,
+} from '@/components/common/TableColumnFilter';
+import {
   KANBAN_COLUMN_THEMES,
   STATUS_BADGE_STYLES,
   STATUS_ROW_ACCENTS,
@@ -36,9 +43,45 @@ import {
   getB2bFollowUpHorizon,
   type FraudEvaluationResult,
 } from './leads-helpers';
-import { resolveLeadSourceBreakdown } from './lead-source-attribution';
 
-type ExcelColKey = 'website' | 'product' | 'status' | 'sales' | 'date';
+type ExcelColKey = 'product' | 'sales' | 'date';
+
+function toVnYmd(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+}
+
+function formatYmdToVi(ymd: string): string {
+  const parts = ymd.split('-');
+  if (parts.length !== 3) return ymd;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+function formatRealtimeStamp(iso?: string | null): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const time = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  const date = d.toLocaleDateString('vi-VN');
+  return `${time} ${date}`;
+}
+
+function resolveChannelOnlyLabel(lead: LeadItemDto): string {
+  if (lead.contactChannel === 'zalo') return 'Zalo';
+  if (lead.contactChannel === 'hotline') return 'SĐT / Hotline';
+  if (lead.contactChannel === 'email') return 'Email';
+  if (lead.contactChannel === 'fanpage') return 'Fanpage';
+  if (lead.contactChannel === 'google_lead_form') return 'Form Google Ads';
+  if (lead.contactChannel === 'form_web') return 'Biểu mẫu web';
+  return formatContactChannelClean(lead.contactChannel);
+}
 
 export interface LeadListAndKanbanViewProps {
   mode: 'table' | 'kanban';
@@ -92,22 +135,87 @@ export function LeadListAndKanbanView({
   onOpenInvestigative,
   products = [],
   salesOptions = [],
-  sourceWebsiteFilter = 'all',
-  setSourceWebsiteFilter,
   productIdFilter = 'all',
   setProductIdFilter,
   statusFilter = 'all',
-  setStatusFilter,
   salesIdFilter = 'all',
   setSalesIdFilter,
-  dateRangePreset = 'ALL',
-  setDateRangePreset,
   hasAnyActiveFilter = false,
   onResetAllFilters,
 }: LeadListAndKanbanViewProps) {
   const [openCol, setOpenCol] = useState<ExcelColKey | null>(null);
   const [prodSearch, setProdSearch] = useState('');
+  const [dateSortDir, setDateSortDir] = useState<'desc' | 'asc'>('desc');
+  const [dateFromFilter, setDateFromFilter] = useState<string>('');
+  const [dateToFilter, setDateToFilter] = useState<string>('');
+  const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const tableHeaderRef = useRef<HTMLTableSectionElement | null>(null);
+
+  const hasDateFilter = Boolean(dateFromFilter || dateToFilter || selectedDates.length > 0);
+
+  const availableDateOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const l of displayedLeads) {
+      const ymd = toVnYmd(l.createdAt || l.contactedAt);
+      if (!ymd) continue;
+      counts.set(ymd, (counts.get(ymd) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([ymd, count]) => ({ ymd, label: formatYmdToVi(ymd), count }));
+  }, [displayedLeads]);
+
+  const sortedDisplayedLeads = useMemo(() => {
+    const selectedSet = selectedDates.length > 0 ? new Set(selectedDates) : null;
+    const arr = displayedLeads.filter((lead) => {
+      if (!hasDateFilter) return true;
+      const ymd = toVnYmd(lead.createdAt || lead.contactedAt);
+      if (!ymd) return false;
+      if (dateFromFilter && ymd < dateFromFilter) return false;
+      if (dateToFilter && ymd > dateToFilter) return false;
+      if (selectedSet && !selectedSet.has(ymd)) return false;
+      return true;
+    });
+    arr.sort((a, b) => {
+      const ta = new Date(a.createdAt || a.contactedAt).getTime();
+      const tb = new Date(b.createdAt || b.contactedAt).getTime();
+      return dateSortDir === 'asc' ? ta - tb : tb - ta;
+    });
+    return arr;
+  }, [displayedLeads, dateSortDir, hasDateFilter, dateFromFilter, dateToFilter, selectedDates]);
+
+  const activePaginatedLeads = useMemo(() => {
+    if (!hasDateFilter && sortedDisplayedLeads.length === 0) return paginatedLeads;
+    return sortedDisplayedLeads.slice((safePage - 1) * pageSize, safePage * pageSize);
+  }, [hasDateFilter, sortedDisplayedLeads, paginatedLeads, safePage, pageSize]);
+
+  const clearDateColumnFilter = () => {
+    setDateFromFilter('');
+    setDateToFilter('');
+    setSelectedDates([]);
+    setCurrentPage(1);
+  };
+
+  const showLostReasonCol = statusFilter === 'lost';
+
+  const previewAccessors = useMemo<Record<string, (lead: LeadItemDto) => string>>(
+    () => ({
+      customer: (lead) =>
+        `${lead.projectName || ''} ${lead.companyName || ''} ${lead.contactName || ''} ${formatCompactLeadCode(lead.leadCode)}`.trim(),
+      product: (lead) =>
+        lead.products.length > 0 ? lead.products.map((p) => p.productName).join(', ') : 'Chưa có sản phẩm',
+      sales: (lead) => lead.assignedSalesName || 'Chưa phân bổ',
+    }),
+    [],
+  );
+
+  const previewColFilter = useTableColumnFilters(sortedDisplayedLeads, previewAccessors);
+  const previewRows = useMemo(() => {
+    if (previewColFilter.activeFilterCount > 0) {
+      return previewColFilter.filteredRows.slice((safePage - 1) * pageSize, safePage * pageSize);
+    }
+    return activePaginatedLeads;
+  }, [previewColFilter.activeFilterCount, previewColFilter.filteredRows, activePaginatedLeads, safePage, pageSize]);
 
   useEffect(() => {
     if (!openCol) return;
@@ -132,26 +240,6 @@ export function LeadListAndKanbanView({
     if (!q) return products;
     return products.filter((p) => p.productName.toLowerCase().includes(q));
   }, [products, prodSearch]);
-
-  const websiteOptions = useMemo(() => {
-    const known = [
-      { value: 'all', label: 'Tất cả website' },
-      { value: 'toantrung.com.vn', label: 'toantrung.com.vn' },
-      { value: 'bangled.vn', label: 'bangled.vn' },
-      { value: 'manhinhled.net.vn', label: 'manhinhled.net.vn' },
-      { value: 'bangdientu.com.vn', label: 'bangdientu.com.vn' },
-      { value: '__unresolved__', label: 'Chưa gắn website' },
-    ];
-    const knownSet = new Set(known.map((k) => k.value));
-    for (const l of leads) {
-      const ws = (l.sourceWebsite || '').trim().toLowerCase();
-      if (ws && !knownSet.has(ws)) {
-        knownSet.add(ws);
-        known.splice(known.length - 1, 0, { value: ws, label: ws });
-      }
-    }
-    return known;
-  }, [leads]);
 
   const renderColHeaderBtn = (
     col: ExcelColKey,
@@ -186,18 +274,29 @@ export function LeadListAndKanbanView({
 
   if (mode === 'table' && previewMode) {
     return (
+      <div className="space-y-2">
+        <ActiveColumnFiltersBar
+          filters={previewColFilter.filters}
+          labels={{
+            customer: 'Khách hàng / Dự án',
+            product: 'Sản phẩm',
+            sales: 'Người phụ trách',
+          }}
+          onClearOne={(k) => previewColFilter.setColumnFilter(k, null)}
+          onClearAll={previewColFilter.clearAllFilters}
+        />
       <div className="bg-white rounded-xl border border-slate-200/80 overflow-hidden">
         {/* Mobile (< md): Danh sách xếp dọc phân cách bằng đường kẻ mảnh & khoảng cách thoáng */}
         <div className="md:hidden divide-y divide-slate-100">
-          {paginatedLeads.length === 0 ? (
+          {previewRows.length === 0 ? (
             <div className="py-12 px-4 text-center text-sm text-slate-500">
               Không có hồ sơ Lead nào khớp bộ lọc đang chọn.
             </div>
           ) : (
-            paginatedLeads.map((lead) => {
+            previewRows.map((lead) => {
               const fraud =
                 fraudByLeadId.get(lead.id) || evaluateLeadFraudCriteria(lead, leads, priceCheckAlerts);
-              const breakdown = resolveLeadSourceBreakdown(lead);
+              const channelLabel = resolveChannelOnlyLabel(lead);
               const primaryProduct = lead.products[0];
               const extraProductsCount = Math.max(0, lead.products.length - 1);
               const receivedDateObj = new Date(lead.createdAt || lead.contactedAt);
@@ -281,10 +380,7 @@ export function LeadListAndKanbanView({
 
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                     <div className="truncate max-w-full">
-                      <span>{breakdown.compactSummary}</span>
-                      {breakdown.isEstimatedWebsite && (
-                        <span className="ml-1 text-amber-700 font-medium">(Ước tính)</span>
-                      )}
+                      <span>{channelLabel}</span>
                       <span>
                         {' '}
                         · {primaryProduct ? `${primaryProduct.productName}${extraProductsCount > 0 ? ` +${extraProductsCount}` : ''}` : 'Chưa phân loại SP'}
@@ -308,23 +404,67 @@ export function LeadListAndKanbanView({
           <table className="w-full text-left border-collapse">
             <thead className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-600">
               <tr>
-                <th scope="col" className="py-3 px-4 min-w-[260px]">
-                  Khách hàng / Dự án
+                <th scope="col" className="py-2.5 px-4 min-w-[240px]">
+                  <ColumnFilterHeader
+                    colKey="customer"
+                    label="Khách hàng / Dự án"
+                    filters={previewColFilter.filters}
+                    options={previewColFilter.getUniqueOptions('customer')}
+                    onChangeFilter={(k, v) => {
+                      previewColFilter.setColumnFilter(k, v);
+                      setCurrentPage(1);
+                    }}
+                  />
                 </th>
-                <th scope="col" className="py-3 px-3 min-w-[180px]">
-                  Liên hệ &amp; Nguồn
+                <th scope="col" className="py-2.5 px-3 min-w-[160px]">
+                  <span>Liên hệ &amp; Nguồn</span>
                 </th>
-                <th scope="col" className="py-3 px-3 min-w-[150px]">
-                  Sản phẩm
+                <th scope="col" className="py-2.5 px-3 min-w-[150px]">
+                  <ColumnFilterHeader
+                    colKey="product"
+                    label="Sản phẩm"
+                    filters={previewColFilter.filters}
+                    options={previewColFilter.getUniqueOptions('product')}
+                    onChangeFilter={(k, v) => {
+                      previewColFilter.setColumnFilter(k, v);
+                      setCurrentPage(1);
+                    }}
+                  />
                 </th>
-                <th scope="col" className="py-3 px-3 min-w-[155px]">
-                  Tiến độ &amp; Cần xử lý
+                <th scope="col" className="py-2.5 px-3 min-w-[155px]">
+                  <span>Tiến độ &amp; Cần xử lý</span>
                 </th>
-                <th scope="col" className="py-3 px-3 min-w-[140px]">
-                  Người phụ trách
+                {showLostReasonCol && (
+                  <th scope="col" className="py-2.5 px-3 min-w-[160px]">
+                    <span>Lý do thất bại</span>
+                  </th>
+                )}
+                <th scope="col" className="py-2.5 px-3 min-w-[140px]">
+                  <ColumnFilterHeader
+                    colKey="sales"
+                    label="Người phụ trách"
+                    filters={previewColFilter.filters}
+                    options={previewColFilter.getUniqueOptions('sales')}
+                    onChangeFilter={(k, v) => {
+                      previewColFilter.setColumnFilter(k, v);
+                      setCurrentPage(1);
+                    }}
+                  />
                 </th>
-                <th scope="col" className="py-3 px-3 whitespace-nowrap">
-                  Ngày nhận
+                <th scope="col" className="py-2.5 px-3 whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => setDateSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
+                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 -mx-1.5 font-semibold text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 transition"
+                    title="Sắp xếp theo Ngày nhận"
+                  >
+                    <span>Ngày nhận</span>
+                    {dateSortDir === 'asc' ? (
+                      <ArrowUp className="w-3.5 h-3.5 text-[#1E3A8A]" />
+                    ) : (
+                      <ArrowDown className="w-3.5 h-3.5 text-[#1E3A8A]" />
+                    )}
+                  </button>
                 </th>
                 <th scope="col" className="py-3 px-4 text-right">
                   Mở
@@ -332,20 +472,34 @@ export function LeadListAndKanbanView({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
-              {paginatedLeads.length === 0 ? (
+              {previewRows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 px-4 text-center text-slate-500">
+                  <td colSpan={showLostReasonCol ? 8 : 7} className="py-12 px-4 text-center text-slate-500">
                     Không có hồ sơ Lead nào khớp bộ lọc đang chọn.
                   </td>
                 </tr>
               ) : (
-                paginatedLeads.map((lead) => {
+                previewRows.map((lead) => {
                   const fraud =
                     fraudByLeadId.get(lead.id) || evaluateLeadFraudCriteria(lead, leads, priceCheckAlerts);
-                  const breakdown = resolveLeadSourceBreakdown(lead);
+                  const channelLabel = resolveChannelOnlyLabel(lead);
                   const primaryProduct = lead.products[0];
                   const extraProductsCount = Math.max(0, lead.products.length - 1);
                   const receivedDateObj = new Date(lead.createdAt || lead.contactedAt);
+                  const milestoneStamp =
+                    lead.pipelineStatus === 'quote_sent'
+                      ? formatRealtimeStamp(lead.quoteSentAt || lead.statusChangedAt)
+                      : lead.pipelineStatus === 'won' || lead.pipelineStatus === 'lost'
+                        ? formatRealtimeStamp(lead.closedAt || lead.statusChangedAt)
+                        : null;
+                  const milestonePrefix =
+                    lead.pipelineStatus === 'quote_sent'
+                      ? 'Gửi BG:'
+                      : lead.pipelineStatus === 'won'
+                        ? 'Chốt:'
+                        : lead.pipelineStatus === 'lost'
+                          ? 'Thất bại:'
+                          : null;
                   const primaryHeadline = (
                     lead.projectName ||
                     lead.companyName ||
@@ -414,16 +568,13 @@ export function LeadListAndKanbanView({
                       </th>
 
                       <td className="py-3.5 px-3 align-top">
-                        <div className="font-mono text-xs font-semibold text-slate-900">
+                        <div className="font-mono text-xs font-bold text-[#1E3A8A]">
                           {lead.phone}
                         </div>
                         <div className="mt-1 text-xs text-slate-600 flex flex-wrap items-center gap-1">
-                          <span>{breakdown.compactSummary}</span>
-                          {breakdown.isEstimatedWebsite && (
-                            <span className="px-1.5 py-0.2 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold">
-                              Ước tính
-                            </span>
-                          )}
+                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-medium">
+                            {channelLabel}
+                          </span>
                         </div>
                       </td>
 
@@ -444,6 +595,15 @@ export function LeadListAndKanbanView({
                         <div className="font-medium text-slate-800">
                           {PIPELINE_STATUS_LABELS[lead.pipelineStatus]}
                         </div>
+                        {milestoneStamp && milestonePrefix && (
+                          <div
+                            className="inline-flex items-center gap-1 text-[11px] text-slate-500 tabular-nums"
+                            title="Thời gian hệ thống ghi nhận realtime — không thể chỉnh sửa"
+                          >
+                            <Clock className="w-3 h-3 shrink-0 text-slate-400" />
+                            <span>{milestonePrefix} {milestoneStamp}</span>
+                          </div>
+                        )}
                         {actionFlags.length > 0 && (
                           <div className="flex flex-wrap gap-1">
                             {actionFlags.map((flag) => (
@@ -457,6 +617,18 @@ export function LeadListAndKanbanView({
                           </div>
                         )}
                       </td>
+
+                      {showLostReasonCol && (
+                        <td className="py-3.5 px-3 align-top text-xs">
+                          {lead.lostReason ? (
+                            <span className="text-rose-700 font-medium leading-snug line-clamp-2" title={lead.lostReason}>
+                              {lead.lostReason}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 italic">Chưa ghi nhận lý do</span>
+                          )}
+                        </td>
+                      )}
 
                       <td className="py-3.5 px-3 align-top text-xs">
                         <div className="font-medium text-slate-900">
@@ -531,6 +703,7 @@ export function LeadListAndKanbanView({
           </div>
         </div>
       </div>
+      </div>
     );
   }
 
@@ -539,12 +712,12 @@ export function LeadListAndKanbanView({
       <>
         {/* Mobile Card-View Alternative (< 768px) */}
         <div className="md:hidden space-y-4">
-          {paginatedLeads.length === 0 ? (
+          {activePaginatedLeads.length === 0 ? (
             <div className="rounded-2xl border border-slate-200 bg-white py-10 px-4 text-center text-sm text-slate-500">
               Không có hồ sơ Lead nào khớp bộ lọc đang chọn.
             </div>
           ) : (
-            paginatedLeads.map((lead) => {
+            activePaginatedLeads.map((lead) => {
               const cleanDigits = lead.phone.replace(/\D/g, '');
               const fraud =
                 fraudByLeadId.get(lead.id) || evaluateLeadFraudCriteria(lead, leads, priceCheckAlerts);
@@ -680,14 +853,18 @@ export function LeadListAndKanbanView({
 
         {/* Bảng 7 cột dạng hàng thẻ tách biệt rõ từng Lead (border-spacing-y-2.5 trên nền slate-100/80) */}
         <div className="hidden md:block bg-slate-100/80 border border-slate-200/90 rounded-2xl p-2.5 overflow-visible shadow-2xs">
-          {hasAnyActiveFilter && onResetAllFilters && (
+          {(hasAnyActiveFilter || hasDateFilter) && (
             <div className="px-3.5 py-2 mb-2 rounded-xl bg-blue-50/90 border border-blue-200 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-[#0F275C] font-medium">
-                Đang áp dụng bộ lọc đa cột — còn <strong>{totalFilteredCount}</strong> hồ sơ Lead khớp điều kiện.
+                Đang áp dụng bộ lọc đa cột — còn{' '}
+                <strong>{hasDateFilter ? sortedDisplayedLeads.length : totalFilteredCount}</strong> hồ sơ Lead khớp điều kiện.
               </span>
               <button
                 type="button"
-                onClick={onResetAllFilters}
+                onClick={() => {
+                  clearDateColumnFilter();
+                  onResetAllFilters?.();
+                }}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-blue-200 text-[#1E3A8A] font-semibold hover:bg-blue-50 transition"
               >
                 <RotateCcw className="w-3 h-3" />
@@ -707,44 +884,22 @@ export function LeadListAndKanbanView({
                 className="text-slate-600 text-xs font-semibold sticky top-0 z-20"
               >
                 <tr className="bg-white/95 shadow-2xs">
-                  <th scope="col" className="py-3 px-3.5 w-[25%] bg-white/95 border-y border-l border-slate-200 rounded-l-xl">Khách hàng / dự án</th>
-                  <th scope="col" className="py-3 px-2.5 w-[15%] bg-white/95 border-y border-slate-200 relative">
-                    {renderColHeaderBtn(
-                      'website',
-                      'Liên hệ & nguồn',
-                      sourceWebsiteFilter !== 'all',
-                      Boolean(setSourceWebsiteFilter),
-                    )}
-                    {openCol === 'website' && setSourceWebsiteFilter && (
-                      <div className="absolute left-0 top-full mt-1 w-56 rounded-xl border border-slate-200 bg-white shadow-xl p-1.5 z-50 text-xs font-normal">
-                        <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          Lọc theo Website nguồn
-                        </p>
-                        <div className="max-h-56 overflow-y-auto space-y-0.5">
-                          {websiteOptions.map((opt) => (
-                            <button
-                              key={opt.value}
-                              type="button"
-                              onClick={() => {
-                                setSourceWebsiteFilter(opt.value);
-                                setCurrentPage(1);
-                                setOpenCol(null);
-                              }}
-                              className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-left transition ${
-                                sourceWebsiteFilter === opt.value
-                                  ? 'bg-blue-50 text-[#1E3A8A] font-semibold'
-                                  : 'text-slate-700 hover:bg-slate-50'
-                              }`}
-                            >
-                              <span className="truncate">{opt.label}</span>
-                              {sourceWebsiteFilter === opt.value && <Check className="w-3.5 h-3.5 shrink-0" />}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                  <th
+                    scope="col"
+                    className={`py-3 px-3.5 ${showLostReasonCol ? 'w-[21%]' : 'w-[25%]'} bg-white/95 border-y border-l border-slate-200 rounded-l-xl`}
+                  >
+                    Khách hàng / dự án
                   </th>
-                  <th scope="col" className="py-3 px-2.5 w-[15%] bg-white/95 border-y border-slate-200 relative">
+                  <th
+                    scope="col"
+                    className={`py-3 px-2.5 ${showLostReasonCol ? 'w-[13%]' : 'w-[15%]'} bg-white/95 border-y border-slate-200`}
+                  >
+                    <span>Liên hệ &amp; nguồn</span>
+                  </th>
+                  <th
+                    scope="col"
+                    className={`py-3 px-2.5 ${showLostReasonCol ? 'w-[13%]' : 'w-[15%]'} bg-white/95 border-y border-slate-200 relative`}
+                  >
                     {renderColHeaderBtn(
                       'product',
                       'Sản phẩm',
@@ -800,54 +955,21 @@ export function LeadListAndKanbanView({
                       </div>
                     )}
                   </th>
-                  <th scope="col" className="py-3 px-2.5 w-[16%] bg-white/95 border-y border-slate-200 relative">
-                    {renderColHeaderBtn(
-                      'status',
-                      'Trạng thái / lịch theo dõi',
-                      statusFilter !== 'all',
-                      Boolean(setStatusFilter),
-                    )}
-                    {openCol === 'status' && setStatusFilter && (
-                      <div className="absolute left-0 top-full mt-1 w-52 rounded-xl border border-slate-200 bg-white shadow-xl p-1.5 z-50 text-xs font-normal space-y-0.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setStatusFilter('all');
-                            setCurrentPage(1);
-                            setOpenCol(null);
-                          }}
-                          className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-left ${
-                            statusFilter === 'all'
-                              ? 'bg-blue-50 text-[#1E3A8A] font-semibold'
-                              : 'text-slate-700 hover:bg-slate-50'
-                          }`}
-                        >
-                          <span>Mọi trạng thái</span>
-                          {statusFilter === 'all' && <Check className="w-3.5 h-3.5 shrink-0" />}
-                        </button>
-                        {PIPELINE_STATUSES.map((st) => (
-                          <button
-                            key={st}
-                            type="button"
-                            onClick={() => {
-                              setStatusFilter(st);
-                              setCurrentPage(1);
-                              setOpenCol(null);
-                            }}
-                            className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-left ${
-                              statusFilter === st
-                                ? 'bg-blue-50 text-[#1E3A8A] font-semibold'
-                                : 'text-slate-700 hover:bg-slate-50'
-                            }`}
-                          >
-                            <span>{PIPELINE_STATUS_LABELS[st]}</span>
-                            {statusFilter === st && <Check className="w-3.5 h-3.5 shrink-0" />}
-                          </button>
-                        ))}
-                      </div>
-                    )}
+                  <th
+                    scope="col"
+                    className={`py-3 px-2.5 ${showLostReasonCol ? 'w-[14%]' : 'w-[16%]'} bg-white/95 border-y border-slate-200`}
+                  >
+                    <span>Trạng thái / lịch theo dõi</span>
                   </th>
-                  <th scope="col" className="py-3 px-2.5 w-[13%] bg-white/95 border-y border-slate-200 relative">
+                  {showLostReasonCol && (
+                    <th scope="col" className="py-3 px-2.5 w-[14%] bg-white/95 border-y border-slate-200">
+                      <span>Lý do thất bại</span>
+                    </th>
+                  )}
+                  <th
+                    scope="col"
+                    className={`py-3 px-2.5 ${showLostReasonCol ? 'w-[11%]' : 'w-[13%]'} bg-white/95 border-y border-slate-200 relative`}
+                  >
                     {renderColHeaderBtn(
                       'sales',
                       'Sales phụ trách',
@@ -912,61 +1034,192 @@ export function LeadListAndKanbanView({
                       </div>
                     )}
                   </th>
-                  <th scope="col" className="py-3 px-2 w-[92px] bg-white/95 border-y border-slate-200 relative">
-                    {renderColHeaderBtn(
-                      'date',
-                      'Ngày nhận',
-                      dateRangePreset !== 'ALL',
-                      Boolean(setDateRangePreset),
-                    )}
-                    {openCol === 'date' && setDateRangePreset && (
-                      <div className="absolute right-0 top-full mt-1 w-44 rounded-xl border border-slate-200 bg-white shadow-xl p-1.5 z-50 text-xs font-normal space-y-0.5">
-                        {(
-                          [
-                            ['ALL', 'Từ trước đến nay'],
-                            ['TODAY', 'Hôm nay'],
-                            ['YESTERDAY', 'Hôm qua'],
-                            ['7D', '7 ngày gần nhất'],
-                            ['30D', '30 ngày gần nhất'],
-                            ['90D', '90 ngày gần nhất'],
-                          ] as Array<[StandardDatePreset, string]>
-                        ).map(([presetKey, labelText]) => (
+                  <th scope="col" className="py-3 px-2 w-[108px] bg-white/95 border-y border-slate-200 relative">
+                    <button
+                      type="button"
+                      onClick={() => setOpenCol((prev) => (prev === 'date' ? null : 'date'))}
+                      aria-label="Lọc và chọn Ngày nhận"
+                      title="Sắp xếp, chọn khoảng ngày hoặc lọc theo Ngày nhận"
+                      className={`group inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 -mx-1.5 text-left font-semibold transition ${
+                        hasDateFilter
+                          ? 'bg-blue-100/90 text-[#0F275C]'
+                          : 'text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
+                      }`}
+                    >
+                      <span>Ngày nhận</span>
+                      {hasDateFilter ? (
+                        <Filter className="w-3 h-3 text-[#1E3A8A] shrink-0" />
+                      ) : dateSortDir === 'asc' ? (
+                        <ArrowUp className="w-3.5 h-3.5 text-[#1E3A8A] shrink-0" />
+                      ) : (
+                        <ArrowDown className="w-3.5 h-3.5 text-[#1E3A8A] shrink-0" />
+                      )}
+                    </button>
+
+                    {openCol === 'date' && (
+                      <div className="absolute right-0 top-full mt-1 w-72 rounded-xl border border-slate-200 bg-white shadow-xl p-2.5 z-50 text-xs font-normal space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-100">
+                          <span className="font-semibold text-slate-900">Lọc &amp; chọn Ngày nhận</span>
+                          {hasDateFilter && (
+                            <button
+                              type="button"
+                              onClick={clearDateColumnFilter}
+                              className="text-[11px] font-semibold text-rose-600 hover:underline"
+                            >
+                              Xóa lọc ngày
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Sắp xếp */}
+                        <div className="grid grid-cols-2 gap-1.5">
                           <button
-                            key={presetKey}
                             type="button"
                             onClick={() => {
-                              setDateRangePreset(presetKey);
+                              setDateSortDir('desc');
                               setCurrentPage(1);
-                              setOpenCol(null);
                             }}
-                            className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-left ${
-                              dateRangePreset === presetKey
-                                ? 'bg-blue-50 text-[#1E3A8A] font-semibold'
-                                : 'text-slate-700 hover:bg-slate-50'
+                            className={`h-7 px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition ${
+                              dateSortDir === 'desc'
+                                ? 'bg-blue-50 border-blue-300 text-[#1E3A8A]'
+                                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                             }`}
                           >
-                            <span>{labelText}</span>
-                            {dateRangePreset === presetKey && <Check className="w-3.5 h-3.5 shrink-0" />}
+                            <ArrowDown className="w-3 h-3" />
+                            <span>Mới → Cũ</span>
                           </button>
-                        ))}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDateSortDir('asc');
+                              setCurrentPage(1);
+                            }}
+                            className={`h-7 px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition ${
+                              dateSortDir === 'asc'
+                                ? 'bg-blue-50 border-blue-300 text-[#1E3A8A]'
+                                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                            }`}
+                          >
+                            <ArrowUp className="w-3 h-3" />
+                            <span>Cũ → Mới</span>
+                          </button>
+                        </div>
+
+                        {/* Chọn khoảng ngày Từ - Đến */}
+                        <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100">
+                          <div>
+                            <label
+                              htmlFor="lead-col-date-from"
+                              className="block text-[10px] font-semibold text-slate-500 mb-1"
+                            >
+                              Từ ngày
+                            </label>
+                            <input
+                              id="lead-col-date-from"
+                              type="date"
+                              value={dateFromFilter}
+                              onChange={(e) => {
+                                setDateFromFilter(e.target.value);
+                                setCurrentPage(1);
+                              }}
+                              className="w-full h-8 px-1.5 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white text-[11px] text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="lead-col-date-to"
+                              className="block text-[10px] font-semibold text-slate-500 mb-1"
+                            >
+                              Đến ngày
+                            </label>
+                            <input
+                              id="lead-col-date-to"
+                              type="date"
+                              value={dateToFilter}
+                              onChange={(e) => {
+                                setDateToFilter(e.target.value);
+                                setCurrentPage(1);
+                              }}
+                              className="w-full h-8 px-1.5 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white text-[11px] text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Tick chọn ngày cụ thể */}
+                        <div className="pt-1 border-t border-slate-100 space-y-1">
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                            Chọn ngày cụ thể
+                          </p>
+                          <div className="max-h-40 overflow-y-auto space-y-0.5 pr-0.5 [scrollbar-width:thin]">
+                            {availableDateOptions.length === 0 ? (
+                              <div className="py-2 text-center text-[11px] text-slate-400">
+                                Chưa có ngày nào
+                              </div>
+                            ) : (
+                              availableDateOptions.map((opt) => {
+                                const checked = selectedDates.includes(opt.ymd);
+                                return (
+                                  <button
+                                    key={opt.ymd}
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedDates((prev) =>
+                                        prev.includes(opt.ymd)
+                                          ? prev.filter((x) => x !== opt.ymd)
+                                          : [...prev, opt.ymd],
+                                      );
+                                      setCurrentPage(1);
+                                    }}
+                                    className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-left transition ${
+                                      checked
+                                        ? 'bg-blue-50 text-[#1E3A8A] font-semibold'
+                                        : 'text-slate-700 hover:bg-slate-50'
+                                    }`}
+                                  >
+                                    <span className="inline-flex items-center gap-1.5">
+                                      <span
+                                        className={`w-3.5 h-3.5 rounded border grid place-items-center shrink-0 ${
+                                          checked
+                                            ? 'bg-[#1E3A8A] border-[#1E3A8A] text-white'
+                                            : 'border-slate-300 bg-white'
+                                        }`}
+                                      >
+                                        {checked && <Check className="w-2.5 h-2.5" />}
+                                      </span>
+                                      <span className="tabular-nums">{opt.label}</span>
+                                    </span>
+                                    <span className="text-[10px] text-slate-400 tabular-nums">
+                                      {opt.count}
+                                    </span>
+                                  </button>
+                                );
+                              })
+                            )}
+                          </div>
+                        </div>
                       </div>
                     )}
                   </th>
-                  <th scope="col" className="py-3 px-3 text-right w-[128px] bg-white/95 border-y border-r border-slate-200 rounded-r-xl">Liên hệ</th>
+                  <th
+                    scope="col"
+                    className={`py-3 px-3 text-right ${showLostReasonCol ? 'w-[116px]' : 'w-[128px]'} bg-white/95 border-y border-r border-slate-200 rounded-r-xl`}
+                  >
+                    Liên hệ
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {paginatedLeads.length === 0 ? (
+                {activePaginatedLeads.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={7}
+                      colSpan={showLostReasonCol ? 8 : 7}
                       className="py-12 px-4 text-center text-slate-500 text-sm bg-white rounded-xl border border-slate-200"
                     >
                       Không có hồ sơ Lead nào khớp bộ lọc đang chọn.
                     </td>
                   </tr>
                 ) : (
-                  paginatedLeads.map((lead) => {
+                  activePaginatedLeads.map((lead) => {
                     const cleanDigits = lead.phone.replace(/\D/g, '');
                     const fraud =
                       fraudByLeadId.get(lead.id) ||
@@ -1032,31 +1285,21 @@ export function LeadListAndKanbanView({
                       };
                     }
 
-                    const mktChannel =
-                      lead.tracking?.marketingSource &&
-                      lead.tracking.marketingSource !== 'Chưa xác định'
-                        ? lead.tracking.marketingSource
-                        : null;
-                    const webShort = lead.sourceWebsite
-                      ? lead.sourceWebsite.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/.*$/, '')
-                      : null;
-                    const compactSourceLabel = webShort
-                      ? mktChannel
-                        ? `Web ${webShort} · ${mktChannel}`
-                        : `Web ${webShort}`
-                      : lead.contactChannel === 'zalo'
-                        ? 'Zalo'
-                        : lead.contactChannel === 'hotline'
-                          ? 'SĐT / Hotline'
-                          : lead.contactChannel === 'email'
-                            ? 'Email'
-                            : lead.contactChannel === 'fanpage'
-                              ? 'Fanpage'
-                              : lead.contactChannel === 'google_lead_form'
-                                ? 'Form Google Ads'
-                                : lead.contactChannel === 'form_web'
-                                  ? 'Biểu mẫu web'
-                                  : mktChannel || formatContactChannelClean(lead.contactChannel);
+                    const compactSourceLabel = resolveChannelOnlyLabel(lead);
+                    const milestoneStamp =
+                      lead.pipelineStatus === 'quote_sent'
+                        ? formatRealtimeStamp(lead.quoteSentAt || lead.statusChangedAt)
+                        : lead.pipelineStatus === 'won' || lead.pipelineStatus === 'lost'
+                          ? formatRealtimeStamp(lead.closedAt || lead.statusChangedAt)
+                          : null;
+                    const milestonePrefix =
+                      lead.pipelineStatus === 'quote_sent'
+                        ? 'Đã gửi BG:'
+                        : lead.pipelineStatus === 'won'
+                          ? 'Chốt lúc:'
+                          : lead.pipelineStatus === 'lost'
+                            ? 'Thất bại lúc:'
+                            : null;
                     const receivedDateObj = new Date(lead.createdAt || lead.contactedAt);
 
                     return (
@@ -1111,23 +1354,25 @@ export function LeadListAndKanbanView({
                           </div>
                         </th>
 
-                        {/* Cột 2: Liên hệ & Nguồn gộp gọn (SĐT + Web toantrung.com.vn / bangled.vn / Zalo / SĐT...) */}
+                        {/* Cột 2: Liên hệ & Kênh tiếp nhận (ẩn website theo phản hồi — website chỉ dùng cho báo cáo MKT) */}
                         <td className="py-4 px-3 align-middle bg-white group-hover:bg-blue-50/50 border-y border-slate-200/90">
                           <div className="space-y-1">
-                          <div className="font-semibold text-slate-900 tabular-nums whitespace-nowrap">
-                            {lead.phone}
-                          </div>
-                          {hasCompany && lead.contactName && (
-                            <div className="text-xs text-slate-600 truncate max-w-full">
-                              {lead.contactName}
+                            <div className="font-mono font-bold text-[#1E3A8A] tabular-nums whitespace-nowrap">
+                              {lead.phone}
                             </div>
-                          )}
-                          <div
-                            className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-medium max-w-full truncate"
-                            title={compactSourceLabel}
-                          >
-                            {compactSourceLabel}
-                          </div>
+                            {hasCompany && lead.contactName && (
+                              <div className="text-xs text-slate-600 truncate max-w-full">
+                                {lead.contactName}
+                              </div>
+                            )}
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span
+                                className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium max-w-full truncate bg-slate-100 text-slate-700"
+                                title={compactSourceLabel}
+                              >
+                                {compactSourceLabel}
+                              </span>
+                            </div>
                           </div>
                         </td>
 
@@ -1151,7 +1396,7 @@ export function LeadListAndKanbanView({
                           )}
                         </td>
 
-                        {/* Cột 4: Trạng thái / lịch theo dõi */}
+                        {/* Cột 4: Trạng thái / lịch theo dõi + thời gian hoàn thành realtime (chỉ đọc) */}
                         <td className="py-4 px-3 align-middle bg-white group-hover:bg-blue-50/50 border-y border-slate-200/90">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span
@@ -1160,16 +1405,43 @@ export function LeadListAndKanbanView({
                               {PIPELINE_STATUS_LABELS[lead.pipelineStatus]}
                             </span>
                           </div>
+                          {milestoneStamp && milestonePrefix && (
+                            <div
+                              className="inline-flex items-center gap-1 text-[11px] text-slate-600 font-medium mt-1.5 tabular-nums"
+                              title="Thời gian hệ thống ghi nhận realtime — không thể chỉnh sửa"
+                            >
+                              <Clock aria-hidden="true" className="w-3 h-3 shrink-0 text-slate-400" />
+                              <span>
+                                {milestonePrefix} {milestoneStamp}
+                              </span>
+                            </div>
+                          )}
                           {horizon.scheduledDate ? (
-                            <div className="text-[11px] text-slate-500 mt-1.5">
+                            <div className="text-[11px] text-slate-500 mt-1">
                               Hẹn liên hệ: {horizon.scheduledDate}
                             </div>
                           ) : lead.isQuoteOverdue7Days ? (
-                            <div className="text-[11px] text-amber-700 font-medium mt-1.5">
+                            <div className="text-[11px] text-amber-700 font-medium mt-1">
                               Báo giá quá 7 ngày chưa phản hồi
                             </div>
                           ) : null}
                         </td>
+
+                        {/* Cột Lý do thất bại: hiện khi lọc trạng thái Thất bại */}
+                        {showLostReasonCol && (
+                          <td className="py-4 px-3 align-middle bg-white group-hover:bg-blue-50/50 border-y border-slate-200/90">
+                            {lead.lostReason ? (
+                              <span
+                                className="text-xs font-medium text-rose-700 leading-snug line-clamp-2"
+                                title={lead.lostReason}
+                              >
+                                {lead.lostReason}
+                              </span>
+                            ) : (
+                              <span className="text-xs text-slate-400 italic">Chưa ghi nhận lý do</span>
+                            )}
+                          </td>
+                        )}
 
                         {/* Cột 5: Sales phụ trách */}
                         <td className="py-4 px-3 align-middle bg-white group-hover:bg-blue-50/50 border-y border-slate-200/90">

@@ -34,6 +34,11 @@ import { loadRouteState, saveRouteState } from '@/core/http/route-state';
 import { useSession } from '@/core/session/SessionContext';
 import { useDashboardScope } from '@/core/dashboard/useDashboardScope';
 import { WebsiteDashboardHeader } from '@/components/common/WebsiteDashboardHeader';
+import {
+  ActiveColumnFiltersBar,
+  ColumnFilterHeader,
+  useTableColumnFilters,
+} from '@/components/common/TableColumnFilter';
 import { ExcelGoogleSheetMenuButton } from '@/components/common/ExcelGoogleSheetMenuButton';
 import { AnimatedMetricNumber } from '@/components/common/AnimatedMetricNumber';
 import { VerticalSectionNav } from '@/components/common/VerticalSectionNav';
@@ -434,6 +439,11 @@ export function TrackingWorkspace() {
       ).length,
     [lpTable?.rows, hideNoiseLp],
   );
+
+  const lpColFilter = useTableColumnFilters(lpTable?.rows || [], {
+    landingPage: (r) => r.landingPage,
+    category: (r) => r.categoryLabel || 'Trang khác',
+  });
 
   const currentSectionMeta = SECTION_META[activeSection];
   const isAdsSection =
@@ -1015,6 +1025,16 @@ export function TrackingWorkspace() {
                   onClear={ga4ExcelCalc.clearSelection}
                 />
 
+                <ActiveColumnFiltersBar
+                  filters={lpColFilter.filters}
+                  labels={{
+                    landingPage: 'Trang đích',
+                    category: 'Phân loại',
+                  }}
+                  onClearOne={(k) => lpColFilter.setColumnFilter(k, null)}
+                  onClearAll={lpColFilter.clearAllFilters}
+                />
+
                 <div tabIndex={0} role="region" aria-label="Bảng trang đích theo user mới" className="overflow-x-auto max-h-[68vh]">
                   <table className="w-full text-left border-separate border-spacing-0 text-xs [&_td]:border-r [&_td]:border-b [&_td]:border-slate-200/80 [&_th]:border-r [&_th]:border-b [&_th]:border-slate-200">
                     <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 sticky top-0 z-10">
@@ -1024,8 +1044,24 @@ export function TrackingWorkspace() {
                         ))}
                       </tr>
                       <tr>
-                        <th scope="col" className="py-2.5 px-4 font-semibold">Trang đích (Landing Page)</th>
-                        <th scope="col" className="py-2.5 px-3 font-semibold">Phân loại</th>
+                        <th scope="col" className="py-2 px-4 font-semibold">
+                          <ColumnFilterHeader
+                            colKey="landingPage"
+                            label="Trang đích (Landing Page)"
+                            filters={lpColFilter.filters}
+                            options={lpColFilter.getUniqueOptions('landingPage')}
+                            onChangeFilter={lpColFilter.setColumnFilter}
+                          />
+                        </th>
+                        <th scope="col" className="py-2 px-3 font-semibold">
+                          <ColumnFilterHeader
+                            colKey="category"
+                            label="Phân loại"
+                            filters={lpColFilter.filters}
+                            options={lpColFilter.getUniqueOptions('category')}
+                            onChangeFilter={lpColFilter.setColumnFilter}
+                          />
+                        </th>
                         <th scope="col" className="py-2.5 px-3 font-semibold text-right">Click</th>
                         <th scope="col" className="py-2.5 px-3 font-semibold text-right">User mới</th>
                         <th scope="col" className="py-2.5 px-3 font-semibold text-right">Tỷ lệ khách mới</th>
@@ -1037,7 +1073,7 @@ export function TrackingWorkspace() {
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {(() => {
-                        const filteredLp = (lpTable?.rows || [])
+                        const filteredLp = lpColFilter.filteredRows
                           .filter((row) => {
                             if (hideNoiseLp && row.categoryKey === 'technical_noise') return false;
                             if (lpCategoryFilter !== 'all' && row.categoryKey !== lpCategoryFilter) return false;

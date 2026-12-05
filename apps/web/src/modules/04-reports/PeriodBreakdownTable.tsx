@@ -4,6 +4,11 @@ import React, { useId, useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import type { M04PeriodBreakdownDto } from '@toantrung/contracts';
 import { MktSpreadsheetCalcBar, useMktExcelSelection } from '@/components/common/MktSpreadsheetCalcBar';
+import {
+  ActiveColumnFiltersBar,
+  ColumnFilterHeader,
+  useTableColumnFilters,
+} from '@/components/common/TableColumnFilter';
 
 interface PeriodBreakdownTableProps {
   periodBreakdown: M04PeriodBreakdownDto;
@@ -20,7 +25,7 @@ export function PeriodBreakdownTable({ periodBreakdown }: PeriodBreakdownTablePr
   const [periodQuery, setPeriodQuery] = useState('');
   const { buckets, totals, granularityLabel, timezone } = periodBreakdown;
 
-  const filteredBuckets = useMemo(() => {
+  const filteredBucketsBase = useMemo(() => {
     const q = periodQuery.trim().toLowerCase();
     if (!q) return buckets;
     return buckets.filter(
@@ -29,6 +34,15 @@ export function PeriodBreakdownTable({ periodBreakdown }: PeriodBreakdownTablePr
         b.bucketKey.toLowerCase().includes(q),
     );
   }, [buckets, periodQuery]);
+
+  const bucketColFilter = useTableColumnFilters(filteredBucketsBase, {
+    label: (b) => b.label,
+    received: (b) => b.receivedLeadCount,
+    valid: (b) => b.validLeadCount,
+    quoted: (b) => b.quotedLeadCount,
+    won: (b) => b.wonLeadCount,
+  });
+  const filteredBuckets = bucketColFilter.filteredRows;
 
   const totalWinRateText =
     totals.winRatePct !== null && totals.winRatePct !== undefined
@@ -71,6 +85,19 @@ export function PeriodBreakdownTable({ periodBreakdown }: PeriodBreakdownTablePr
         onClear={calc.clearSelection}
       />
 
+      <ActiveColumnFiltersBar
+        filters={bucketColFilter.filters}
+        labels={{
+          label: 'Mốc thời gian',
+          received: 'Tiếp nhận',
+          valid: 'Hợp lệ',
+          quoted: 'Đã báo giá',
+          won: 'Chốt',
+        }}
+        onClearOne={(k) => bucketColFilter.setColumnFilter(k, null)}
+        onClearAll={bucketColFilter.clearAllFilters}
+      />
+
       <div
         tabIndex={0}
         role="region"
@@ -84,19 +111,53 @@ export function PeriodBreakdownTable({ periodBreakdown }: PeriodBreakdownTablePr
           <thead className="sticky top-0 z-10 bg-slate-100 text-slate-700 uppercase">
             <tr>
               <th scope="col" className="sticky left-0 z-20 bg-slate-100 px-4 py-2.5 min-w-[190px]">
-                Mốc thời gian
+                <ColumnFilterHeader
+                  colKey="label"
+                  label="Mốc thời gian"
+                  filters={bucketColFilter.filters}
+                  options={bucketColFilter.getUniqueOptions('label')}
+                  onChangeFilter={bucketColFilter.setColumnFilter}
+                />
               </th>
               <th scope="col" className="px-3 py-2.5 text-right whitespace-nowrap">
-                Tiếp nhận
+                <ColumnFilterHeader
+                  colKey="received"
+                  label="Tiếp nhận"
+                  align="right"
+                  filters={bucketColFilter.filters}
+                  options={bucketColFilter.getUniqueOptions('received')}
+                  onChangeFilter={bucketColFilter.setColumnFilter}
+                />
               </th>
               <th scope="col" className="px-3 py-2.5 text-right whitespace-nowrap">
-                Hợp lệ
+                <ColumnFilterHeader
+                  colKey="valid"
+                  label="Hợp lệ"
+                  align="right"
+                  filters={bucketColFilter.filters}
+                  options={bucketColFilter.getUniqueOptions('valid')}
+                  onChangeFilter={bucketColFilter.setColumnFilter}
+                />
               </th>
               <th scope="col" className="px-3 py-2.5 text-right whitespace-nowrap">
-                Đã báo giá
+                <ColumnFilterHeader
+                  colKey="quoted"
+                  label="Đã báo giá"
+                  align="right"
+                  filters={bucketColFilter.filters}
+                  options={bucketColFilter.getUniqueOptions('quoted')}
+                  onChangeFilter={bucketColFilter.setColumnFilter}
+                />
               </th>
               <th scope="col" className="px-3 py-2.5 text-right whitespace-nowrap">
-                Chốt
+                <ColumnFilterHeader
+                  colKey="won"
+                  label="Chốt"
+                  align="right"
+                  filters={bucketColFilter.filters}
+                  options={bucketColFilter.getUniqueOptions('won')}
+                  onChangeFilter={bucketColFilter.setColumnFilter}
+                />
               </th>
               <th scope="col" className="px-3 py-2.5 text-right whitespace-nowrap">
                 Tỷ lệ chốt

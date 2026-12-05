@@ -310,6 +310,8 @@ export interface LeadItemDto {
   reopenReason: string | null;
   quoteSentAt: string | null;
   quoteRespondedAt: string | null;
+  closedAt?: string | null;
+  statusChangedAt?: string;
   isQuoteOverdue7Days: boolean;
   isDuplicateAlert: boolean;
   duplicateType: 'NONE' | 'ACTIVE_RED' | 'PRIOR_LEAD';

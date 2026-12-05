@@ -12,6 +12,11 @@ import {
 } from '@toantrung/contracts';
 import { AnimatedMetricNumber } from '@/components/common/AnimatedMetricNumber';
 import { MktSpreadsheetCalcBar, type useMktExcelSelection } from '@/components/common/MktSpreadsheetCalcBar';
+import {
+  ActiveColumnFiltersBar,
+  ColumnFilterHeader,
+  useTableColumnFilters,
+} from '@/components/common/TableColumnFilter';
 import type { DashboardScopeState } from '@/core/dashboard/useDashboardScope';
 import type { LineageMetricType } from '@/core/components/common/KpiAuditLineageDrawer';
 import { AdsExcelTableSection } from './AdsExcelTableSection';
@@ -224,6 +229,20 @@ export function TrackingChannelsSection({
   );
 }
 
+function splitUrlForDisplay(rawUrl: string): { host: string; path: string } {
+  try {
+    const u = new URL(/^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`);
+    const host = u.hostname.replace(/^www\./, '');
+    const path = `${u.pathname}${u.search}` || '/';
+    return { host, path };
+  } catch {
+    const clean = rawUrl.replace(/^https?:\/\//i, '').replace(/^www\./i, '');
+    const slashIdx = clean.indexOf('/');
+    if (slashIdx === -1) return { host: clean, path: '/' };
+    return { host: clean.slice(0, slashIdx), path: clean.slice(slashIdx) };
+  }
+}
+
 export interface TrackingAdsAndGeoSectionsProps {
   activeSection: string;
   setActiveSection: (sec: 'ads_campaigns' | 'ads_daily') => void;
@@ -324,6 +343,77 @@ export function TrackingAdsAndGeoSections(props: TrackingAdsAndGeoSectionsProps)
     }
     return Array.from(names).sort((a, b) => a.localeCompare(b, 'vi'));
   }, [strictAdsLandingPages]);
+
+  const filteredAdsLandingPagesBase = useMemo(() => {
+    const qLp = (adsLpQuery.trim() || searchTerm).toLowerCase();
+    return strictAdsLandingPages
+      .filter((lp) => {
+        if (
+          qLp &&
+          !lp.url.toLowerCase().includes(qLp) &&
+          !lp.campaignName.toLowerCase().includes(qLp)
+        ) {
+          return false;
+        }
+        if (adsLpCampFilter !== 'all' && lp.campaignName !== adsLpCampFilter) {
+          return false;
+        }
+        if (adsLpMetricFilter === 'has_clicks' && (lp.clicks || 0) <= 0) {
+          return false;
+        }
+        if (adsLpMetricFilter === 'has_conv' && (lp.conversions || 0) <= 0) {
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (adsLpSort === 'clicks_desc') return (b.clicks || 0) - (a.clicks || 0);
+        if (adsLpSort === 'conv_desc') return (b.conversions || 0) - (a.conversions || 0);
+        return (b.cost || 0) - (a.cost || 0);
+      });
+  }, [strictAdsLandingPages, adsLpQuery, searchTerm, adsLpCampFilter, adsLpMetricFilter, adsLpSort]);
+
+  const adsLpAccessors = useMemo(
+    () => ({
+      url: (lp: NonNullable<M02AdsSectionDto['breakdowns']['landingPages']>[number]) => lp.url,
+      campaignName: (lp: NonNullable<M02AdsSectionDto['breakdowns']['landingPages']>[number]) =>
+        lp.campaignName,
+    }),
+    [],
+  );
+  const adsLpColFilter = useTableColumnFilters(filteredAdsLandingPagesBase, adsLpAccessors);
+
+  const filteredAdsSearchTermsBase = useMemo(() => {
+    const raw = ads?.breakdowns.searchTerms || [];
+    const qSt = (adsTermQuery.trim() || searchTerm).toLowerCase();
+    return raw.filter((st) => {
+      if (
+        qSt &&
+        !st.searchTerm.toLowerCase().includes(qSt) &&
+        !st.campaignName.toLowerCase().includes(qSt) &&
+        !st.adGroupName.toLowerCase().includes(qSt)
+      ) {
+        return false;
+      }
+      if (adsTermStatusFilter !== 'ALL' && st.status !== adsTermStatusFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [ads?.breakdowns.searchTerms, adsTermQuery, searchTerm, adsTermStatusFilter]);
+
+  const adsTermAccessors = useMemo(
+    () => ({
+      searchTerm: (st: NonNullable<M02AdsSectionDto['breakdowns']['searchTerms']>[number]) =>
+        st.searchTerm,
+      status: (st: NonNullable<M02AdsSectionDto['breakdowns']['searchTerms']>[number]) =>
+        st.status || 'Chưa thêm',
+      campaignName: (st: NonNullable<M02AdsSectionDto['breakdowns']['searchTerms']>[number]) =>
+        `${st.campaignName} · ${st.adGroupName}`,
+    }),
+    [],
+  );
+  const adsTermColFilter = useTableColumnFilters(filteredAdsSearchTermsBase, adsTermAccessors);
 
   return (
     <>
@@ -671,12 +761,51 @@ export function TrackingAdsAndGeoSections(props: TrackingAdsAndGeoSectionsProps)
                     </button>
                   </div>
                 </div>
+                <div className="px-4 pt-2">
+                  <ActiveColumnFiltersBar
+                    filters={adsLpColFilter.filters}
+                    labels={{
+                      url: 'URL trang đích',
+                      campaignName: 'Chiến dịch',
+                    }}
+                    onClearOne={(k) => adsLpColFilter.setColumnFilter(k, null)}
+                    onClearAll={adsLpColFilter.clearAllFilters}
+                  />
+                </div>
                 <div tabIndex={0} role="region" aria-label="Bảng Trang đích Google Ads" className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
                       <tr>
-                        <th scope="col" className="py-2.5 px-4 font-semibold">URL trang đích</th>
-                        <th scope="col" className="py-2.5 px-3 font-semibold">Chiến dịch</th>
+                        <th scope="col" className="py-2.5 px-4 font-semibold min-w-[300px]">
+                          <ColumnFilterHeader
+                            colKey="url"
+                            label="URL trang đích"
+                            popoverWidthClass="w-[380px] sm:w-[460px]"
+                            formatOptionLabel={(val) => {
+                              const { host, path } = splitUrlForDisplay(val);
+                              return (
+                                <span className="block leading-tight">
+                                  <span className="font-mono font-semibold text-slate-900 block">
+                                    {path}
+                                  </span>
+                                  <span className="text-[10px] text-slate-400">{host}</span>
+                                </span>
+                              );
+                            }}
+                            filters={adsLpColFilter.filters}
+                            options={adsLpColFilter.getUniqueOptions('url')}
+                            onChangeFilter={adsLpColFilter.setColumnFilter}
+                          />
+                        </th>
+                        <th scope="col" className="py-2.5 px-3 font-semibold">
+                          <ColumnFilterHeader
+                            colKey="campaignName"
+                            label="Chiến dịch"
+                            filters={adsLpColFilter.filters}
+                            options={adsLpColFilter.getUniqueOptions('campaignName')}
+                            onChangeFilter={adsLpColFilter.setColumnFilter}
+                          />
+                        </th>
                         <th scope="col" className="py-2.5 px-3 font-semibold text-right">Lượt nhấp</th>
                         <th scope="col" className="py-2.5 px-3 font-semibold text-right">Hiển thị</th>
                         <th scope="col" className="py-2.5 px-3 font-semibold text-right">CTR</th>
@@ -689,32 +818,7 @@ export function TrackingAdsAndGeoSections(props: TrackingAdsAndGeoSectionsProps)
                     <tbody className="divide-y divide-slate-100">
                       {(() => {
                         const rawLandingPages = strictAdsLandingPages;
-                        const qLp = (adsLpQuery.trim() || searchTerm).toLowerCase();
-                        const filteredLandingPages = rawLandingPages
-                          .filter((lp) => {
-                            if (
-                              qLp &&
-                              !lp.url.toLowerCase().includes(qLp) &&
-                              !lp.campaignName.toLowerCase().includes(qLp)
-                            ) {
-                              return false;
-                            }
-                            if (adsLpCampFilter !== 'all' && lp.campaignName !== adsLpCampFilter) {
-                              return false;
-                            }
-                            if (adsLpMetricFilter === 'has_clicks' && (lp.clicks || 0) <= 0) {
-                              return false;
-                            }
-                            if (adsLpMetricFilter === 'has_conv' && (lp.conversions || 0) <= 0) {
-                              return false;
-                            }
-                            return true;
-                          })
-                          .sort((a, b) => {
-                            if (adsLpSort === 'clicks_desc') return (b.clicks || 0) - (a.clicks || 0);
-                            if (adsLpSort === 'conv_desc') return (b.conversions || 0) - (a.conversions || 0);
-                            return (b.cost || 0) - (a.cost || 0);
-                          });
+                        const filteredLandingPages = adsLpColFilter.filteredRows;
                         if (rawLandingPages.length === 0) {
                           return (
                             <tr>
@@ -779,18 +883,24 @@ export function TrackingAdsAndGeoSections(props: TrackingAdsAndGeoSectionsProps)
                           const matchedCamp = (campTable?.rows || []).find(
                             (r) => r.campaignName === lp.campaignName,
                           );
+                          const { host, path } = splitUrlForDisplay(lp.url);
                           return (
                             <tr key={`${lp.url}-${lp.campaignName}-${idx}`} className="hover:bg-slate-50/70">
-                              <th scope="row" className="py-2.5 px-4 font-mono text-[11px] font-medium text-slate-900 max-w-[320px]">
+                              <th scope="row" className="py-2.5 px-4 font-mono text-[11px] font-medium text-slate-900 min-w-[300px] max-w-[440px]">
                                 <a
                                   href={lp.url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="text-[#1A73E8] hover:underline inline-flex items-center gap-1 max-w-full"
+                                  className="text-[#1A73E8] hover:underline flex items-start gap-1.5 max-w-full"
                                   title={lp.url}
                                 >
-                                  <span className="truncate">{lp.url}</span>
-                                  <ExternalLink className="w-3 h-3 shrink-0" />
+                                  <span className="min-w-0 leading-tight">
+                                    <span className="block break-all font-semibold">{path}</span>
+                                    <span className="block text-[10px] text-slate-400 font-normal">
+                                      {host}
+                                    </span>
+                                  </span>
+                                  <ExternalLink className="w-3 h-3 shrink-0 mt-0.5" />
                                 </a>
                               </th>
                               <td className="py-2.5 px-3 text-slate-600 max-w-[200px] truncate" title={lp.campaignName}>
@@ -899,13 +1009,49 @@ export function TrackingAdsAndGeoSections(props: TrackingAdsAndGeoSectionsProps)
                     </select>
                   </div>
                 </div>
+                <div className="px-4 pt-2">
+                  <ActiveColumnFiltersBar
+                    filters={adsTermColFilter.filters}
+                    labels={{
+                      searchTerm: 'Cụm từ tìm kiếm',
+                      status: 'Trạng thái',
+                      campaignName: 'Nhóm QC / Chiến dịch',
+                    }}
+                    onClearOne={(k) => adsTermColFilter.setColumnFilter(k, null)}
+                    onClearAll={adsTermColFilter.clearAllFilters}
+                  />
+                </div>
                 <div tabIndex={0} role="region" aria-label="Bảng Cụm từ tìm kiếm Google Ads" className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
                       <tr>
-                        <th scope="col" className="py-2.5 px-4 font-semibold">Cụm từ tìm kiếm</th>
-                        <th scope="col" className="py-2.5 px-3 font-semibold">Trạng thái</th>
-                        <th scope="col" className="py-2.5 px-3 font-semibold">Nhóm QC / Chiến dịch</th>
+                        <th scope="col" className="py-2.5 px-4 font-semibold">
+                          <ColumnFilterHeader
+                            colKey="searchTerm"
+                            label="Cụm từ tìm kiếm"
+                            filters={adsTermColFilter.filters}
+                            options={adsTermColFilter.getUniqueOptions('searchTerm')}
+                            onChangeFilter={adsTermColFilter.setColumnFilter}
+                          />
+                        </th>
+                        <th scope="col" className="py-2.5 px-3 font-semibold">
+                          <ColumnFilterHeader
+                            colKey="status"
+                            label="Trạng thái"
+                            filters={adsTermColFilter.filters}
+                            options={adsTermColFilter.getUniqueOptions('status')}
+                            onChangeFilter={adsTermColFilter.setColumnFilter}
+                          />
+                        </th>
+                        <th scope="col" className="py-2.5 px-3 font-semibold">
+                          <ColumnFilterHeader
+                            colKey="campaignName"
+                            label="Nhóm QC / Chiến dịch"
+                            filters={adsTermColFilter.filters}
+                            options={adsTermColFilter.getUniqueOptions('campaignName')}
+                            onChangeFilter={adsTermColFilter.setColumnFilter}
+                          />
+                        </th>
                         <th scope="col" className="py-2.5 px-3 font-semibold text-right">Hiển thị</th>
                         <th scope="col" className="py-2.5 px-3 font-semibold text-right">Lượt nhấp</th>
                         <th scope="col" className="py-2.5 px-3 font-semibold text-right">CTR</th>
@@ -962,24 +1108,14 @@ export function TrackingAdsAndGeoSections(props: TrackingAdsAndGeoSectionsProps)
                             </div>
                           </td>
                         </tr>
+                      ) : adsTermColFilter.filteredRows.length === 0 ? (
+                        <tr>
+                          <td colSpan={8} className="py-6 text-center text-slate-500">
+                            Không có cụm từ tìm kiếm nào khớp với bộ lọc đang chọn.
+                          </td>
+                        </tr>
                       ) : (
-                        (ads?.breakdowns.searchTerms || [])
-                          .filter((st) => {
-                            const qSt = (adsTermQuery.trim() || searchTerm).toLowerCase();
-                            if (
-                              qSt &&
-                              !st.searchTerm.toLowerCase().includes(qSt) &&
-                              !st.campaignName.toLowerCase().includes(qSt) &&
-                              !st.adGroupName.toLowerCase().includes(qSt)
-                            ) {
-                              return false;
-                            }
-                            if (adsTermStatusFilter !== 'ALL' && st.status !== adsTermStatusFilter) {
-                              return false;
-                            }
-                            return true;
-                          })
-                          .map((st, idx) => (
+                        adsTermColFilter.filteredRows.map((st, idx) => (
                             <tr key={`${st.searchTerm}-${st.campaignName}-${idx}`} className="hover:bg-slate-50/70">
                               <th scope="row" className="py-2.5 px-4 font-semibold text-slate-900">
                                 {st.searchTerm}

@@ -8,7 +8,6 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   ExternalLink,
-  FilePlus2,
   FileText,
   Globe,
   LayoutDashboard,
@@ -20,11 +19,9 @@ import {
   X,
 } from 'lucide-react';
 import {
-  SEO_ARTICLE_STATUS_LABELS,
   UI_VOCABULARY,
   formatSafePeriodComparison,
   type M03AdsSeoDashboardDto,
-  type SeoArticleStatus,
   type WebsiteConfigItemDto,
 } from '@toantrung/contracts';
 import { apiRequest, peekApiCacheEntry } from '@/core/http/client';
@@ -33,15 +30,16 @@ import { loadRouteState, saveRouteState } from '@/core/http/route-state';
 import { useSession } from '@/core/session/SessionContext';
 import { useDashboardScope } from '@/core/dashboard/useDashboardScope';
 import { WebsiteDashboardHeader } from '@/components/common/WebsiteDashboardHeader';
+import {
+  ActiveColumnFiltersBar,
+  ColumnFilterHeader,
+  useTableColumnFilters,
+} from '@/components/common/TableColumnFilter';
 import { ExcelGoogleSheetMenuButton } from '@/components/common/ExcelGoogleSheetMenuButton';
 import { AnimatedMetricNumber } from '@/components/common/AnimatedMetricNumber';
 import { VerticalSectionNav } from '@/components/common/VerticalSectionNav';
 import { MktSpreadsheetCalcBar, useMktExcelSelection } from '@/components/common/MktSpreadsheetCalcBar';
 import { useVirtualRows } from '@/core/components/common/VirtualizedExcelGrid';
-const LedSeoQualityScorerModal = dynamic(
-  () => import('./LedSeoQualityScorerModal').then((m) => m.LedSeoQualityScorerModal),
-  { ssr: false },
-);
 const WpSiteAuditSection = dynamic(
   () => import('./WpSiteAuditSection').then((m) => m.WpSiteAuditSection),
   {
@@ -50,7 +48,6 @@ const WpSiteAuditSection = dynamic(
   },
 );
 import {
-  SeoContentTabSection,
   SeoDevicesCountriesSection,
   SeoPagesTabSection,
 } from './SeoContentAndDevicesTabs';
@@ -80,7 +77,6 @@ type SeoWorkspaceTab =
   | 'queries'
   | 'pages'
   | 'devices_countries'
-  | 'content'
   | 'wp_audit';
 
 const VALID_SEO_TABS: ReadonlySet<string> = new Set([
@@ -88,7 +84,6 @@ const VALID_SEO_TABS: ReadonlySet<string> = new Set([
   'queries',
   'pages',
   'devices_countries',
-  'content',
   'wp_audit',
 ]);
 
@@ -108,10 +103,6 @@ const SEO_SECTION_META: Record<SeoWorkspaceTab, { title: string; subtitle: strin
   devices_countries: {
     title: 'Thiết bị & Quốc gia',
     subtitle: 'Phân bổ tìm kiếm theo thiết bị và khu vực',
-  },
-  content: {
-    title: 'Kế hoạch nội dung',
-    subtitle: 'Bài viết SEO, bản nháp và tiến độ chốt bài nội bộ',
   },
   wp_audit: {
     title: 'Kiểm toán SEO Website (WordPress)',
@@ -145,19 +136,8 @@ function buildM03ApiPath(
   return `/api/v1/ads?${qs.toString()}`;
 }
 
-function formatWorkflowStatus(raw: string): string {
-  const upper = raw.toUpperCase() as SeoArticleStatus;
-  if (upper in SEO_ARTICLE_STATUS_LABELS) {
-    return SEO_ARTICLE_STATUS_LABELS[upper];
-  }
-  if (raw === 'published') return 'Đã chốt bài nội bộ';
-  if (raw === 'approved_scheduled') return 'Đã duyệt - chờ chốt bài';
-  return 'Bản nháp';
-}
-
 export function SeoKeywordsWorkspace() {
   const { user } = useSession();
-  const [scoringArticleId, setScoringArticleId] = useState<number | null>(null);
   const { scope, hydrated, updateScope } = useDashboardScope();
   const canEditContent = user?.roleCode !== 'ADS';
 
@@ -181,7 +161,6 @@ export function SeoKeywordsWorkspace() {
   });
   const [showAiPanel, setShowAiPanel] = useState(false);
   const [showUrlInspect, setShowUrlInspect] = useState(false);
-  const [showCreateContentForm, setShowCreateContentForm] = useState(false);
   const [wpSheetImportSignal, setWpSheetImportSignal] = useState(0);
 
   const [queriesPage, setQueriesPage] = useState(
@@ -201,13 +180,6 @@ export function SeoKeywordsWorkspace() {
   const [draftMaxCtr, setDraftMaxCtr] = useState('3');
   const [appliedMinImpr, setAppliedMinImpr] = useState(30);
   const [appliedMaxCtr, setAppliedMaxCtr] = useState(3);
-
-  // Form thêm bài vào kế hoạch nội dung
-  const [newKeywordText, setNewKeywordText] = useState('');
-  const [newTargetWebsite, setNewTargetWebsite] = useState<'toantrung.com.vn' | 'bangled.vn' | 'manhinhled.net.vn'>('toantrung.com.vn');
-  const [newTopicFocus, setNewTopicFocus] = useState('');
-  const [creatingContent, setCreatingContent] = useState(false);
-  const [contentStatusMsg, setContentStatusMsg] = useState<string | null>(null);
 
   useEffect(() => {
     const onPlatformSwitch = (e: Event) => {
@@ -396,57 +368,6 @@ export function SeoKeywordsWorkspace() {
 
   const seo = data?.seo;
 
-  const handleQuickPlanKeyword = (queryText: string) => {
-    const inferredDomain =
-      scope.websiteId === 'bangled.vn' || scope.websiteId === 'manhinhled.net.vn'
-        ? scope.websiteId
-        : 'toantrung.com.vn';
-    setNewKeywordText(queryText);
-    setNewTargetWebsite(inferredDomain);
-    setNewTopicFocus(`Tư vấn giải pháp và thông số kỹ thuật ${queryText} thực tế`);
-    setActiveTab('content');
-    setShowCreateContentForm(true);
-  };
-
-  const handleSubmitNewContent = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!canEditContent || creatingContent) return;
-    if (newKeywordText.trim().length < 2 || newTopicFocus.trim().length < 5) return;
-    setCreatingContent(true);
-    setContentStatusMsg(null);
-    setErrorMsg(null);
-    try {
-      const kwRes = await apiRequest<{ id: number; keyword: string }>('/api/v1/ads', {
-        method: 'POST',
-        csrfToken: user?.csrfToken,
-        body: {
-          action: 'create_keyword',
-          keywordText: newKeywordText.trim(),
-          targetWebsite: newTargetWebsite,
-        },
-      });
-      const artRes = await apiRequest<{ id: number; title: string }>('/api/v1/ads', {
-        method: 'POST',
-        csrfToken: user?.csrfToken,
-        body: {
-          action: 'generate_ai_draft',
-          keywordId: kwRes.id,
-          targetWebsite: newTargetWebsite,
-          topicFocus: newTopicFocus.trim(),
-        },
-      });
-      setContentStatusMsg(`Đã tạo bản nháp nội dung: "${artRes.title}"`);
-      setNewKeywordText('');
-      setNewTopicFocus('');
-      setShowCreateContentForm(false);
-      await fetchDashboard(true);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể tạo bản nháp nội dung.');
-    } finally {
-      setCreatingContent(false);
-    }
-  };
-
   const queryPageLinks = seo?.tables.queryPageLinks || [];
 
   const crossMatchedQueriesSet = useMemo(() => {
@@ -469,7 +390,7 @@ export function SeoKeywordsWorkspace() {
     );
   }, [crossFilterQuery, queryPageLinks]);
 
-  const queryRowsFiltered = useMemo(() => {
+  const queryRowsFilteredBase = useMemo(() => {
     let list = seo?.tables.queries.rows || [];
     if (crossMatchedQueriesSet) {
       list = list.filter((r) => crossMatchedQueriesSet.has(r.key.toLowerCase()));
@@ -481,6 +402,13 @@ export function SeoKeywordsWorkspace() {
     const kw = searchTerm.trim().toLowerCase();
     return list.filter((r) => r.key.toLowerCase().includes(kw));
   }, [seo?.tables.queries.rows, crossMatchedQueriesSet, outsideTop10Only, searchTerm]);
+
+  const queryColFilter = useTableColumnFilters(queryRowsFilteredBase, {
+    key: (r) => r.key,
+    clicks: (r) => r.clicks,
+    averagePosition: (r) => (r.averagePosition !== null ? `#${Math.round(r.averagePosition)}` : '—'),
+  });
+  const queryRowsFiltered = queryColFilter.filteredRows;
 
   const queryVirtualGrid = useVirtualRows({
     totalCount: queryRowsFiltered.length,
@@ -502,32 +430,16 @@ export function SeoKeywordsWorkspace() {
     return list.filter((r) => r.key.toLowerCase().includes(kw));
   }, [seo?.tables.pages.rows, crossMatchedPagesSet, searchTerm]);
 
-  const contentRowsFiltered = useMemo(() => {
-    const list = seo?.tables.content?.rows || [];
-    if (!searchTerm.trim()) return list;
-    const kw = searchTerm.trim().toLowerCase();
-    return list.filter(
-      (r) =>
-        r.title.toLowerCase().includes(kw) ||
-        r.targetQuery.toLowerCase().includes(kw) ||
-        (r.targetWebsite || '').toLowerCase().includes(kw),
-    );
-  }, [seo?.tables.content?.rows, searchTerm]);
-
   const activeTotalRows =
     activeTab === 'queries'
       ? seo?.tables.queries.totalRows || 0
       : activeTab === 'pages'
         ? seo?.tables.pages.totalRows || 0
-        : activeTab === 'content'
-          ? seo?.tables.content?.totalRows || 0
-          : 0;
+        : 0;
   const currentPageNum =
-    activeTab === 'content'
-      ? contentPage
-      : activeTab === 'pages'
-        ? pagesPage
-        : queriesPage;
+    activeTab === 'pages'
+      ? pagesPage
+      : queriesPage;
   const totalPages = Math.max(1, Math.ceil(activeTotalRows / 20));
 
   return (
@@ -626,12 +538,6 @@ export function SeoKeywordsWorkspace() {
         </div>
       )}
 
-      {contentStatusMsg && (
-        <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs text-emerald-800 font-medium">
-          {contentStatusMsg}
-        </div>
-      )}
-
       {showAiPanel && (
         <div
           role="dialog"
@@ -704,19 +610,6 @@ export function SeoKeywordsWorkspace() {
                   icon: MonitorSmartphone,
                   badge: seo?.tables.deviceCountry?.length ?? null,
                 },
-              ],
-            },
-            {
-              id: 'seo_plan',
-              label: 'Nội dung SEO',
-              defaultOpen: true,
-              items: [
-                {
-                  id: 'content',
-                  label: 'Kế hoạch nội dung',
-                  icon: FilePlus2,
-                  badge: seo?.tables.content?.totalRows ?? null,
-                },
                 {
                   id: 'wp_audit',
                   label: 'Kiểm toán SEO Website',
@@ -745,14 +638,14 @@ export function SeoKeywordsWorkspace() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {(activeTab === 'queries' || activeTab === 'pages' || activeTab === 'content') && (
+              {(activeTab === 'queries' || activeTab === 'pages') && (
                 <div className="relative">
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="search"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Tìm từ khóa, URL hoặc tiêu đề..."
+                    placeholder="Tìm từ khóa hoặc URL..."
                     className="h-8 pl-8 pr-3 rounded-lg border border-slate-200 text-xs text-slate-800 w-56 focus:outline-2 focus:outline-[#1E3A8A]"
                   />
                 </div>
@@ -769,16 +662,6 @@ export function SeoKeywordsWorkspace() {
                       ? 'Ẩn trạng thái lập chỉ mục'
                       : `Trạng thái trang trên Google (${data?.siteStatus.rows.length || 0})`}
                   </span>
-                </button>
-              )}
-              {activeTab === 'content' && canEditContent && (
-                <button
-                  type="button"
-                  onClick={() => setShowCreateContentForm((prev) => !prev)}
-                  className="h-8 px-3 rounded-lg bg-[#0B1D48] text-white text-xs font-semibold hover:bg-[#172D6E] inline-flex items-center gap-1.5"
-                >
-                  <FilePlus2 className="w-3.5 h-3.5" />
-                  Thêm kế hoạch bài viết
                 </button>
               )}
             </div>
@@ -1020,15 +903,6 @@ export function SeoKeywordsWorkspace() {
                       <strong className="text-slate-900">{q.impressions.toLocaleString('vi-VN')}</strong> lượt thấy · Tỷ lệ nhấp:{' '}
                       <strong className="text-amber-700">{q.ctrPct ?? 0}%</strong>
                     </div>
-                    {canEditContent && (
-                      <button
-                        type="button"
-                        onClick={() => handleQuickPlanKeyword(q.query)}
-                        className="h-7 px-2.5 rounded-lg bg-[#0F275C] hover:bg-[#1E3A8A] text-white text-[11px] font-semibold shrink-0 transition"
-                      >
-                        Viết bài tối ưu
-                      </button>
-                    )}
                   </div>
                 </div>
               );
@@ -1138,66 +1012,6 @@ export function SeoKeywordsWorkspace() {
         className="bg-white border border-slate-200 rounded-[12px] shadow-2xs overflow-hidden"
         style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 380px' }}
       >
-
-        {activeTab === 'content' && showCreateContentForm && canEditContent && (
-          <form
-            onSubmit={(e) => void handleSubmitNewContent(e)}
-            className="p-4 bg-slate-50 border-b border-slate-200 grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
-          >
-            <div className="md:col-span-3">
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                Từ khóa mục tiêu
-              </label>
-              <input
-                type="text"
-                required
-                minLength={2}
-                value={newKeywordText}
-                onChange={(e) => setNewKeywordText(e.target.value)}
-                placeholder="VD: màn hình led p2.5 hội trường"
-                className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs"
-              />
-            </div>
-            <div className="md:col-span-3">
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                Website đích
-              </label>
-              <select
-                value={newTargetWebsite}
-                onChange={(e) => setNewTargetWebsite(e.target.value as typeof newTargetWebsite)}
-                className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-medium"
-              >
-                <option value="toantrung.com.vn">Website Toàn Trung (toantrung.com.vn)</option>
-                <option value="bangled.vn">Chuyên trang Bảng LED (bangled.vn)</option>
-                <option value="manhinhled.net.vn">Chuyên trang Màn hình LED (manhinhled.net.vn)</option>
-              </select>
-            </div>
-            <div className="md:col-span-4">
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                Chủ đề bài viết dự kiến
-              </label>
-              <input
-                type="text"
-                required
-                minLength={5}
-                value={newTopicFocus}
-                onChange={(e) => setNewTopicFocus(e.target.value)}
-                placeholder="VD: Báo giá kỹ thuật và tiêu chuẩn lắp đặt màn hình LED hội trường"
-                className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs"
-              />
-            </div>
-            <div className="md:col-span-2 flex items-center gap-2">
-              <button
-                type="submit"
-                disabled={creatingContent}
-                className="h-9 px-3.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 disabled:opacity-50 w-full"
-              >
-                {creatingContent ? 'Đang tạo...' : 'Tạo bản nháp'}
-              </button>
-            </div>
-          </form>
-        )}
-
         {activeTab === 'queries' && (
           <div className="space-y-0">
             {outsideTop10Only && (
@@ -1256,11 +1070,37 @@ export function SeoKeywordsWorkspace() {
                     ))}
                   </tr>
                   <tr className="border-b border-slate-200">
-                    <th scope="col" className="py-2.5 px-4 text-left font-semibold">Từ khóa tìm kiếm</th>
-                    <th scope="col" className="py-2.5 px-3 text-right font-semibold">Click tìm kiếm</th>
+                    <th scope="col" className="py-2 px-4 text-left font-semibold">
+                      <ColumnFilterHeader
+                        colKey="key"
+                        label="Từ khóa tìm kiếm"
+                        filters={queryColFilter.filters}
+                        options={queryColFilter.getUniqueOptions('key')}
+                        onChangeFilter={queryColFilter.setColumnFilter}
+                      />
+                    </th>
+                    <th scope="col" className="py-2 px-3 text-right font-semibold">
+                      <ColumnFilterHeader
+                        colKey="clicks"
+                        label="Click tìm kiếm"
+                        align="right"
+                        filters={queryColFilter.filters}
+                        options={queryColFilter.getUniqueOptions('clicks')}
+                        onChangeFilter={queryColFilter.setColumnFilter}
+                      />
+                    </th>
                     <th scope="col" className="py-2.5 px-3 text-right font-semibold">Hiển thị tìm kiếm</th>
                     <th scope="col" className="py-2.5 px-3 text-right font-semibold">CTR</th>
-                    <th scope="col" className="py-2.5 px-3 text-right font-semibold">Vị trí trung bình</th>
+                    <th scope="col" className="py-2 px-3 text-right font-semibold">
+                      <ColumnFilterHeader
+                        colKey="averagePosition"
+                        label="Vị trí trung bình"
+                        align="right"
+                        filters={queryColFilter.filters}
+                        options={queryColFilter.getUniqueOptions('averagePosition')}
+                        onChangeFilter={queryColFilter.setColumnFilter}
+                      />
+                    </th>
                     <th scope="col" className="py-2.5 px-3 text-right font-semibold">So kỳ trước</th>
                     <th scope="col" className="py-2.5 px-4 text-right font-semibold">Thao tác</th>
                   </tr>
@@ -1331,15 +1171,6 @@ export function SeoKeywordsWorkspace() {
                                 Xem trang →
                               </button>
                             )}
-                            {canEditContent && (
-                              <button
-                                type="button"
-                                onClick={() => handleQuickPlanKeyword(r.key)}
-                                className="text-[11px] font-semibold text-[#1E3A8A] hover:underline"
-                              >
-                                Đưa vào nội dung
-                              </button>
-                            )}
                           </td>
                         </tr>
                       );
@@ -1402,19 +1233,11 @@ export function SeoKeywordsWorkspace() {
           />
         )}
 
-        {activeTab === 'content' && (
-          <SeoContentTabSection
-            rows={contentRowsFiltered}
-            formatWorkflowStatus={formatWorkflowStatus}
-            onScoreArticle={setScoringArticleId}
-          />
-        )}
-
         {activeTab === 'devices_countries' && (
           <SeoDevicesCountriesSection rows={seo?.tables.deviceCountry || []} />
         )}
 
-        {(activeTab === 'queries' || activeTab === 'pages' || activeTab === 'content') &&
+        {(activeTab === 'queries' || activeTab === 'pages') &&
           totalPages > 1 && (
           <div className="px-4 py-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
             <span>
@@ -1425,11 +1248,9 @@ export function SeoKeywordsWorkspace() {
                 type="button"
                 disabled={currentPageNum <= 1}
                 onClick={() =>
-                  activeTab === 'content'
-                    ? setContentPage((p) => Math.max(1, p - 1))
-                    : activeTab === 'pages'
-                      ? setPagesPage((p) => Math.max(1, p - 1))
-                      : setQueriesPage((p) => Math.max(1, p - 1))
+                  activeTab === 'pages'
+                    ? setPagesPage((p) => Math.max(1, p - 1))
+                    : setQueriesPage((p) => Math.max(1, p - 1))
                 }
                 className="px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-medium"
               >
@@ -1439,11 +1260,9 @@ export function SeoKeywordsWorkspace() {
                 type="button"
                 disabled={currentPageNum >= totalPages}
                 onClick={() =>
-                  activeTab === 'content'
-                    ? setContentPage((p) => Math.min(totalPages, p + 1))
-                    : activeTab === 'pages'
-                      ? setPagesPage((p) => Math.min(totalPages, p + 1))
-                      : setQueriesPage((p) => Math.min(totalPages, p + 1))
+                  activeTab === 'pages'
+                    ? setPagesPage((p) => Math.min(totalPages, p + 1))
+                    : setQueriesPage((p) => Math.min(totalPages, p + 1))
                 }
                 className="px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-medium"
               >
@@ -1456,11 +1275,6 @@ export function SeoKeywordsWorkspace() {
       )}
         </div>
       </div>
-      <LedSeoQualityScorerModal
-        articleId={scoringArticleId}
-        onClose={() => setScoringArticleId(null)}
-        user={user}
-      />
     </div>
   );
 }

@@ -96,8 +96,8 @@ export interface LeadSummaryAndRemindersBarProps {
   setReminderFilter: React.Dispatch<React.SetStateAction<LeadReminderFilter>>;
   b2bHorizonFilter: string;
   setB2bHorizonFilter: React.Dispatch<React.SetStateAction<string>>;
-  sourceWebsiteFilter: string;
-  setSourceWebsiteFilter: React.Dispatch<React.SetStateAction<string>>;
+  sourceWebsiteFilter?: string;
+  setSourceWebsiteFilter?: React.Dispatch<React.SetStateAction<string>>;
   dateRangePreset: StandardDatePreset;
   setDateRangePreset: React.Dispatch<React.SetStateAction<StandardDatePreset>>;
   customStartDate: string;
@@ -151,8 +151,6 @@ export function LeadSummaryAndRemindersBar({
   setReminderFilter,
   b2bHorizonFilter,
   setB2bHorizonFilter,
-  sourceWebsiteFilter,
-  setSourceWebsiteFilter,
   dateRangePreset,
   setDateRangePreset,
   customStartDate,
@@ -426,26 +424,9 @@ export function LeadSummaryAndRemindersBar({
             </button>
           )}
 
-          {/* Bộ lọc Website & Thời gian nằm cạnh nhau ngay dưới + Tạo Lead ở màn hình < 1024px */}
-          <div className="grid grid-cols-2 lg:flex items-center gap-2 w-full lg:w-auto shrink-0">
-            <select
-              aria-label="Lọc theo website nguồn"
-              value={sourceWebsiteFilter}
-              onChange={(e) => {
-                setSourceWebsiteFilter(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="w-full lg:w-auto min-h-9 lg:max-w-[185px] px-2.5 rounded-[10px] border border-slate-200 bg-white text-xs font-semibold text-slate-700 truncate focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
-            >
-              <option value="all">Tất cả website</option>
-              <option value="toantrung.com.vn">Website Toàn Trung (toantrung.com.vn)</option>
-              <option value="bangled.vn">Chuyên trang Bảng LED (bangled.vn)</option>
-              <option value="manhinhled.net.vn">Chuyên trang Màn hình LED (manhinhled.net.vn)</option>
-              <option value="bangdientu.com.vn">Chuyên trang Bảng điện tử (bangdientu.com.vn)</option>
-              <option value="__unresolved__">Chưa xác định website</option>
-            </select>
-
-            <div className="w-full lg:w-auto [&>*]:w-full lg:[&>*]:w-auto">
+          {/* Bộ lọc Thời gian nằm gọn ngay cạnh nút + Tạo Lead */}
+          <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
+            <div className="w-full lg:w-auto">
               <StandardDateRangeDropdown
                 preset={dateRangePreset}
                 customStartDate={customStartDate}

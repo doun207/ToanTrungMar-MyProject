@@ -913,6 +913,8 @@ export async function listLeadsForUser(
             : null,
       quoteSentAt: r.firstQuoteSentAt ? r.firstQuoteSentAt.toISOString() : null,
       quoteRespondedAt: r.quoteRespondedAt ? r.quoteRespondedAt.toISOString() : null,
+      closedAt: r.closedAt ? r.closedAt.toISOString() : null,
+      statusChangedAt: r.statusChangedAt ? r.statusChangedAt.toISOString() : r.updatedAt.toISOString(),
       isQuoteOverdue7Days: isOverdue7Days,
       isDuplicateAlert: r.isDuplicateAlert,
       duplicateType,
