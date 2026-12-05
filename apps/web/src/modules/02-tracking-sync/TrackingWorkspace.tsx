@@ -1101,13 +1101,45 @@ export function TrackingWorkspace() {
                             </tr>
                           );
                         }
-                        return filteredLp.map((row) => (
+                        const activeGa4Domain = (
+                          data?.scope.domain ||
+                          (scope.websiteId && scope.websiteId !== 'all'
+                            ? scope.websiteId
+                            : 'toantrung.com.vn')
+                        )
+                          .trim()
+                          .replace(/^https?:\/\//i, '')
+                          .replace(/\/+$/, '');
+                        return filteredLp.map((row) => {
+                          const lpHref = /^https?:\/\//i.test(row.landingPage)
+                            ? row.landingPage
+                            : row.landingPage.startsWith('(')
+                              ? null
+                              : `https://${activeGa4Domain}${
+                                  row.landingPage.startsWith('/')
+                                    ? row.landingPage
+                                    : `/${row.landingPage}`
+                                }`;
+                          return (
                           <tr key={row.landingPage} className="odd:bg-white even:bg-slate-50/40 hover:bg-blue-50/30">
                             <th
                               scope="row"
                               className="py-2.5 px-4 font-mono font-medium text-slate-800 max-w-[340px] break-words"
                             >
-                              {row.landingPage}
+                              {lpHref ? (
+                                <a
+                                  href={lpHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={`Mở trang thực tế: ${lpHref}`}
+                                  className="inline-flex items-center gap-1.5 text-[#1E3A8A] hover:underline max-w-full"
+                                >
+                                  <span className="break-all">{row.landingPage}</span>
+                                  <ExternalLink className="w-3 h-3 shrink-0" />
+                                </a>
+                              ) : (
+                                row.landingPage
+                              )}
                             </th>
                             <td className="py-2.5 px-3 whitespace-nowrap">
                               <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-medium">
@@ -1165,11 +1197,12 @@ export function TrackingWorkspace() {
                               {row.validLeadCount}
                             </td>
                           </tr>
-                        ));
+                          );
+                        });
                       })()}
                     </tbody>
                     {(() => {
-                      const filteredLp = (lpTable?.rows || []).filter((row) => {
+                      const filteredLp = lpColFilter.filteredRows.filter((row) => {
                         if (hideNoiseLp && row.categoryKey === 'technical_noise') return false;
                         if (lpCategoryFilter !== 'all' && row.categoryKey !== lpCategoryFilter) return false;
                         if (searchTerm && !row.landingPage.toLowerCase().includes(searchTerm)) return false;

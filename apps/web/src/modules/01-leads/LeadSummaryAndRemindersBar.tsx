@@ -282,6 +282,7 @@ export function LeadSummaryAndRemindersBar({
 
         <button
           type="button"
+          title="Bước 2: Sales đã tiếp nhận nhu cầu và đang khảo sát / bóc tách kỹ thuật / lập bảng báo giá nội bộ (chưa gửi file báo giá cho khách)"
           onClick={() => {
             if (viewMode === 'reminders') setViewMode('table');
             setStatusFilter('quoting');
@@ -308,12 +309,13 @@ export function LeadSummaryAndRemindersBar({
             {b2bSummaryCounts.quotingCount}
           </span>
           <span className="text-[11px] text-slate-500 mt-1">
-            Đang lập báo giá
+            Đang bóc tách &amp; lập BG (chưa gửi)
           </span>
         </button>
 
         <button
           type="button"
+          title="Bước 3: Sales đã gửi báo giá cho khách hàng (hệ thống khóa cứng giờ gửi BG realtime) và đang theo dõi / đàm phán chờ phản hồi chốt đơn"
           onClick={() => {
             if (viewMode === 'reminders') setViewMode('table');
             setStatusFilter('quote_sent');
@@ -340,7 +342,7 @@ export function LeadSummaryAndRemindersBar({
             {b2bSummaryCounts.quoteSentCount}
           </span>
           <span className="text-[11px] text-amber-800 font-medium mt-1">
-            {overdueCount > 0 ? `${overdueCount} quá hạn >7 ngày` : 'Chờ phản hồi'}
+            {overdueCount > 0 ? `${overdueCount} quá hạn >7 ngày` : 'Đã gửi khách · chờ phản hồi'}
           </span>
         </button>
 

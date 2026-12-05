@@ -814,13 +814,13 @@ export function SalesActivityWorkspace() {
 
       {/* CHARTS ROW */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
-        {/* LEFT: Bar chart by Sales */}
+        {/* LEFT: Vertical Column Chart + Horizontal Detail Toggle by Sales */}
         <section className="xl:col-span-7 rounded-2xl bg-white border border-slate-200/75 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col justify-between">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div className="flex items-center gap-2">
               <BarChart3 className="w-4 h-4 text-[#1E3A8A]" />
               <h2 className="text-sm font-bold text-slate-900">
-                Tiến độ xử lý Lead theo Sales
+                Biểu đồ cột: Hiệu suất &amp; Tiến độ Lead theo Sales
               </h2>
             </div>
             <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
@@ -844,72 +844,91 @@ export function SalesActivityWorkspace() {
               Chưa có dữ liệu Sales trong khoảng thời gian đã chọn.
             </div>
           ) : (
-            <div className="space-y-2.5 max-h-[280px] overflow-y-auto pr-1 [scrollbar-width:thin]">
-              {data.bySalesChart.map((row) => {
-                const isSelected =
-                  row.salesUserId !== null && String(row.salesUserId) === salesId;
-                const widthPct = (val: number) => `${Math.round((val / maxSalesBarTotal) * 100)}%`;
-                const quotingCombined = row.quoting + row.quoteSent;
-                return (
-                  <button
-                    key={row.salesUserId ?? 'unassigned'}
-                    type="button"
-                    onClick={() => {
-                      if (!data.scope.restrictToSelf && row.salesUserId !== null) {
-                        setSalesId((prev) =>
-                          prev === String(row.salesUserId) ? 'all' : String(row.salesUserId),
-                        );
-                      }
-                    }}
-                    className={`w-full text-left p-2.5 rounded-xl border transition ${
-                      isSelected
-                        ? 'border-[#1E3A8A]/40 bg-blue-50/50'
-                        : 'border-slate-100 hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between text-xs mb-1.5 gap-2">
-                      <span className="font-bold text-slate-900 truncate">
-                        {row.salesFullName}
+            <div className="overflow-x-auto pb-1">
+              <div className="min-w-[420px] h-[250px] pt-6 pb-2 px-2 flex items-end justify-around gap-3 border-b border-slate-200/90">
+                {data.bySalesChart.map((row) => {
+                  const isSelected =
+                    row.salesUserId !== null && String(row.salesUserId) === salesId;
+                  const quotingCombined = row.quoting + row.quoteSent;
+                  const barMaxPx = 156;
+                  const totalPx =
+                    row.total > 0
+                      ? Math.max(18, Math.round((row.total / maxSalesBarTotal) * barMaxPx))
+                      : 6;
+                  const segPx = (val: number) =>
+                    row.total > 0 && val > 0
+                      ? Math.max(4, Math.round((val / row.total) * totalPx))
+                      : 0;
+                  const shortName = row.salesFullName
+                    .trim()
+                    .split(/\s+/)
+                    .slice(-2)
+                    .join(' ');
+                  return (
+                    <button
+                      key={row.salesUserId ?? 'unassigned'}
+                      type="button"
+                      title={`${row.salesFullName}: Tổng ${row.total} Lead (Mới ${row.newLead} · Báo giá ${quotingCombined} · Đã chốt ${row.won} · Thất bại ${row.lost})`}
+                      onClick={() => {
+                        if (!data.scope.restrictToSelf && row.salesUserId !== null) {
+                          setSalesId((prev) =>
+                            prev === String(row.salesUserId) ? 'all' : String(row.salesUserId),
+                          );
+                        }
+                      }}
+                      className={`group flex-1 max-w-[96px] flex flex-col items-center justify-end gap-1.5 px-1.5 py-1 rounded-xl transition ${
+                        isSelected ? 'bg-blue-50/70 ring-1 ring-[#1E3A8A]/30' : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className="text-xs font-extrabold text-slate-900 tabular-nums">
+                        {row.total}
                       </span>
-                      <span className="text-[11px] text-slate-500 tabular-nums shrink-0">
-                        Mới {row.newLead} · BG {quotingCombined} ·{' '}
-                        <strong className="text-emerald-700">Chốt {row.won}</strong> ·{' '}
-                        <strong className="text-slate-900">{row.total} Lead</strong>
+                      <div
+                        style={{ height: `${totalPx}px` }}
+                        className="w-10 sm:w-11 rounded-t-lg bg-slate-100 overflow-hidden flex flex-col-reverse shadow-2xs group-hover:scale-[1.03] transition-transform"
+                      >
+                        {row.won > 0 && (
+                          <div
+                            style={{ height: `${segPx(row.won)}px` }}
+                            className="w-full bg-emerald-500"
+                          />
+                        )}
+                        {quotingCombined > 0 && (
+                          <div
+                            style={{ height: `${segPx(quotingCombined)}px` }}
+                            className="w-full bg-amber-400"
+                          />
+                        )}
+                        {row.newLead > 0 && (
+                          <div
+                            style={{ height: `${segPx(row.newLead)}px` }}
+                            className="w-full bg-sky-500"
+                          />
+                        )}
+                        {row.lost > 0 && (
+                          <div
+                            style={{ height: `${segPx(row.lost)}px` }}
+                            className="w-full bg-rose-400"
+                          />
+                        )}
+                      </div>
+                      <span
+                        className={`text-[11px] font-semibold truncate max-w-[88px] text-center leading-tight mt-1 ${
+                          isSelected ? 'text-[#1E3A8A] font-bold' : 'text-slate-700'
+                        }`}
+                      >
+                        {shortName}
                       </span>
-                    </div>
-                    <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex">
-                      {row.newLead > 0 && (
-                        <div
-                          style={{ width: widthPct(row.newLead) }}
-                          className="h-full bg-sky-500"
-                          title={`Vừa nhận: ${row.newLead}`}
-                        />
-                      )}
-                      {quotingCombined > 0 && (
-                        <div
-                          style={{ width: widthPct(quotingCombined) }}
-                          className="h-full bg-amber-400"
-                          title={`Đang / Đã gửi báo giá: ${quotingCombined}`}
-                        />
-                      )}
-                      {row.won > 0 && (
-                        <div
-                          style={{ width: widthPct(row.won) }}
-                          className="h-full bg-emerald-500"
-                          title={`Chốt thành công: ${row.won}`}
-                        />
-                      )}
-                      {row.lost > 0 && (
-                        <div
-                          style={{ width: widthPct(row.lost) }}
-                          className="h-full bg-rose-400"
-                          title={`Thất bại: ${row.lost}`}
-                        />
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
+                      <span className="text-[10px] text-emerald-700 font-semibold tabular-nums">
+                        Chốt {row.won}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-slate-400 mt-2">
+                Nhấn trực tiếp vào cột từng nhân viên Sales để lọc toàn bộ bảng tiến độ &amp; nhật ký bên dưới.
+              </p>
             </div>
           )}
         </section>

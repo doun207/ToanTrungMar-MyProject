@@ -47,6 +47,21 @@ export function TrackingChannelsSection({
   const [smQuery, setSmQuery] = useState('');
   const qCh = (channelQuery.trim() || searchTerm).toLowerCase();
   const qSm = (smQuery.trim() || searchTerm).toLowerCase();
+  const channelBaseRows = useMemo(
+    () =>
+      channelRows.filter(
+        (r) =>
+          !qCh ||
+          r.channelLabel.toLowerCase().includes(qCh) ||
+          (r.source || '').toLowerCase().includes(qCh) ||
+          (r.medium || '').toLowerCase().includes(qCh),
+      ),
+    [channelRows, qCh],
+  );
+  const channelColFilter = useTableColumnFilters(channelBaseRows, {
+    channelLabel: (r) => r.channelLabel,
+    sourceMedium: (r) => `${r.source || '—'} / ${r.medium || '—'}`,
+  });
 
   return (
             <div className="space-y-4">
@@ -59,7 +74,7 @@ export function TrackingChannelsSection({
               <section className="bg-white border border-slate-200/90 rounded-[12px] shadow-2xs overflow-hidden">
                 <div className="px-4 py-2.5 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold text-slate-800">
-                    Bảng Hiệu suất kênh GA4 ({channelRows.length})
+                    Bảng Hiệu suất kênh GA4 ({channelColFilter.filteredRows.length})
                   </span>
                   <div className="relative w-full sm:w-64">
                     <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -79,6 +94,15 @@ export function TrackingChannelsSection({
                   stats={ga4ExcelCalc.stats}
                   onClear={ga4ExcelCalc.clearSelection}
                 />
+                <ActiveColumnFiltersBar
+                  filters={channelColFilter.filters}
+                  labels={{
+                    channelLabel: 'Kênh marketing',
+                    sourceMedium: 'Nguồn / phương thức',
+                  }}
+                  onClearOne={(k) => channelColFilter.setColumnFilter(k, null)}
+                  onClearAll={channelColFilter.clearAllFilters}
+                />
                 <div tabIndex={0} role="region" aria-label="Bảng theo kênh" className="overflow-x-auto">
                   <table className="w-full text-left border-separate border-spacing-0 text-xs [&_td]:border-r [&_td]:border-b [&_td]:border-slate-200/80 [&_th]:border-r [&_th]:border-b [&_th]:border-slate-200">
                     <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 sticky top-0">
@@ -88,8 +112,24 @@ export function TrackingChannelsSection({
                         ))}
                       </tr>
                       <tr>
-                        <th scope="col" className="py-2.5 px-4 font-semibold">Kênh marketing</th>
-                        <th scope="col" className="py-2.5 px-3 font-semibold">Nguồn / phương thức</th>
+                        <th scope="col" className="py-2.5 px-4 font-semibold">
+                          <ColumnFilterHeader
+                            colKey="channelLabel"
+                            label="Kênh marketing"
+                            filters={channelColFilter.filters}
+                            options={channelColFilter.getUniqueOptions('channelLabel')}
+                            onChangeFilter={channelColFilter.setColumnFilter}
+                          />
+                        </th>
+                        <th scope="col" className="py-2.5 px-3 font-semibold">
+                          <ColumnFilterHeader
+                            colKey="sourceMedium"
+                            label="Nguồn / phương thức"
+                            filters={channelColFilter.filters}
+                            options={channelColFilter.getUniqueOptions('sourceMedium')}
+                            onChangeFilter={channelColFilter.setColumnFilter}
+                          />
+                        </th>
                         <th scope="col" className="py-2.5 px-3 font-semibold text-right">Phiên truy cập</th>
                         <th scope="col" className="py-2.5 px-3 font-semibold text-right">Phiên có tương tác</th>
                         <th scope="col" className="py-2.5 px-3 font-semibold text-right">Tỷ lệ tương tác</th>
@@ -104,15 +144,14 @@ export function TrackingChannelsSection({
                             Chưa đủ dữ liệu kênh GA4 trong khoảng ngày đang chọn (hệ thống tự động đồng bộ liên tục mỗi 15 phút).
                           </td>
                         </tr>
+                      ) : channelColFilter.filteredRows.length === 0 ? (
+                        <tr>
+                          <td colSpan={7} className="py-6 text-center text-slate-500">
+                            Không có kênh marketing nào khớp bộ lọc đang chọn.
+                          </td>
+                        </tr>
                       ) : (
-                        channelRows
-                          .filter(
-                            (r) =>
-                              !qCh ||
-                              r.channelLabel.toLowerCase().includes(qCh) ||
-                              (r.source || '').toLowerCase().includes(qCh) ||
-                              (r.medium || '').toLowerCase().includes(qCh),
-                          )
+                        channelColFilter.filteredRows
                           .map((r) => (
                             <tr key={r.channelKey} className="odd:bg-white even:bg-slate-50/40 hover:bg-blue-50/30">
                               <th scope="row" className="py-3 px-4 font-semibold text-slate-900">
