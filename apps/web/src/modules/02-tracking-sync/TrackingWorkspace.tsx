@@ -518,14 +518,6 @@ export function TrackingWorkspace() {
                 <span>Đối chứng L3</span>
               </button>
             )}
-            <Link
-              href="/settings"
-              title="Cấu hình thêm hoặc gắn website / GA4 property mới"
-              className="min-h-8 px-2.5 rounded-[10px] border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[#1E3A8A] text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
-            >
-              <Plus aria-hidden="true" className="w-3.5 h-3.5" />
-              <span>Thêm website</span>
-            </Link>
             <button
               type="button"
               onClick={() => void loadData({ manual: true })}
@@ -869,56 +861,9 @@ export function TrackingWorkspace() {
           {activeSection === 'landing_pages' && (
             <div className="space-y-3">
               <section className="bg-white border border-slate-200/90 rounded-[12px] shadow-2xs overflow-hidden">
-                {/* Bộ lọc phân loại trang đích + Ẩn trang kỹ thuật/nhân viên */}
-                <div className="px-4 py-3 bg-slate-50/70 border-b border-slate-200 space-y-2.5 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setLpCategoryFilter('all')}
-                        className={`px-2.5 py-1 rounded-lg font-semibold transition ${lpCategoryFilter === 'all'
-                            ? 'bg-[#1A73E8] text-white'
-                            : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
-                          }`}
-                      >
-                        Tất cả ({visibleLandingPageCount})
-                      </button>
-                      {(data?.tables.landingPageCategories || [])
-                        .filter((cat) => !hideNoiseLp || cat.categoryKey !== 'technical_noise')
-                        .map((cat) => (
-                          <button
-                            key={cat.categoryKey}
-                            type="button"
-                            onClick={() => setLpCategoryFilter(cat.categoryKey)}
-                            className={`px-2.5 py-1 rounded-lg font-semibold transition inline-flex items-center gap-1.5 ${lpCategoryFilter === cat.categoryKey
-                                ? 'bg-[#1A73E8] text-white'
-                                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
-                              }`}
-                          >
-                            <span>{cat.categoryLabel}</span>
-                            <span
-                              className={`tabular-nums text-[10px] px-1 rounded ${lpCategoryFilter === cat.categoryKey ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                                }`}
-                            >
-                              {cat.newUsers !== null ? cat.newUsers : cat.sessions}
-                            </span>
-                          </button>
-                        ))}
-                    </div>
-
-                    <label className="inline-flex items-center gap-1.5 text-slate-600 font-medium cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={hideNoiseLp}
-                        onChange={(e) => setHideNoiseLp(e.target.checked)}
-                        className="rounded border-slate-300 text-[#1E3A8A]"
-                      />
-                      <span>Ẩn trang kỹ thuật / (not set)</span>
-                    </label>
-                  </div>
-
-                  {/* Thanh tìm kiếm & lọc thẩm mỹ (thay cho hàng ô nhập rời rạc trong tiêu đề bảng) */}
-                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/80">
+                {/* Thanh tìm kiếm & lọc gọn sạch (phân loại trang đích đã có sẵn filter ngay trên cột Phân loại) */}
+                <div className="px-4 py-3 bg-slate-50/70 border-b border-slate-200 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
                     <div className="relative flex-1 min-w-[200px] max-w-sm">
                       <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
@@ -998,7 +943,20 @@ export function TrackingWorkspace() {
                       Có Lead CRM &gt; 0
                     </button>
 
-                    {(lpPathQuery || lpCategoryFilter !== 'all' || lpMinClicks !== 'all' || lpMinForms !== 'all' || lpMinLeads !== 'all' || lpSortBy !== 'default') && (
+                    <label
+                      title="Lọc bỏ các trang nội bộ/kỹ thuật của Google Analytics như (not set), /wp-admin/, trang xem trước bản nháp"
+                      className="ml-auto inline-flex items-center gap-1.5 text-slate-600 font-medium cursor-pointer select-none"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={hideNoiseLp}
+                        onChange={(e) => setHideNoiseLp(e.target.checked)}
+                        className="rounded border-slate-300 text-[#1E3A8A]"
+                      />
+                      <span>Ẩn trang kỹ thuật / (not set)</span>
+                    </label>
+
+                    {(lpPathQuery || lpMinClicks !== 'all' || lpMinForms !== 'all' || lpMinLeads !== 'all' || lpSortBy !== 'default') && (
                       <button
                         type="button"
                         onClick={() => {

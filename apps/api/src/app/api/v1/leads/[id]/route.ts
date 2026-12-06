@@ -213,6 +213,7 @@ export async function PATCH(
           actionType: 'add_note',
           actionById: auth.user.id,
           actorType: 'user',
+          newStatus: existing.pipelineStatus,
           note,
         },
       });

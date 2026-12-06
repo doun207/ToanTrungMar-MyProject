@@ -154,6 +154,7 @@ export interface LeadDetailPipelineTabProps {
   setReassignDetail: React.Dispatch<React.SetStateAction<string>>;
   filteredSalesForReassign: SalesAssigneeOptionDto[];
   onTransitionPipeline: (e: React.FormEvent) => void | Promise<void>;
+  onAddQuickStageNote?: (noteText: string) => void | Promise<void>;
   onCreatePriceAlert: (e: React.FormEvent) => void | Promise<void>;
   onMarkSpam: (e: React.FormEvent) => void | Promise<void>;
   onReviewSpam: (decision: 'confirm_spam' | 'restore_lead') => void | Promise<void>;
@@ -193,6 +194,33 @@ export function LeadDetailPipelineTab({
   onReviewSpam,
   onReassignSales,
 }: LeadDetailPipelineTabProps) {
+  const stageNoteLog = React.useMemo(() => {
+    return (selectedLead.activities || [])
+      .filter((act) => {
+        if (
+          act.actionType !== 'add_note' &&
+          act.actionType !== 'status_change' &&
+          act.actionType !== 'reopen_lead'
+        ) {
+          return false;
+        }
+        const txt = (act.noteContent || '').trim();
+        if (!txt) return false;
+        if (/^\[Đồng bộ tự động từ Gmail:/i.test(txt)) return false;
+        if (/^Tiếp nhận Lead từ/i.test(txt)) return false;
+        return true;
+      })
+      .slice()
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }, [selectedLead.activities]);
+
+  const activeStageNotes = React.useMemo(() => {
+    return stageNoteLog.filter((act) => {
+      const stageKey = (act.toStatus || act.fromStatus || selectedLead.pipelineStatus) as PipelineStatus;
+      return stageKey === targetStatus;
+    });
+  }, [stageNoteLog, targetStatus, selectedLead.pipelineStatus]);
+
   if (previewMode) {
     const nextAction = computeNextActionSummary(selectedLead);
     const sortedActivities = (selectedLead.activities || [])
@@ -288,9 +316,10 @@ export function LeadDetailPipelineTab({
                 ) : (
                   <input
                     type="text"
+                    required
                     value={statusNote}
                     onChange={(e) => setStatusNote(e.target.value)}
-                    placeholder="Ghi chú kết quả / trao đổi..."
+                    placeholder="Nhập ghi chú tiến độ / nội dung trao đổi (bắt buộc)..."
                     className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                   />
                 )}
@@ -690,7 +719,7 @@ export function LeadDetailPipelineTab({
                     <button
                       key={st}
                       type="button"
-                      disabled={!canEditSelectedLead || submitting}
+                      disabled={submitting}
                       onClick={() => setTargetStatus(st)}
                       className="group flex flex-col items-center text-center focus:outline-none disabled:cursor-not-allowed"
                     >
@@ -812,10 +841,11 @@ export function LeadDetailPipelineTab({
                   <Pencil className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
+                    required
                     disabled={!canEditSelectedLead}
                     value={statusNote}
                     onChange={(e) => setStatusNote(e.target.value)}
-                    placeholder="Ghi chú tiến độ, nội dung trao đổi..."
+                    placeholder="Nhập ghi chú tiến độ / nội dung trao đổi (bắt buộc)..."
                     className="w-full h-9 pl-8 pr-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                   />
                 </div>
@@ -826,11 +856,60 @@ export function LeadDetailPipelineTab({
                     className="h-9 px-4 rounded-xl bg-[#2563EB] hover:bg-[#1E3A8A] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 shadow-2xs transition"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Cập nhật Pipeline</span>
+                    <span>{submitting ? 'Đang cập nhật...' : 'Cập nhật Pipeline'}</span>
                   </button>
                 )}
               </div>
             ) : null}
+
+            {/* Nhật ký ghi chú KD chỉ hiển thị đúng trạng thái đang chọn trên Pipeline */}
+            <div className="pt-3 border-t border-slate-100 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-bold text-slate-800">
+                  Ghi chú giai đoạn &quot;{PIPELINE_STATUS_LABELS[targetStatus]}&quot; ({activeStageNotes.length})
+                </p>
+                <span className="px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-[#1E3A8A] text-[10px] font-semibold">
+                  Realtime · Tự động ghi giờ
+                </span>
+              </div>
+
+              {activeStageNotes.length === 0 ? (
+                <p className="py-2.5 px-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 text-[11px] text-slate-400">
+                  Chưa có ghi chú ở giai đoạn &quot;{PIPELINE_STATUS_LABELS[targetStatus]}&quot;. Nhập ghi chú phía trên và bấm &quot;Cập nhật Pipeline&quot; để lưu.
+                </p>
+              ) : (
+                <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1 [scrollbar-width:thin]">
+                  {activeStageNotes.map((act) => {
+                    const d = new Date(act.createdAt);
+                    const ddmm = Number.isNaN(d.getTime())
+                      ? '—'
+                      : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+                    const hhmm = Number.isNaN(d.getTime())
+                      ? ''
+                      : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+                    return (
+                      <div
+                        key={act.id}
+                        className="px-3 py-2 rounded-xl bg-slate-50/70 border border-slate-200/80 text-xs flex items-start justify-between gap-3"
+                      >
+                        <div className="min-w-0 leading-relaxed">
+                          <span className="font-bold text-[#1E3A8A] tabular-nums">{ddmm}</span>
+                          {hhmm && (
+                            <span className="text-[11px] text-slate-400 tabular-nums ml-1">
+                              ({hhmm})
+                            </span>
+                          )}
+                          <span className="text-slate-800 ml-2">{act.noteContent}</span>
+                        </div>
+                        <span className="text-[11px] text-slate-400 font-medium whitespace-nowrap shrink-0">
+                          {formatActivityActor(act)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </form>
 
           {/* 2. Chuyển giao Nhân viên kinh doanh (cột trái dưới Pipeline) */}
@@ -890,110 +969,115 @@ export function LeadDetailPipelineTab({
           )}
         </div>
 
-        {/* CỘT PHẢI (5/12): Kiểm soát rủi ro */}
+        {/* CỘT PHẢI (5/12): Kiểm soát rủi ro (thiết kế sạch gọn, cân đối, không gây rối mắt) */}
         <div className="lg:col-span-5 space-y-4">
           {canEditSelectedLead && (
-            <div className="p-4 sm:p-5 rounded-2xl bg-orange-50/60 border border-orange-200/90 space-y-3.5 shadow-2xs">
-              <p className="font-bold text-orange-950 flex items-center gap-2 text-sm sm:text-base">
-                <ShieldAlert className="w-4 h-4 text-orange-600" />
-                <span>Kiểm soát rủi ro</span>
-              </p>
-
-              {/* Cảnh báo nghi dò giá */}
-              <form
-                onSubmit={(e) => void onCreatePriceAlert(e)}
-                className="space-y-2"
-              >
-                <label className="text-xs font-bold text-orange-900 flex items-center gap-1.5">
-                  <AlertTriangle className="w-3.5 h-3.5 text-orange-600 shrink-0" />
-                  <span>Cảnh báo nghi dò giá</span>
-                </label>
-                <div className="flex flex-col gap-2">
-                  <input
-                    type="text"
-                    required
-                    value={priceCheckReason}
-                    onChange={(e) => setPriceCheckReason(e.target.value)}
-                    placeholder="Căn cứ xác định đối thủ khảo giá..."
-                    className="w-full min-w-0 h-9 px-3 rounded-xl border border-orange-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-orange-500"
-                  />
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="w-full sm:w-auto sm:self-end h-9 px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shrink-0 shadow-2xs transition"
-                  >
-                    Phát cảnh báo
-                  </button>
-                </div>
-              </form>
-
-              {/* Đánh dấu Spam */}
-              <form
-                onSubmit={(e) => void onMarkSpam(e)}
-                className="space-y-2 pt-2.5 border-t border-orange-200/60"
-              >
-                <label className="text-xs font-bold text-orange-900 flex items-center gap-1.5">
-                  <Ban className="w-3.5 h-3.5 text-orange-600 shrink-0" />
-                  <span>Đánh dấu Spam</span>
-                </label>
-                <div className="flex flex-col gap-2">
-                  <select
-                    value={spamReason}
-                    onChange={(e) =>
-                      setSpamReason(e.target.value as (typeof SPAM_REASONS)[number])
-                    }
-                    className="w-full min-w-0 h-9 px-3 rounded-xl border border-orange-200 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-orange-500"
-                  >
-                    {SPAM_REASONS.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="w-full sm:w-auto sm:self-end h-9 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shrink-0 shadow-2xs transition"
-                  >
-                    Gắn cờ Spam
-                  </button>
-                </div>
-                <p className="text-[11px] text-slate-500 leading-relaxed">
-                  SĐT sai / Nhầm máy tự loại khỏi báo cáo Ads; Đối thủ khảo giá vào diện chờ xác nhận.
+            <div className="rounded-2xl bg-white border border-slate-200/90 shadow-2xs overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
+                <p className="font-bold text-slate-900 flex items-center gap-2 text-sm">
+                  <span className="w-7 h-7 rounded-lg bg-amber-50 border border-amber-200/80 text-amber-700 grid place-items-center shrink-0">
+                    <ShieldAlert className="w-3.5 h-3.5" />
+                  </span>
+                  <span>Kiểm soát rủi ro</span>
                 </p>
-              </form>
+                {selectedLead.spamStatus !== 'NONE' && (
+                  <span className="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold">
+                    Đang gắn cờ Spam
+                  </span>
+                )}
+              </div>
 
-              {/* Duyệt Spam dành cho Quản lý / Admin nếu Lead đang có cờ Spam */}
-              {selectedLead.spamStatus !== 'NONE' && canReassign && (
-                <div className="p-3 rounded-xl bg-white border border-orange-300 flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs text-amber-950">
-                    <span className="font-bold block">
-                      Đang gắn cờ Spam: {selectedLead.spamReason || 'Chưa rõ lý do'}
-                    </span>
-                    <span className="text-[11px] text-slate-500">
-                      Quản lý duyệt loại khỏi báo cáo Ads hoặc khôi phục Lead
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
+              <div className="p-4 space-y-4">
+                {/* 1. Cảnh báo nghi dò giá */}
+                <form onSubmit={(e) => void onCreatePriceAlert(e)} className="space-y-2">
+                  <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>Cảnh báo đối thủ dò giá</span>
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      required
+                      value={priceCheckReason}
+                      onChange={(e) => setPriceCheckReason(e.target.value)}
+                      placeholder="Nhập căn cứ xác định đối thủ khảo giá..."
+                      className="flex-1 min-w-0 h-9 px-3 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs text-slate-800 focus:outline-none focus:border-amber-500"
+                    />
                     <button
-                      type="button"
+                      type="submit"
                       disabled={submitting}
-                      onClick={() => void onReviewSpam('confirm_spam')}
-                      className="h-8 px-3 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold"
+                      className="h-9 px-3.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shrink-0 transition disabled:opacity-50"
                     >
-                      Duyệt loại khỏi Ads
-                    </button>
-                    <button
-                      type="button"
-                      disabled={submitting}
-                      onClick={() => void onReviewSpam('restore_lead')}
-                      className="h-8 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold"
-                    >
-                      Khôi phục Lead
+                      Cảnh báo
                     </button>
                   </div>
-                </div>
-              )}
+                </form>
+
+                {/* 2. Đánh dấu Spam */}
+                <form
+                  onSubmit={(e) => void onMarkSpam(e)}
+                  className="space-y-2 pt-3.5 border-t border-slate-100"
+                >
+                  <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                    <Ban className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                    <span>Đánh dấu Spam / Loại khỏi báo cáo Ads</span>
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={spamReason}
+                      onChange={(e) =>
+                        setSpamReason(e.target.value as (typeof SPAM_REASONS)[number])
+                      }
+                      className="flex-1 min-w-0 h-9 px-3 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-rose-500"
+                    >
+                      {SPAM_REASONS.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="h-9 px-3.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white text-xs font-semibold shrink-0 transition disabled:opacity-50"
+                    >
+                      Gắn Spam
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                    SĐT sai / Nhầm máy tự loại khỏi báo cáo Ads; Đối thủ khảo giá chờ Quản lý xác nhận.
+                  </p>
+                </form>
+
+                {/* Duyệt Spam dành cho Quản lý / Admin nếu Lead đang có cờ Spam */}
+                {selectedLead.spamStatus !== 'NONE' && canReassign && (
+                  <div className="p-3 rounded-xl bg-rose-50/50 border border-rose-200 space-y-2">
+                    <div className="text-xs text-rose-950">
+                      <span className="font-bold block">
+                        Lý do gắn cờ: {selectedLead.spamReason || 'Chưa rõ lý do'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => void onReviewSpam('confirm_spam')}
+                        className="flex-1 h-8 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold"
+                      >
+                        Duyệt loại khỏi Ads
+                      </button>
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => void onReviewSpam('restore_lead')}
+                        className="flex-1 h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold"
+                      >
+                        Khôi phục Lead
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>

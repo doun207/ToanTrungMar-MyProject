@@ -10,6 +10,50 @@ import type {
   M04UnclassifiedProductHintDto,
 } from '@toantrung/contracts';
 import { MktSpreadsheetCalcBar, useMktExcelSelection } from '@/components/common/MktSpreadsheetCalcBar';
+import {
+  ReportColumnCustomizerModal,
+  ReportSelectedExtractToolbar,
+  copySelectedReportTable,
+  downloadSelectedReportCsv,
+  extractSelectedReportRows,
+  useReportColumnConfig,
+  type ReportColumnDef,
+  type ReportColumnPreset,
+} from './ReportColumnCustomizerModal';
+
+const PRODUCT_REPORT_COLUMNS: ReportColumnDef[] = [
+  { key: 'productCode', label: 'Mã SP', group: 'Thông tin mặt hàng', locked: true },
+  { key: 'categoryLabel', label: 'Nhóm ngành', group: 'Thông tin mặt hàng' },
+  { key: 'productName', label: 'Tên mặt hàng', group: 'Thông tin mặt hàng' },
+  { key: 'unit', label: 'ĐVT', group: 'Thông tin mặt hàng' },
+  { key: 'leadCount', label: 'Tiếp nhận', group: 'Phễu Tiếp nhận & Báo giá', align: 'right' },
+  { key: 'validCount', label: 'Hợp lệ', group: 'Phễu Tiếp nhận & Báo giá', align: 'right' },
+  { key: 'newLeadCount', label: 'Mới', group: 'Phễu Tiếp nhận & Báo giá', align: 'right' },
+  { key: 'quotingCount', label: 'Đang BG', group: 'Phễu Tiếp nhận & Báo giá', align: 'right' },
+  { key: 'quoteSentCount', label: 'Đã gửi BG', group: 'Phễu Tiếp nhận & Báo giá', align: 'right' },
+  { key: 'overdueCount', label: 'Quá hạn >7n', group: 'Phễu Tiếp nhận & Báo giá', align: 'right' },
+  { key: 'wonCount', label: 'Chốt', group: 'Kết quả Chốt & Tỷ lệ', align: 'right' },
+  { key: 'lostCount', label: 'Thất bại', group: 'Kết quả Chốt & Tỷ lệ', align: 'right' },
+  { key: 'winRatePct', label: 'Tỷ lệ chốt', group: 'Kết quả Chốt & Tỷ lệ', align: 'right' },
+  { key: 'shareOfClassifiedPct', label: 'Tỷ trọng', group: 'Kết quả Chốt & Tỷ lệ', align: 'right' },
+];
+
+const PRODUCT_DEFAULT_COL_KEYS = PRODUCT_REPORT_COLUMNS.map((c) => c.key);
+
+const PRODUCT_BUILT_IN_PRESETS: ReportColumnPreset[] = [
+  {
+    id: 'boss_product_summary',
+    name: 'Nộp Sếp (Hỏi & Chốt)',
+    keys: ['productCode', 'productName', 'leadCount', 'validCount', 'wonCount', 'winRatePct', 'shareOfClassifiedPct'],
+    builtIn: true,
+  },
+  {
+    id: 'quote_followup',
+    name: 'Phễu Báo giá & Quá hạn',
+    keys: ['productCode', 'productName', 'newLeadCount', 'quotingCount', 'quoteSentCount', 'overdueCount'],
+    builtIn: true,
+  },
+];
 
 interface ProductCatalogBreakdownPanelProps {
   catalogRows: M04ProductCatalogRowDto[];
@@ -30,9 +74,16 @@ export function ProductCatalogBreakdownPanel({
 }: ProductCatalogBreakdownPanelProps) {
   const captionId = useId();
   const [activeCat, setActiveCat] = useState<CategoryTabKey>('all');
-  const [showZeroItems, setShowZeroItems] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [hintsExpanded, setHintsExpanded] = useState<boolean>(true);
+  const [colModalOpen, setColModalOpen] = useState<boolean>(false);
+  const [copiedTable, setCopiedTable] = useState<boolean>(false);
+  const colCfg = useReportColumnConfig(
+    'tt_m04_product_cols_v1',
+    PRODUCT_REPORT_COLUMNS,
+    PRODUCT_DEFAULT_COL_KEYS,
+    PRODUCT_BUILT_IN_PRESETS,
+  );
   const calc = useMktExcelSelection();
 
   const tabRefs = useRef<Record<CategoryTabKey, HTMLButtonElement | null>>({
@@ -42,8 +93,9 @@ export function ProductCatalogBreakdownPanel({
     other: null,
   });
 
+  // Chỉ giữ những mặt hàng có ghi nhận tiếp nhận (leadCount > 0), ẩn toàn bộ mặt hàng 0 Lead
   const classifiedRows = useMemo(
-    () => catalogRows.filter((r) => !r.isUnclassifiedProduct),
+    () => catalogRows.filter((r) => !r.isUnclassifiedProduct && r.leadCount > 0),
     [catalogRows],
   );
   const unclassifiedRow = useMemo(
@@ -57,7 +109,7 @@ export function ProductCatalogBreakdownPanel({
     const boardCount = classifiedRows.filter((r) => r.categoryGroup === 'electronic_board').length;
     const otherCount = classifiedRows.filter((r) => r.categoryGroup === 'other').length;
     return [
-      { key: 'all', label: `Tất cả (${totalCatalogCount} SP)` },
+      { key: 'all', label: `Tất cả có phát sinh (${totalCatalogCount} SP)` },
       { key: 'led_screen', label: `Màn hình LED (${ledCount})` },
       { key: 'electronic_board', label: `Bảng điện tử (${boardCount})` },
       { key: 'other', label: `Nhu cầu khác (${otherCount})` },
@@ -68,7 +120,6 @@ export function ProductCatalogBreakdownPanel({
     const q = searchQuery.trim().toLowerCase();
     return classifiedRows.filter((r) => {
       if (activeCat !== 'all' && r.categoryGroup !== activeCat) return false;
-      if (!showZeroItems && r.leadCount === 0) return false;
       if (
         q &&
         !r.productCode.toLowerCase().includes(q) &&
@@ -79,7 +130,7 @@ export function ProductCatalogBreakdownPanel({
       }
       return true;
     });
-  }, [classifiedRows, activeCat, showZeroItems, searchQuery]);
+  }, [classifiedRows, activeCat, searchQuery]);
 
   const footerTotals = useMemo(() => {
     const base = [...visibleCatalogRows];
@@ -128,6 +179,84 @@ export function ProductCatalogBreakdownPanel({
     if (cg === 'electronic_board') return 'bg-violet-50 text-violet-800 border-violet-200';
     if (cg === 'other') return 'bg-slate-100 text-slate-700 border-slate-200';
     return 'bg-amber-50 text-amber-900 border-amber-200';
+  };
+
+  const extractCatalogRecords = () => {
+    const bodyRows = extractSelectedReportRows(
+      colCfg.orderedColumns,
+      visibleCatalogRows,
+      (r, key) => {
+        switch (key) {
+          case 'productCode':
+            return r.productCode;
+          case 'categoryLabel':
+            return r.categoryLabel;
+          case 'productName':
+            return r.productName;
+          case 'unit':
+            return r.unit;
+          case 'leadCount':
+            return r.leadCount;
+          case 'validCount':
+            return r.validCount;
+          case 'newLeadCount':
+            return r.newLeadCount;
+          case 'quotingCount':
+            return r.quotingCount;
+          case 'quoteSentCount':
+            return r.quoteSentCount;
+          case 'overdueCount':
+            return r.overdueCount;
+          case 'wonCount':
+            return r.wonCount;
+          case 'lostCount':
+            return r.lostCount;
+          case 'winRatePct':
+            return r.winRatePct !== null && r.winRatePct !== undefined ? `${r.winRatePct}%` : '—';
+          case 'shareOfClassifiedPct':
+            return r.shareOfClassifiedPct !== null && r.shareOfClassifiedPct !== undefined
+              ? `${r.shareOfClassifiedPct}%`
+              : '—';
+          default:
+            return '—';
+        }
+      },
+    );
+    const totalRow = extractSelectedReportRows(colCfg.orderedColumns, [footerTotals], (t, key) => {
+      switch (key) {
+        case 'productCode':
+          return 'TỔNG CỘNG';
+        case 'categoryLabel':
+          return '';
+        case 'productName':
+          return `${visibleCatalogRows.length} mặt hàng đang hiển thị`;
+        case 'unit':
+          return '';
+        case 'leadCount':
+          return t.leadCount;
+        case 'validCount':
+          return t.validCount;
+        case 'newLeadCount':
+          return t.newLeadCount;
+        case 'quotingCount':
+          return t.quotingCount;
+        case 'quoteSentCount':
+          return t.quoteSentCount;
+        case 'overdueCount':
+          return t.overdueCount;
+        case 'wonCount':
+          return t.wonCount;
+        case 'lostCount':
+          return t.lostCount;
+        case 'winRatePct':
+          return t.winRateText;
+        case 'shareOfClassifiedPct':
+          return '—';
+        default:
+          return '—';
+      }
+    });
+    return [...bodyRows, ...totalRow];
   };
 
   return (
@@ -266,15 +395,9 @@ export function ProductCatalogBreakdownPanel({
                   className="h-8 w-64 max-w-full rounded-lg border border-slate-200 bg-white pl-8 pr-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
-              <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={showZeroItems}
-                  onChange={(e) => setShowZeroItems(e.target.checked)}
-                  className="accent-[#1553A2]"
-                />
-                <span>Hiện cả mặt hàng 0 Lead</span>
-              </label>
+              <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold">
+                Chỉ hiện mặt hàng có tiếp nhận
+              </span>
             </div>
           </div>
 
@@ -311,6 +434,34 @@ export function ProductCatalogBreakdownPanel({
           </div>
         </div>
 
+        <ReportSelectedExtractToolbar
+          totalColsCount={PRODUCT_REPORT_COLUMNS.length}
+          selectedCols={colCfg.orderedColumns}
+          presets={colCfg.presets}
+          activePresetId={colCfg.activePresetId}
+          onSelectPreset={colCfg.selectPreset}
+          onOpenCustomizer={() => setColModalOpen(true)}
+          onCopyTable={() => {
+            void copySelectedReportTable(colCfg.orderedColumns, extractCatalogRecords()).then(
+              (ok) => {
+                if (ok) {
+                  setCopiedTable(true);
+                  window.setTimeout(() => setCopiedTable(false), 2400);
+                }
+              },
+            );
+          }}
+          copiedFeedback={copiedTable}
+          onDownloadCsv={() =>
+            downloadSelectedReportCsv(
+              'bao-cao-mat-hang-toan-trung.csv',
+              colCfg.orderedColumns,
+              extractCatalogRecords(),
+            )
+          }
+          hasRows={visibleCatalogRows.length > 0}
+        />
+
         <MktSpreadsheetCalcBar
           title={`Kiểm toán ${totalCatalogCount} mặt hàng Toàn Trung`}
           excelMode={calc.excelMode}
@@ -331,55 +482,28 @@ export function ProductCatalogBreakdownPanel({
             </caption>
             <thead className="sticky top-0 z-10 bg-slate-100 text-slate-700 uppercase">
               <tr>
-                <th scope="col" className="sticky left-0 z-20 bg-slate-100 px-3.5 py-2.5 min-w-[165px]">
-                  Mã SP
-                </th>
-                <th scope="col" className="px-3 py-2.5 whitespace-nowrap">
-                  Nhóm ngành
-                </th>
-                <th scope="col" className="px-3 py-2.5 min-w-[210px]">
-                  Tên mặt hàng
-                </th>
-                <th scope="col" className="px-2.5 py-2.5 whitespace-nowrap">
-                  ĐVT
-                </th>
-                <th scope="col" className="px-3 py-2.5 text-right whitespace-nowrap">
-                  Tiếp nhận
-                </th>
-                <th scope="col" className="px-3 py-2.5 text-right whitespace-nowrap">
-                  Hợp lệ
-                </th>
-                <th scope="col" className="px-2.5 py-2.5 text-right whitespace-nowrap">
-                  Mới
-                </th>
-                <th scope="col" className="px-2.5 py-2.5 text-right whitespace-nowrap">
-                  Đang BG
-                </th>
-                <th scope="col" className="px-2.5 py-2.5 text-right whitespace-nowrap">
-                  Đã gửi BG
-                </th>
-                <th scope="col" className="px-2.5 py-2.5 text-right whitespace-nowrap">
-                  Quá hạn &gt;7n
-                </th>
-                <th scope="col" className="px-2.5 py-2.5 text-right whitespace-nowrap">
-                  Chốt
-                </th>
-                <th scope="col" className="px-2.5 py-2.5 text-right whitespace-nowrap">
-                  Thất bại
-                </th>
-                <th scope="col" className="px-3 py-2.5 text-right whitespace-nowrap">
-                  Tỷ lệ chốt
-                </th>
-                <th scope="col" className="px-3 py-2.5 text-right whitespace-nowrap">
-                  Tỷ trọng
-                </th>
+                {colCfg.orderedColumns.map((col) => (
+                  <th
+                    key={col.key}
+                    scope="col"
+                    className={
+                      col.key === 'productCode'
+                        ? 'sticky left-0 z-20 bg-slate-100 px-3.5 py-2.5 min-w-[165px]'
+                        : col.key === 'productName'
+                          ? 'px-3 py-2.5 min-w-[210px]'
+                          : `px-2.5 py-2.5 whitespace-nowrap ${col.align === 'right' ? 'text-right' : ''}`
+                    }
+                  >
+                    {col.label}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {visibleCatalogRows.length === 0 ? (
                 <tr>
-                  <td colSpan={14} className="px-4 py-8 text-center text-slate-500">
-                    Không có mặt hàng nào khớp bộ lọc đang chọn.
+                  <td colSpan={colCfg.orderedColumns.length} className="px-4 py-8 text-center text-slate-500">
+                    Chưa có mặt hàng nào ghi nhận tiếp nhận trong phạm vi đang chọn.
                   </td>
                 </tr>
               ) : (
@@ -388,126 +512,232 @@ export function ProductCatalogBreakdownPanel({
                     key={p.productCode}
                     className="odd:bg-white even:bg-slate-50/40 hover:bg-blue-50/35"
                   >
-                    <th
-                      scope="row"
-                      className="sticky left-0 z-[5] bg-white px-3.5 py-2 font-mono font-semibold text-slate-900 whitespace-nowrap"
-                    >
-                      {p.productCode}
-                    </th>
-                    <td className="px-3 py-2 whitespace-nowrap">
-                      <span
-                        className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badgeToneForCategory(
-                          p.categoryGroup,
-                        )}`}
-                      >
-                        {p.categoryLabel}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 font-medium text-slate-900">
-                      <div>{p.productName}</div>
-                      {p.requestedDimensions.length > 0 && (
-                        <div className="text-[11px] text-slate-500">
-                          Quy cách: {p.requestedDimensions.join(', ')}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-2.5 py-2 text-slate-600">{p.unit}</td>
-                    <td
-                      onClick={() => calc.toggleCell(`cat:${p.productCode}:l`, 'Tiếp nhận', p.leadCount)}
-                      className={`px-3 py-2 text-right font-bold ${calc.cellClass(`cat:${p.productCode}:l`)}`}
-                    >
-                      {p.leadCount}
-                    </td>
-                    <td
-                      onClick={() => calc.toggleCell(`cat:${p.productCode}:v`, 'Hợp lệ', p.validCount)}
-                      className={`px-3 py-2 text-right font-semibold text-indigo-700 ${calc.cellClass(`cat:${p.productCode}:v`)}`}
-                    >
-                      {p.validCount}
-                    </td>
-                    <td className="px-2.5 py-2 text-right">{p.newLeadCount}</td>
-                    <td className="px-2.5 py-2 text-right">{p.quotingCount}</td>
-                    <td className="px-2.5 py-2 text-right">{p.quoteSentCount}</td>
-                    <td className="px-2.5 py-2 text-right">
-                      {p.overdueCount > 0 ? (
-                        <span className="inline-flex rounded-full bg-rose-50 border border-rose-200 px-1.5 py-0.5 font-bold text-rose-700">
-                          {p.overdueCount}
-                        </span>
-                      ) : (
-                        '0'
-                      )}
-                    </td>
-                    <td
-                      onClick={() => calc.toggleCell(`cat:${p.productCode}:w`, 'Chốt', p.wonCount)}
-                      className={`px-2.5 py-2 text-right font-semibold text-emerald-700 ${calc.cellClass(`cat:${p.productCode}:w`)}`}
-                    >
-                      {p.wonCount}
-                    </td>
-                    <td className="px-2.5 py-2 text-right text-slate-600">{p.lostCount}</td>
-                    <td className="px-3 py-2 text-right font-semibold text-slate-800">
-                      {p.winRatePct !== null ? `${p.winRatePct}%` : '—'}
-                    </td>
-                    <td className="px-3 py-2 text-right text-slate-600">
-                      {p.shareOfClassifiedPct !== null ? `${p.shareOfClassifiedPct}%` : '—'}
-                    </td>
+                    {colCfg.orderedColumns.map((col) => {
+                      switch (col.key) {
+                        case 'productCode':
+                          return (
+                            <th
+                              key={col.key}
+                              scope="row"
+                              className="sticky left-0 z-[5] bg-white px-3.5 py-2 font-mono font-semibold text-slate-900 whitespace-nowrap"
+                            >
+                              {p.productCode}
+                            </th>
+                          );
+                        case 'categoryLabel':
+                          return (
+                            <td key={col.key} className="px-3 py-2 whitespace-nowrap">
+                              <span
+                                className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badgeToneForCategory(
+                                  p.categoryGroup,
+                                )}`}
+                              >
+                                {p.categoryLabel}
+                              </span>
+                            </td>
+                          );
+                        case 'productName':
+                          return (
+                            <td key={col.key} className="px-3 py-2 font-medium text-slate-900">
+                              <div>{p.productName}</div>
+                              {p.requestedDimensions.length > 0 && (
+                                <div className="text-[11px] text-slate-500">
+                                  Quy cách: {p.requestedDimensions.join(', ')}
+                                </div>
+                              )}
+                            </td>
+                          );
+                        case 'unit':
+                          return <td key={col.key} className="px-2.5 py-2 text-slate-600">{p.unit}</td>;
+                        case 'leadCount':
+                          return (
+                            <td
+                              key={col.key}
+                              onClick={() => calc.toggleCell(`cat:${p.productCode}:l`, 'Tiếp nhận', p.leadCount)}
+                              className={`px-3 py-2 text-right font-bold ${calc.cellClass(`cat:${p.productCode}:l`)}`}
+                            >
+                              {p.leadCount}
+                            </td>
+                          );
+                        case 'validCount':
+                          return (
+                            <td
+                              key={col.key}
+                              onClick={() => calc.toggleCell(`cat:${p.productCode}:v`, 'Hợp lệ', p.validCount)}
+                              className={`px-3 py-2 text-right font-semibold text-indigo-700 ${calc.cellClass(`cat:${p.productCode}:v`)}`}
+                            >
+                              {p.validCount}
+                            </td>
+                          );
+                        case 'newLeadCount':
+                          return <td key={col.key} className="px-2.5 py-2 text-right">{p.newLeadCount}</td>;
+                        case 'quotingCount':
+                          return <td key={col.key} className="px-2.5 py-2 text-right">{p.quotingCount}</td>;
+                        case 'quoteSentCount':
+                          return <td key={col.key} className="px-2.5 py-2 text-right">{p.quoteSentCount}</td>;
+                        case 'overdueCount':
+                          return (
+                            <td key={col.key} className="px-2.5 py-2 text-right">
+                              {p.overdueCount > 0 ? (
+                                <span className="inline-flex rounded-full bg-rose-50 border border-rose-200 px-1.5 py-0.5 font-bold text-rose-700">
+                                  {p.overdueCount}
+                                </span>
+                              ) : (
+                                '0'
+                              )}
+                            </td>
+                          );
+                        case 'wonCount':
+                          return (
+                            <td
+                              key={col.key}
+                              onClick={() => calc.toggleCell(`cat:${p.productCode}:w`, 'Chốt', p.wonCount)}
+                              className={`px-2.5 py-2 text-right font-semibold text-emerald-700 ${calc.cellClass(`cat:${p.productCode}:w`)}`}
+                            >
+                              {p.wonCount}
+                            </td>
+                          );
+                        case 'lostCount':
+                          return <td key={col.key} className="px-2.5 py-2 text-right text-slate-600">{p.lostCount}</td>;
+                        case 'winRatePct':
+                          return (
+                            <td key={col.key} className="px-3 py-2 text-right font-semibold text-slate-800">
+                              {p.winRatePct !== null ? `${p.winRatePct}%` : '—'}
+                            </td>
+                          );
+                        case 'shareOfClassifiedPct':
+                          return (
+                            <td key={col.key} className="px-3 py-2 text-right text-slate-600">
+                              {p.shareOfClassifiedPct !== null ? `${p.shareOfClassifiedPct}%` : '—'}
+                            </td>
+                          );
+                        default:
+                          return null;
+                      }
+                    })}
                   </tr>
                 ))
               )}
 
               {/* Dòng kiểm toán tách riêng Lead chưa gắn mã sản phẩm */}
-              {activeCat === 'all' && unclassifiedRow && !searchQuery.trim() && (
+              {activeCat === 'all' && unclassifiedRow && unclassifiedRow.leadCount > 0 && !searchQuery.trim() && (
                 <tr className="bg-amber-50/75 font-medium text-amber-950">
-                  <th
-                    scope="row"
-                    className="sticky left-0 z-[5] bg-amber-50 px-3.5 py-2.5 font-mono font-bold text-amber-900 whitespace-nowrap"
-                  >
-                    CHUA_GAN_MA
-                  </th>
-                  <td className="px-3 py-2.5 whitespace-nowrap">
-                    <span className="inline-flex rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
-                      Chưa chuẩn hóa
-                    </span>
-                  </td>
-                  <td className="px-3 py-2.5 font-semibold" colSpan={2}>
-                    Lead chưa chọn mã sản phẩm trên <code className="font-mono">lead_products</code>
-                  </td>
-                  <td className="px-3 py-2.5 text-right font-bold">{unclassifiedRow.leadCount}</td>
-                  <td className="px-3 py-2.5 text-right font-bold">{unclassifiedRow.validCount}</td>
-                  <td className="px-2.5 py-2.5 text-right">{unclassifiedRow.newLeadCount}</td>
-                  <td className="px-2.5 py-2.5 text-right">{unclassifiedRow.quotingCount}</td>
-                  <td className="px-2.5 py-2.5 text-right">{unclassifiedRow.quoteSentCount}</td>
-                  <td className="px-2.5 py-2.5 text-right">{unclassifiedRow.overdueCount}</td>
-                  <td className="px-2.5 py-2.5 text-right">{unclassifiedRow.wonCount}</td>
-                  <td className="px-2.5 py-2.5 text-right">{unclassifiedRow.lostCount}</td>
-                  <td className="px-3 py-2.5 text-right">
-                    {unclassifiedRow.winRatePct !== null ? `${unclassifiedRow.winRatePct}%` : '—'}
-                  </td>
-                  <td className="px-3 py-2.5 text-right">—</td>
+                  {colCfg.orderedColumns.map((col) => {
+                    switch (col.key) {
+                      case 'productCode':
+                        return (
+                          <th
+                            key={col.key}
+                            scope="row"
+                            className="sticky left-0 z-[5] bg-amber-50 px-3.5 py-2.5 font-mono font-bold text-amber-900 whitespace-nowrap"
+                          >
+                            CHUA_GAN_MA
+                          </th>
+                        );
+                      case 'categoryLabel':
+                        return (
+                          <td key={col.key} className="px-3 py-2.5 whitespace-nowrap">
+                            <span className="inline-flex rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
+                              Chưa chuẩn hóa
+                            </span>
+                          </td>
+                        );
+                      case 'productName':
+                        return (
+                          <td key={col.key} className="px-3 py-2.5 font-semibold">
+                            Lead chưa chọn mã sản phẩm
+                          </td>
+                        );
+                      case 'unit':
+                        return <td key={col.key} className="px-2.5 py-2.5 text-amber-800">—</td>;
+                      case 'leadCount':
+                        return <td key={col.key} className="px-3 py-2.5 text-right font-bold">{unclassifiedRow.leadCount}</td>;
+                      case 'validCount':
+                        return <td key={col.key} className="px-3 py-2.5 text-right font-bold">{unclassifiedRow.validCount}</td>;
+                      case 'newLeadCount':
+                        return <td key={col.key} className="px-2.5 py-2.5 text-right">{unclassifiedRow.newLeadCount}</td>;
+                      case 'quotingCount':
+                        return <td key={col.key} className="px-2.5 py-2.5 text-right">{unclassifiedRow.quotingCount}</td>;
+                      case 'quoteSentCount':
+                        return <td key={col.key} className="px-2.5 py-2.5 text-right">{unclassifiedRow.quoteSentCount}</td>;
+                      case 'overdueCount':
+                        return <td key={col.key} className="px-2.5 py-2.5 text-right">{unclassifiedRow.overdueCount}</td>;
+                      case 'wonCount':
+                        return <td key={col.key} className="px-2.5 py-2.5 text-right">{unclassifiedRow.wonCount}</td>;
+                      case 'lostCount':
+                        return <td key={col.key} className="px-2.5 py-2.5 text-right">{unclassifiedRow.lostCount}</td>;
+                      case 'winRatePct':
+                        return (
+                          <td key={col.key} className="px-3 py-2.5 text-right">
+                            {unclassifiedRow.winRatePct !== null ? `${unclassifiedRow.winRatePct}%` : '—'}
+                          </td>
+                        );
+                      case 'shareOfClassifiedPct':
+                        return <td key={col.key} className="px-3 py-2.5 text-right">—</td>;
+                      default:
+                        return null;
+                    }
+                  })}
                 </tr>
               )}
             </tbody>
             <tfoot className="bg-slate-100 font-bold text-slate-900">
               <tr>
-                <th scope="row" className="sticky left-0 z-[5] bg-slate-100 px-3.5 py-2.5 text-left">
-                  TỔNG CỘNG
-                </th>
-                <td colSpan={3} className="px-3 py-2.5 text-slate-600 font-normal">
-                  {activeCat === 'all' ? 'Tổng toàn bộ 25 mã chuẩn + chưa gắn mã' : 'Tổng nhóm đang lọc'}
-                </td>
-                <td className="px-3 py-2.5 text-right">{footerTotals.leadCount}</td>
-                <td className="px-3 py-2.5 text-right text-indigo-800">{footerTotals.validCount}</td>
-                <td className="px-2.5 py-2.5 text-right">{footerTotals.newLeadCount}</td>
-                <td className="px-2.5 py-2.5 text-right">{footerTotals.quotingCount}</td>
-                <td className="px-2.5 py-2.5 text-right">{footerTotals.quoteSentCount}</td>
-                <td className="px-2.5 py-2.5 text-right text-rose-700">{footerTotals.overdueCount}</td>
-                <td className="px-2.5 py-2.5 text-right text-emerald-800">{footerTotals.wonCount}</td>
-                <td className="px-2.5 py-2.5 text-right">{footerTotals.lostCount}</td>
-                <td className="px-3 py-2.5 text-right">{footerTotals.winRateText}</td>
-                <td className="px-3 py-2.5 text-right">—</td>
+                {colCfg.orderedColumns.map((col) => {
+                  switch (col.key) {
+                    case 'productCode':
+                      return (
+                        <th key={col.key} scope="row" className="sticky left-0 z-[5] bg-slate-100 px-3.5 py-2.5 text-left">
+                          TỔNG CỘNG
+                        </th>
+                      );
+                    case 'categoryLabel':
+                    case 'productName':
+                    case 'unit':
+                      return <td key={col.key} className="px-2.5 py-2.5 text-slate-400 font-normal">—</td>;
+                    case 'leadCount':
+                      return <td key={col.key} className="px-3 py-2.5 text-right">{footerTotals.leadCount}</td>;
+                    case 'validCount':
+                      return <td key={col.key} className="px-3 py-2.5 text-right text-indigo-800">{footerTotals.validCount}</td>;
+                    case 'newLeadCount':
+                      return <td key={col.key} className="px-2.5 py-2.5 text-right">{footerTotals.newLeadCount}</td>;
+                    case 'quotingCount':
+                      return <td key={col.key} className="px-2.5 py-2.5 text-right">{footerTotals.quotingCount}</td>;
+                    case 'quoteSentCount':
+                      return <td key={col.key} className="px-2.5 py-2.5 text-right">{footerTotals.quoteSentCount}</td>;
+                    case 'overdueCount':
+                      return <td key={col.key} className="px-2.5 py-2.5 text-right text-rose-700">{footerTotals.overdueCount}</td>;
+                    case 'wonCount':
+                      return <td key={col.key} className="px-2.5 py-2.5 text-right text-emerald-800">{footerTotals.wonCount}</td>;
+                    case 'lostCount':
+                      return <td key={col.key} className="px-2.5 py-2.5 text-right">{footerTotals.lostCount}</td>;
+                    case 'winRatePct':
+                      return <td key={col.key} className="px-3 py-2.5 text-right">{footerTotals.winRateText}</td>;
+                    case 'shareOfClassifiedPct':
+                      return <td key={col.key} className="px-3 py-2.5 text-right">—</td>;
+                    default:
+                      return null;
+                  }
+                })}
               </tr>
             </tfoot>
           </table>
         </div>
       </section>
+
+      <ReportColumnCustomizerModal
+        open={colModalOpen}
+        title="Tùy chỉnh cột — Bảng Mặt hàng Toàn Trung"
+        allColumns={PRODUCT_REPORT_COLUMNS}
+        selectedKeys={colCfg.selectedKeys}
+        defaultKeys={PRODUCT_DEFAULT_COL_KEYS}
+        presets={colCfg.presets}
+        onSelectPreset={colCfg.selectPreset}
+        onSavePreset={colCfg.savePreset}
+        onDeletePreset={colCfg.deletePreset}
+        onApply={colCfg.applyKeys}
+        onClose={() => setColModalOpen(false)}
+      />
     </div>
   );
 }

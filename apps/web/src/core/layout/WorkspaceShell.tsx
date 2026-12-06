@@ -503,7 +503,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     {
       href: '/leads',
       label: UI_VOCABULARY.menu.leads,
-      shortLabel: 'Lead',
+      shortLabel: 'Quản lí khách',
       icon: FileSpreadsheet,
       badge: incomingHandovers.length > 0 ? incomingHandovers.length : undefined,
       requiredPermission: 'LEAD_VIEW_OWN',
@@ -769,7 +769,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       {/* TOPBAR TINH GIẢN CHUẨN LINEAR / STRIPE (54px, không khung hộp thô)     */}
       {/* Chỉ 3 điểm chạm bên phải: Tìm nhanh mềm · Chuông mảnh · Menu Avatar   */}
       {/* ===================================================================== */}
-      <header className="sticky top-0 z-30 h-[54px] shrink-0 bg-white/88 backdrop-blur-xl border-b border-slate-200/75 px-3 sm:px-5 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-30 h-[54px] shrink-0 bg-white/98 border-b border-slate-200/75 px-3 sm:px-5 flex items-center justify-between gap-3">
         {/* Trái: Thương hiệu thanh thoát + Menu 6 phân hệ có vạch nhấn mảnh */}
         <div className="flex items-center gap-2.5 lg:gap-4 min-w-0 h-full">
           <button

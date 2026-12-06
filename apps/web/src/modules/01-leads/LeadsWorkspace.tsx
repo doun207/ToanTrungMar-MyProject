@@ -516,6 +516,22 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
     [],
   );
 
+  const handleOpenLeadInfo = useCallback(
+    (leadId: number) => openLeadDetail(leadId, 'info'),
+    [openLeadDetail],
+  );
+  const handleOpenLeadPipeline = useCallback(
+    (leadId: number) => openLeadDetail(leadId, 'pipeline'),
+    [openLeadDetail],
+  );
+  const handleSelectLeadDirect = useCallback((leadId: number) => {
+    setSelectedLeadId(leadId);
+    setLeadDetailTab('info');
+  }, []);
+  const handleOpenInvestigative = useCallback((lead: LeadItemDto) => {
+    setInvestigativeLead(lead);
+  }, []);
+
   const closeLeadDetail = useCallback(() => {
     isDetailDirtyRef.current = false;
     populatedLeadIdRef.current = null;
@@ -822,6 +838,41 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
     }
   };
 
+  const handleQuickSaveSourceWebsite = async (websiteValue: string) => {
+    if (!user || !selectedLead) return;
+    if (!['MKT_STAFF', 'MKT_LEAD', 'ADS', 'ADMIN'].includes(user.roleCode)) return;
+    setSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const normalized = websiteValue.trim();
+      await apiRequest(`/api/v1/leads/${selectedLead.id}`, {
+        method: 'PATCH',
+        csrfToken: user.csrfToken,
+        body: {
+          action: 'update_info',
+          expectedVersion: selectedLead.version,
+          sourceWebsite: normalized || null,
+          note: normalized
+            ? `Team MKT gắn website nguồn: ${normalized}`
+            : 'Team MKT gỡ website nguồn.',
+        },
+      });
+      setEditSourceWebsite(normalized);
+      isDetailDirtyRef.current = false;
+      setFeedbackTone('success');
+      setFeedbackMsg(
+        normalized
+          ? `Đã lưu website nguồn "${normalized}" cho hồ sơ ${selectedLead.leadCode} và ghi nhận vào Lịch sử.`
+          : `Đã gỡ website nguồn khỏi hồ sơ ${selectedLead.leadCode}.`,
+      );
+      await fetchLeads();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Lỗi cập nhật website nguồn.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleUpdateLeadInfo = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !selectedLead || !canEditSelectedLead) return;
@@ -889,6 +940,17 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
   const handleTransitionPipeline = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !selectedLead) return;
+    const isLostOrReopen = targetStatus === 'lost' || selectedLead.pipelineStatus === 'lost';
+    const trimmedReason = statusReason.trim();
+    const trimmedNote = statusNote.trim();
+    if (isLostOrReopen && !trimmedReason) {
+      setErrorMsg('Vui lòng nhập lý do trước khi cập nhật Pipeline.');
+      return;
+    }
+    if (!isLostOrReopen && !trimmedNote) {
+      setErrorMsg('Vui lòng nhập ghi chú tiến độ trước khi cập nhật Pipeline.');
+      return;
+    }
     setSubmitting(true);
     setErrorMsg(null);
     try {
@@ -899,18 +961,29 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
           action: 'transition_pipeline',
           expectedVersion: selectedLead.version,
           toStatus: targetStatus,
-          reason: statusReason || null,
-          noteContent: statusNote || null,
+          reason: trimmedReason || null,
+          noteContent: trimmedNote || null,
           markQuoteResponded,
           bypassPriceCheckConfirmed,
         },
       });
       isDetailDirtyRef.current = false;
-      setFeedbackMsg(`Đã cập nhật trạng thái Pipeline của ${selectedLead.leadCode} sang "${PIPELINE_STATUS_LABELS[targetStatus]}".`);
+      setStatusNote('');
+      setStatusReason('');
+      setFeedbackTone('success');
+      if (targetStatus === selectedLead.pipelineStatus) {
+        setFeedbackMsg(
+          `Đã cập nhật ghi chú tiến độ (${PIPELINE_STATUS_LABELS[targetStatus]}) cho ${selectedLead.leadCode}.`,
+        );
+      } else {
+        setFeedbackMsg(
+          `Đã cập nhật trạng thái Pipeline của ${selectedLead.leadCode} sang "${PIPELINE_STATUS_LABELS[targetStatus]}".`,
+        );
+      }
       // UC01 4.6f: Nếu lý do Thất bại là "Đối thủ khảo giá", hỏi NVKD có muốn đăng cảnh báo dò giá không (5.1)
       if (
         targetStatus === 'lost' &&
-        statusReason.trim().toLowerCase().includes('đối thủ khảo giá')
+        trimmedReason.toLowerCase().includes('đối thủ khảo giá')
       ) {
         setCompetitorPromptLead(selectedLead);
       }
@@ -1292,12 +1365,10 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
           totalFilteredCount={totalFilteredCount}
           setPageSize={setPageSize}
           setCurrentPage={setCurrentPage}
-          onOpenLeadDetail={(leadId) => openLeadDetail(leadId, 'info')}
-          onSelectLeadDirect={(leadId) => {
-            setSelectedLeadId(leadId);
-            setLeadDetailTab('info');
-          }}
-          onOpenInvestigative={(lead) => setInvestigativeLead(lead)}
+          onOpenLeadDetail={handleOpenLeadInfo}
+          onOpenLeadPipeline={handleOpenLeadPipeline}
+          onSelectLeadDirect={handleSelectLeadDirect}
+          onOpenInvestigative={handleOpenInvestigative}
           products={products}
           salesOptions={salesOptions}
           sourceWebsiteFilter={sourceWebsiteFilter}
@@ -1445,6 +1516,7 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
             editUpdateNote,
             setEditUpdateNote,
             onUpdateLeadInfo: handleUpdateLeadInfo,
+            onQuickSaveSourceWebsite: handleQuickSaveSourceWebsite,
             onOpenProductCatalogModal: () => setShowProductCatalogModal(true),
             onCloseModal: () => setSelectedLeadId(null),
             onSelectLead: (leadId) => {

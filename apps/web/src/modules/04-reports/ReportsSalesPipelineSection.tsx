@@ -9,6 +9,37 @@ import {
   ColumnFilterHeader,
   useTableColumnFilters,
 } from '@/components/common/TableColumnFilter';
+import {
+  ReportColumnCustomizerModal,
+  ReportSelectedExtractToolbar,
+  copySelectedReportTable,
+  downloadSelectedReportCsv,
+  extractSelectedReportRows,
+  useReportColumnConfig,
+  type ReportColumnDef,
+  type ReportColumnPreset,
+} from './ReportColumnCustomizerModal';
+
+const SALES_REPORT_COLUMNS: ReportColumnDef[] = [
+  { key: 'salesName', label: 'Sales phụ trách', group: 'Nhân sự Kinh doanh', locked: true },
+  { key: 'leadCount', label: 'Tiếp nhận', group: 'Phễu Tiếp nhận & Báo giá', align: 'right' },
+  { key: 'validCount', label: 'Hợp lệ', group: 'Phễu Tiếp nhận & Báo giá', align: 'right' },
+  { key: 'quotedCount', label: 'Đã báo giá', group: 'Phễu Tiếp nhận & Báo giá', align: 'right' },
+  { key: 'waitingCount', label: 'Chờ phản hồi', group: 'Theo dõi & Cảnh báo', align: 'right' },
+  { key: 'overdueCount', label: 'Quá hạn >7n', group: 'Theo dõi & Cảnh báo', align: 'right' },
+  { key: 'wonCount', label: 'Chốt / Tỷ lệ', group: 'Kết quả Chốt đơn', align: 'right' },
+];
+
+const SALES_DEFAULT_COL_KEYS = SALES_REPORT_COLUMNS.map((c) => c.key);
+
+const SALES_BUILT_IN_PRESETS: ReportColumnPreset[] = [
+  {
+    id: 'boss_sales_kpi',
+    name: 'Nộp Sếp (Hiệu suất & Chốt)',
+    keys: ['salesName', 'leadCount', 'validCount', 'quotedCount', 'overdueCount', 'wonCount'],
+    builtIn: true,
+  },
+];
 
 export interface ReportsSalesPipelineSectionProps {
   data: M04ResultsReportDto;
@@ -45,6 +76,15 @@ export function ReportsSalesPipelineSection({
 }: ReportsSalesPipelineSectionProps) {
   const [salesQuery, setSalesQuery] = useState('');
   const [pendingQuery, setPendingQuery] = useState('');
+  const [colModalOpen, setColModalOpen] = useState(false);
+  const [copiedTable, setCopiedTable] = useState(false);
+
+  const colCfg = useReportColumnConfig(
+    'tt_m04_sales_cols_v1',
+    SALES_REPORT_COLUMNS,
+    SALES_DEFAULT_COL_KEYS,
+    SALES_BUILT_IN_PRESETS,
+  );
 
   const filteredSalesBase = useMemo(() => {
     const q = salesQuery.trim().toLowerCase();
@@ -60,6 +100,30 @@ export function ReportsSalesPipelineSection({
     assignedSalesName: (s) => s.salesName,
   });
   const filteredSales = salesColFilter.filteredRows;
+
+  const extractSalesRecords = () => {
+    return extractSelectedReportRows(colCfg.orderedColumns, filteredSales, (s, key) => {
+      const rate = s.validCount > 0 ? `${((s.wonCount / s.validCount) * 100).toFixed(1)}%` : '—';
+      switch (key) {
+        case 'salesName':
+          return s.roleLabel ? `${s.salesName} (${s.roleLabel})` : s.salesName;
+        case 'leadCount':
+          return s.leadCount;
+        case 'validCount':
+          return s.validCount;
+        case 'quotedCount':
+          return s.quotedCount;
+        case 'waitingCount':
+          return s.waitingCount;
+        case 'overdueCount':
+          return s.overdueCount;
+        case 'wonCount':
+          return `${s.wonCount} (${rate})`;
+        default:
+          return '—';
+      }
+    });
+  };
 
   const pendingLeadRows = data.tables.pendingActionLeads.rows;
   const filteredPendingBase = useMemo(() => {
@@ -144,103 +208,88 @@ export function ReportsSalesPipelineSection({
             </span>
           </div>
         </div>
+
+        <ReportSelectedExtractToolbar
+          totalColsCount={SALES_REPORT_COLUMNS.length}
+          selectedCols={colCfg.orderedColumns}
+          presets={colCfg.presets}
+          activePresetId={colCfg.activePresetId}
+          onSelectPreset={colCfg.selectPreset}
+          onOpenCustomizer={() => setColModalOpen(true)}
+          onCopyTable={() => {
+            void copySelectedReportTable(colCfg.orderedColumns, extractSalesRecords()).then(
+              (ok) => {
+                if (ok) {
+                  setCopiedTable(true);
+                  window.setTimeout(() => setCopiedTable(false), 2400);
+                }
+              },
+            );
+          }}
+          copiedFeedback={copiedTable}
+          onDownloadCsv={() =>
+            downloadSelectedReportCsv(
+              'bao-cao-hieu-suat-kinh-doanh.csv',
+              colCfg.orderedColumns,
+              extractSalesRecords(),
+            )
+          }
+          hasRows={filteredSales.length > 0}
+        />
+
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left tabular-nums">
             <thead className="bg-slate-50 text-slate-600 uppercase border-b border-slate-200">
               <tr>
-                <th className="px-4 py-2.5">
-                  <ColumnFilterHeader
-                    colKey="assignedSalesName"
-                    label="Sales phụ trách"
-                    filters={salesColFilter.filters}
-                    options={salesColFilter.getUniqueOptions('assignedSalesName')}
-                    onChangeFilter={salesColFilter.setColumnFilter}
-                  />
-                </th>
-                <th
-                  className="px-3 py-2.5 text-right"
-                  aria-sort={getAriaSort('leadCount', salesSortCol, salesSortDir)}
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleSalesSortClick('leadCount')}
-                    className="inline-flex items-center gap-1 hover:text-slate-900"
-                  >
-                    <span>Tiếp nhận</span>
-                    {renderSortIcon('leadCount', salesSortCol, salesSortDir)}
-                  </button>
-                </th>
-                <th
-                  className="px-3 py-2.5 text-right"
-                  aria-sort={getAriaSort('validCount', salesSortCol, salesSortDir)}
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleSalesSortClick('validCount')}
-                    className="inline-flex items-center gap-1 hover:text-slate-900"
-                  >
-                    <span>Hợp lệ</span>
-                    {renderSortIcon('validCount', salesSortCol, salesSortDir)}
-                  </button>
-                </th>
-                <th
-                  className="px-3 py-2.5 text-right"
-                  aria-sort={getAriaSort('quotedCount', salesSortCol, salesSortDir)}
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleSalesSortClick('quotedCount')}
-                    className="inline-flex items-center gap-1 hover:text-slate-900"
-                  >
-                    <span>Đã báo giá</span>
-                    {renderSortIcon('quotedCount', salesSortCol, salesSortDir)}
-                  </button>
-                </th>
-                <th
-                  className="px-3 py-2.5 text-right"
-                  aria-sort={getAriaSort('waitingCount', salesSortCol, salesSortDir)}
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleSalesSortClick('waitingCount')}
-                    className="inline-flex items-center gap-1 hover:text-slate-900"
-                  >
-                    <span>Chờ phản hồi</span>
-                    {renderSortIcon('waitingCount', salesSortCol, salesSortDir)}
-                  </button>
-                </th>
-                <th
-                  className="px-3 py-2.5 text-right"
-                  aria-sort={getAriaSort('overdueCount', salesSortCol, salesSortDir)}
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleSalesSortClick('overdueCount')}
-                    className="inline-flex items-center gap-1 hover:text-slate-900"
-                  >
-                    <span>Quá hạn &gt;7n</span>
-                    {renderSortIcon('overdueCount', salesSortCol, salesSortDir)}
-                  </button>
-                </th>
-                <th
-                  className="px-3 py-2.5 text-right"
-                  aria-sort={getAriaSort('wonCount', salesSortCol, salesSortDir)}
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleSalesSortClick('wonCount')}
-                    className="inline-flex items-center gap-1 hover:text-slate-900"
-                  >
-                    <span>Chốt / Tỷ lệ</span>
-                    {renderSortIcon('wonCount', salesSortCol, salesSortDir)}
-                  </button>
-                </th>
+                {colCfg.orderedColumns.map((col) => {
+                  switch (col.key) {
+                    case 'salesName':
+                      return (
+                        <th key={col.key} className="px-4 py-2.5">
+                          <ColumnFilterHeader
+                            colKey="assignedSalesName"
+                            label="Sales phụ trách"
+                            filters={salesColFilter.filters}
+                            options={salesColFilter.getUniqueOptions('assignedSalesName')}
+                            onChangeFilter={salesColFilter.setColumnFilter}
+                          />
+                        </th>
+                      );
+                    case 'leadCount':
+                    case 'validCount':
+                    case 'quotedCount':
+                    case 'waitingCount':
+                    case 'overdueCount':
+                    case 'wonCount':
+                      return (
+                        <th
+                          key={col.key}
+                          className="px-3 py-2.5 text-right"
+                          aria-sort={getAriaSort(col.key, salesSortCol, salesSortDir)}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleSalesSortClick(col.key)}
+                            className="inline-flex items-center gap-1 hover:text-slate-900"
+                          >
+                            <span>{col.label}</span>
+                            {renderSortIcon(col.key, salesSortCol, salesSortDir)}
+                          </button>
+                        </th>
+                      );
+                    default:
+                      return null;
+                  }
+                })}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredSales.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                  <td
+                    colSpan={colCfg.orderedColumns.length}
+                    className="px-4 py-8 text-center text-slate-500"
+                  >
                     {sortedSales.length === 0
                       ? 'Chưa có dữ liệu nhân sự trong kỳ chọn.'
                       : 'Không tìm thấy nhân sự phù hợp từ khóa lọc.'}
@@ -252,24 +301,45 @@ export function ReportsSalesPipelineSection({
                     s.validCount > 0 ? `${((s.wonCount / s.validCount) * 100).toFixed(1)}%` : '—';
                   return (
                     <tr key={s.salesId} className="hover:bg-slate-50">
-                      <td className="px-4 py-2.5 font-medium text-slate-800">
-                        {s.salesName}
-                        {s.roleLabel ? (
-                          <span className="text-slate-400 ml-1">({s.roleLabel})</span>
-                        ) : null}
-                      </td>
-                      <td className="px-3 py-2.5 text-right">{s.leadCount}</td>
-                      <td className="px-3 py-2.5 text-right font-semibold text-indigo-700">
-                        {s.validCount}
-                      </td>
-                      <td className="px-3 py-2.5 text-right">{s.quotedCount}</td>
-                      <td className="px-3 py-2.5 text-right">{s.waitingCount}</td>
-                      <td className="px-3 py-2.5 text-right text-amber-700 font-semibold">
-                        {s.overdueCount}
-                      </td>
-                      <td className="px-4 py-2.5 text-right text-emerald-700 font-semibold">
-                        {s.wonCount} <span className="text-slate-500 font-normal">({rate})</span>
-                      </td>
+                      {colCfg.orderedColumns.map((col) => {
+                        switch (col.key) {
+                          case 'salesName':
+                            return (
+                              <td key={col.key} className="px-4 py-2.5 font-medium text-slate-800">
+                                {s.salesName}
+                                {s.roleLabel ? (
+                                  <span className="text-slate-400 ml-1">({s.roleLabel})</span>
+                                ) : null}
+                              </td>
+                            );
+                          case 'leadCount':
+                            return <td key={col.key} className="px-3 py-2.5 text-right">{s.leadCount}</td>;
+                          case 'validCount':
+                            return (
+                              <td key={col.key} className="px-3 py-2.5 text-right font-semibold text-indigo-700">
+                                {s.validCount}
+                              </td>
+                            );
+                          case 'quotedCount':
+                            return <td key={col.key} className="px-3 py-2.5 text-right">{s.quotedCount}</td>;
+                          case 'waitingCount':
+                            return <td key={col.key} className="px-3 py-2.5 text-right">{s.waitingCount}</td>;
+                          case 'overdueCount':
+                            return (
+                              <td key={col.key} className="px-3 py-2.5 text-right text-amber-700 font-semibold">
+                                {s.overdueCount}
+                              </td>
+                            );
+                          case 'wonCount':
+                            return (
+                              <td key={col.key} className="px-4 py-2.5 text-right text-emerald-700 font-semibold">
+                                {s.wonCount} <span className="text-slate-500 font-normal">({rate})</span>
+                              </td>
+                            );
+                          default:
+                            return null;
+                        }
+                      })}
                     </tr>
                   );
                 })
@@ -427,6 +497,20 @@ export function ReportsSalesPipelineSection({
           </div>
         )}
       </section>
+
+      <ReportColumnCustomizerModal
+        open={colModalOpen}
+        title="Tùy chỉnh cột — Hiệu suất theo nhân sự Kinh doanh"
+        allColumns={SALES_REPORT_COLUMNS}
+        selectedKeys={colCfg.selectedKeys}
+        defaultKeys={SALES_DEFAULT_COL_KEYS}
+        presets={colCfg.presets}
+        onSelectPreset={colCfg.selectPreset}
+        onSavePreset={colCfg.savePreset}
+        onDeletePreset={colCfg.deletePreset}
+        onApply={colCfg.applyKeys}
+        onClose={() => setColModalOpen(false)}
+      />
     </div>
   );
 }

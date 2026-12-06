@@ -752,19 +752,6 @@ export function TrackingAdsAndGeoSections(props: TrackingAdsAndGeoSectionsProps)
                       />
                     </div>
                     <select
-                      aria-label="Lọc theo Chiến dịch"
-                      value={adsLpCampFilter}
-                      onChange={(e) => setAdsLpCampFilter(e.target.value)}
-                      className="h-8 max-w-[200px] px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium"
-                    >
-                      <option value="all">Tất cả chiến dịch</option>
-                      {adsLpCampaignOptions.map((cname) => (
-                        <option key={cname} value={cname}>
-                          {cname}
-                        </option>
-                      ))}
-                    </select>
-                    <select
                       aria-label="Lọc theo hiệu suất"
                       value={adsLpMetricFilter}
                       onChange={(e) =>
@@ -1034,18 +1021,6 @@ export function TrackingAdsAndGeoSections(props: TrackingAdsAndGeoSectionsProps)
                         className="w-full h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                       />
                     </div>
-                    <select
-                      aria-label="Lọc trạng thái cụm từ"
-                      value={adsTermStatusFilter}
-                      onChange={(e) =>
-                        setAdsTermStatusFilter(e.target.value as 'ALL' | 'ADDED' | 'EXCLUDED')
-                      }
-                      className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700"
-                    >
-                      <option value="ALL">Mọi trạng thái</option>
-                      <option value="ADDED">Đã thêm (ADDED)</option>
-                      <option value="EXCLUDED">Loại trừ (EXCLUDED)</option>
-                    </select>
                   </div>
                 </div>
                 <div className="px-4 pt-2">

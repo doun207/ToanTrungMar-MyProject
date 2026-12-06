@@ -112,6 +112,12 @@ const LEAD_PII_CHANGE_KEYS = new Set([
   'installationAddress',
 ]);
 
+const MKT_WEBSITE_ROLES = new Set(['MKT_STAFF', 'MKT_LEAD', 'ADS', 'ADMIN']);
+
+function canManageMktSourceWebsite(roleCode?: string | null): boolean {
+  return Boolean(roleCode && MKT_WEBSITE_ROLES.has(roleCode));
+}
+
 function normalizeSourceWebsiteInput(raw?: string | null): string | null {
   if (!raw || !raw.trim()) return null;
   const cleaned = raw
@@ -796,7 +802,10 @@ export async function listLeadsForUser(
       };
     });
 
-    const activities: LeadActivityDto[] = r.activities.map((act) => {
+    const canSeeMktWebsiteHistory = canManageMktSourceWebsite(user.roleCode);
+    const activities: LeadActivityDto[] = r.activities
+      .filter((act) => canSeeMktWebsiteHistory || act.actionType !== 'update_website')
+      .map((act) => {
       let archivedAttachment: LeadActivityDto['archivedAttachment'] = null;
       if (!isAnonymized && act.actionType === 'upload_attachment' && act.oldValueJson) {
         try {
@@ -831,6 +840,10 @@ export async function listLeadsForUser(
       }
 
       const actorDisplay = formatActivityActorDisplay(act.actionBy?.fullName, act.actorRef);
+      const rawChanges = buildLeadActivityChanges(act, isAnonymized);
+      const filteredChanges = canSeeMktWebsiteHistory
+        ? rawChanges
+        : rawChanges.filter((chg) => chg.fieldKey !== 'sourceWebsite');
       return {
         id: act.id,
         leadId: act.leadId,
@@ -849,11 +862,18 @@ export async function listLeadsForUser(
             : containsMonetaryAmountText(act.note)
               ? '[Nội dung có số tiền đã được ẩn theo quy định không công khai giá]'
               : sanitizeActivityNoteText(act.note, actorDisplay),
-        changes: buildLeadActivityChanges(act, isAnonymized),
+        changes: filteredChanges,
         archivedAttachment,
         createdAt: act.createdAt.toISOString(),
+        _hiddenWebsiteOnly:
+          !canSeeMktWebsiteHistory &&
+          act.actionType === 'update_info' &&
+          rawChanges.length > 0 &&
+          rawChanges.every((chg) => chg.fieldKey === 'sourceWebsite'),
       };
-    });
+    })
+      .filter((item) => !item._hiddenWebsiteOnly)
+      .map(({ _hiddenWebsiteOnly: _omit, ...dto }) => dto);
 
     const rawCleanedProject = r.projectName
       ? r.projectName.replace(/\s*\(Dữ liệu tổng hợp\)/gi, '')
@@ -1433,8 +1453,9 @@ export async function updateLeadInformation(
   const projectToUse = input.projectName !== undefined ? input.projectName : existing.projectName;
   const contactToUse = input.contactName !== undefined ? input.contactName : existing.contactName;
   const emailToUse = input.email !== undefined ? input.email : existing.email;
+  const canEditWebsite = canManageMktSourceWebsite(actor.roleCode);
   const sourceWebsiteToUse =
-    input.sourceWebsite !== undefined
+    canEditWebsite && input.sourceWebsite !== undefined
       ? normalizeSourceWebsiteInput(input.sourceWebsite)
       : existing.sourceWebsite;
   const selfSourceToUse =
@@ -1536,41 +1557,71 @@ export async function updateLeadInformation(
         ? input.customProductNote?.trim() || null
         : oldCustomProductNote;
 
+    const websiteChanged =
+      (existing.sourceWebsite || null) !== (sourceWebsiteToUse || null);
+    const otherFieldsChanged =
+      (existing.companyName || null) !== (companyToUse || null) ||
+      (existing.contactName || null) !== (contactToUse || null) ||
+      (existing.projectName || null) !== (projectToUse || null) ||
+      existing.phone !== normalizedPhone ||
+      (existing.email || null) !== (emailToUse || null) ||
+      (existing.selfReportedSource || null) !== (selfSourceToUse || null) ||
+      (existing.province || null) !== (provinceToUse || null) ||
+      (existing.district || null) !== (districtToUse || null) ||
+      (existing.installationAddress || null) !== (addressToUse || null) ||
+      (oldProductsText || null) !== (newProductsText || null) ||
+      (oldCustomProductNote || null) !== (newCustomProductNote || null);
+
+    const isWebsiteOnlyUpdate = canEditWebsite && websiteChanged && !otherFieldsChanged;
+
     await tx.leadActivity.create({
       data: {
         leadId,
-        actionType: 'update_info',
+        actionType: isWebsiteOnlyUpdate ? 'update_website' : 'update_info',
         actionById: actor.id,
         actorType: 'user',
-        oldValueJson: JSON.stringify({
-          companyName: existing.companyName,
-          contactName: existing.contactName,
-          projectName: existing.projectName,
-          phone: existing.phone,
-          email: existing.email,
-          sourceWebsite: existing.sourceWebsite,
-          selfReportedSource: existing.selfReportedSource,
-          province: existing.province,
-          district: existing.district,
-          installationAddress: existing.installationAddress,
-          products: oldProductsText,
-          customProductNote: oldCustomProductNote,
-        }),
-        newValueJson: JSON.stringify({
-          companyName: companyToUse,
-          contactName: contactToUse,
-          projectName: projectToUse,
-          phone: normalizedPhone,
-          email: emailToUse || null,
-          sourceWebsite: sourceWebsiteToUse,
-          selfReportedSource: selfSourceToUse,
-          province: provinceToUse,
-          district: districtToUse,
-          installationAddress: addressToUse,
-          products: newProductsText,
-          customProductNote: newCustomProductNote,
-        }),
-        note: input.note || 'Cập nhật thông tin hồ sơ Lead & kiểm tra trùng lại.',
+        oldValueJson: JSON.stringify(
+          isWebsiteOnlyUpdate
+            ? { sourceWebsite: existing.sourceWebsite }
+            : {
+                companyName: existing.companyName,
+                contactName: existing.contactName,
+                projectName: existing.projectName,
+                phone: existing.phone,
+                email: existing.email,
+                sourceWebsite: existing.sourceWebsite,
+                selfReportedSource: existing.selfReportedSource,
+                province: existing.province,
+                district: existing.district,
+                installationAddress: existing.installationAddress,
+                products: oldProductsText,
+                customProductNote: oldCustomProductNote,
+              },
+        ),
+        newValueJson: JSON.stringify(
+          isWebsiteOnlyUpdate
+            ? { sourceWebsite: sourceWebsiteToUse }
+            : {
+                companyName: companyToUse,
+                contactName: contactToUse,
+                projectName: projectToUse,
+                phone: normalizedPhone,
+                email: emailToUse || null,
+                sourceWebsite: sourceWebsiteToUse,
+                selfReportedSource: selfSourceToUse,
+                province: provinceToUse,
+                district: districtToUse,
+                installationAddress: addressToUse,
+                products: newProductsText,
+                customProductNote: newCustomProductNote,
+              },
+        ),
+        note: isWebsiteOnlyUpdate
+          ? input.note ||
+            (sourceWebsiteToUse
+              ? `Team MKT gắn website nguồn: ${sourceWebsiteToUse}`
+              : 'Team MKT gỡ website nguồn.')
+          : input.note || 'Cập nhật thông tin hồ sơ Lead & kiểm tra trùng lại.',
       },
     });
   });

@@ -579,8 +579,10 @@ export function AdsExcelTableSection({
             <button
               type="button"
               onClick={() => setViewMode('summary')}
-              className={`px-2.5 py-1 rounded-md font-semibold transition ${
-                viewMode === 'summary' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
+              className={`h-9 px-4 rounded-lg text-xs sm:text-[13px] font-bold transition ${
+                viewMode === 'summary'
+                  ? 'bg-[#1E3A8A] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Tổng hợp kỳ
@@ -588,8 +590,10 @@ export function AdsExcelTableSection({
             <button
               type="button"
               onClick={() => setViewMode('daily')}
-              className={`px-2.5 py-1 rounded-md font-semibold transition ${
-                viewMode === 'daily' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
+              className={`h-9 px-4 rounded-lg text-xs sm:text-[13px] font-bold transition ${
+                viewMode === 'daily'
+                  ? 'bg-[#1E3A8A] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Theo từng ngày

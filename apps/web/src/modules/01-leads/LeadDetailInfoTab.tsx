@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Layers, Pencil, Search } from 'lucide-react';
+import { Check, CheckCircle2, Globe, Layers, Lock, Pencil, Search } from 'lucide-react';
 import {
   CONTACT_CHANNEL_LABELS,
   PIPELINE_STATUS_LABELS,
@@ -66,6 +66,7 @@ export interface LeadDetailInfoTabProps {
   editUpdateNote: string;
   setEditUpdateNote: React.Dispatch<React.SetStateAction<string>>;
   onUpdateLeadInfo: (e: React.FormEvent) => void | Promise<void>;
+  onQuickSaveSourceWebsite?: (websiteValue: string) => void | Promise<void>;
   onOpenProductCatalogModal: () => void;
   onCloseModal: () => void;
   onSelectLead: (leadId: number) => void;
@@ -119,6 +120,7 @@ export function LeadDetailInfoTab({
   editUpdateNote,
   setEditUpdateNote,
   onUpdateLeadInfo,
+  onQuickSaveSourceWebsite,
   onOpenProductCatalogModal,
   onCloseModal,
   onSelectLead,
@@ -188,8 +190,133 @@ export function LeadDetailInfoTab({
     );
   };
 
+  const latestWebsiteActivity = (selectedLead.activities || []).find(
+    (act) =>
+      act.actionType === 'update_website' ||
+      (act.changes || []).some((chg) => chg.fieldKey === 'sourceWebsite'),
+  );
+  const currentSavedWebsite = (selectedLead.sourceWebsite || '').trim();
+  const isWebsiteDirty = editSourceWebsite.trim() !== currentSavedWebsite;
+
   return (
     <div className="space-y-3.5 text-sm">
+      {/* KHỐI RIÊNG TEAM MKT — Đưa lên đầu form để thao tác gắn Website nguồn nhanh trong 1 chạm */}
+      {canEditSourceWebsite && (
+        <section
+          aria-label="Phân loại Website nguồn dành riêng Team MKT"
+          className="rounded-2xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/70 via-white to-blue-50/40 p-4 shadow-2xs space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-xl bg-indigo-600 text-white grid place-items-center shrink-0 shadow-2xs">
+                <Globe className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Từ Website nào đổ về
+                  </h3>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-100/90 text-indigo-800 text-[11px] font-bold">
+                    <Lock className="w-3 h-3" />
+                    <span>Chỉ Team MKT thấy &amp; lưu lịch sử</span>
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Chọn nhanh website đổ về để thống kê cuối tháng · Sales không nhìn thấy mục này
+                </p>
+              </div>
+            </div>
+
+            {currentSavedWebsite ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span>Đang gắn: {currentSavedWebsite}</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+                <span>Chưa gắn website</span>
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              'toantrung.com.vn',
+              'bangled.vn',
+              'manhinhled.net.vn',
+              'bangdientu.com.vn',
+            ].map((domain) => {
+              const active = editSourceWebsite.trim().toLowerCase() === domain;
+              return (
+                <button
+                  key={domain}
+                  type="button"
+                  onClick={() => setEditSourceWebsite(active ? '' : domain)}
+                  className={`h-8 px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition ${
+                    active
+                      ? 'bg-[#1E3A8A] border-[#1E3A8A] text-white shadow-2xs'
+                      : 'bg-white border-slate-200 text-slate-700 hover:bg-indigo-50 hover:border-indigo-300'
+                  }`}
+                >
+                  {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                  <span>{domain}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <input
+              type="text"
+              list="lead-detail-website-presets-top"
+              value={editSourceWebsite}
+              onChange={(e) => setEditSourceWebsite(e.target.value)}
+              placeholder="Hoặc gõ tên miền website khác (VD: manhinhledquangcao.vn)..."
+              className="flex-1 h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-semibold text-slate-800 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:border-indigo-600"
+            />
+            <datalist id="lead-detail-website-presets-top">
+              <option value="toantrung.com.vn" />
+              <option value="bangled.vn" />
+              <option value="manhinhled.net.vn" />
+              <option value="bangdientu.com.vn" />
+            </datalist>
+            {onQuickSaveSourceWebsite && (
+              <button
+                type="button"
+                disabled={submitting || !isWebsiteDirty}
+                onClick={() => void onQuickSaveSourceWebsite(editSourceWebsite)}
+                className={`h-9 px-4 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition shrink-0 ${
+                  isWebsiteDirty
+                    ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xs'
+                    : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                }`}
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>{submitting ? 'Đang lưu...' : isWebsiteDirty ? 'Lưu Website nguồn' : 'Đã lưu'}</span>
+              </button>
+            )}
+          </div>
+
+          {latestWebsiteActivity && (
+            <div className="pt-2 border-t border-indigo-100/90 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+              <span>
+                Lịch sử gần nhất: <strong className="text-slate-700">{latestWebsiteActivity.actorName}</strong>
+                {latestWebsiteActivity.noteContent ? ` · ${latestWebsiteActivity.noteContent}` : ''}
+              </span>
+              <span className="tabular-nums text-slate-400">
+                {new Date(latestWebsiteActivity.createdAt).toLocaleString('vi-VN', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  day: '2-digit',
+                  month: '2-digit',
+                  year: 'numeric',
+                })}
+              </span>
+            </div>
+          )}
+        </section>
+      )}
+
       {/* 0. Khung Lịch Sử Khách Liên Hệ Lại */}
       <LeadReturningHistoryCard
         selectedLead={selectedLead}
@@ -923,58 +1050,6 @@ export function LeadDetailInfoTab({
                   <option value="Hồ sơ Đấu thầu">Hồ sơ Đấu thầu</option>
                 </select>
               </div>
-              {canEditSourceWebsite && (
-                <div className="col-span-full space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="block text-[13px] font-medium text-slate-700">
-                      Từ Website nào đổ về (Team MKT bổ sung / xác nhận)
-                    </label>
-                    {!editSourceWebsite && (
-                      <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
-                        Chờ MKT bổ sung
-                      </span>
-                    )}
-                  </div>
-                  <input
-                    type="text"
-                    list="lead-detail-website-presets"
-                    value={editSourceWebsite}
-                    onChange={(e) => setEditSourceWebsite(e.target.value)}
-                    placeholder="Để trống nếu chưa rõ — Team MKT bổ sung domain (VD: bangled.vn)..."
-                    className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm font-semibold text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-                  />
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {[
-                      'toantrung.com.vn',
-                      'bangled.vn',
-                      'manhinhled.net.vn',
-                      'bangdientu.com.vn',
-                    ].map((domain) => {
-                      const active = editSourceWebsite.trim().toLowerCase() === domain;
-                      return (
-                        <button
-                          key={domain}
-                          type="button"
-                          onClick={() => setEditSourceWebsite(active ? '' : domain)}
-                          className={`h-7 px-2.5 rounded-full border text-xs font-semibold transition ${
-                            active
-                              ? 'bg-[#1E3A8A] border-[#1E3A8A] text-white'
-                              : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-blue-50 hover:border-blue-300'
-                          }`}
-                        >
-                          {domain}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <datalist id="lead-detail-website-presets">
-                    <option value="toantrung.com.vn" />
-                    <option value="bangled.vn" />
-                    <option value="manhinhled.net.vn" />
-                    <option value="bangdientu.com.vn" />
-                  </datalist>
-                </div>
-              )}
 
               <VietnamAddressFields
                 underlineStyle

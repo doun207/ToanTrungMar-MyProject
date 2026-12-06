@@ -1,15 +1,11 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   AlertTriangle,
   Bell,
   Calendar,
-  ChevronDown,
   Clock,
-  Download,
-  FileSpreadsheet,
-  FolderUp,
   Layers,
   Plus,
   Send,
@@ -25,6 +21,10 @@ import {
   type SalesAssigneeOptionDto,
   type SessionUserDto,
 } from '@toantrung/contracts';
+import {
+  ExcelGoogleSheetMenuButton,
+  type ExcelGoogleSheetMenuItem,
+} from '@/components/common/ExcelGoogleSheetMenuButton';
 import {
   StandardDateRangeDropdown,
   type StandardDatePreset,
@@ -180,32 +180,46 @@ export function LeadSummaryAndRemindersBar({
   onOpenProductCatalogModal,
   onOpenPriceAlertDirectory,
 }: LeadSummaryAndRemindersBarProps) {
-  const [excelMenuOpen, setExcelMenuOpen] = useState(false);
-  const excelMenuRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!excelMenuOpen) return;
-    const onMouseDown = (e: MouseEvent) => {
-      if (excelMenuRef.current && !excelMenuRef.current.contains(e.target as Node)) {
-        setExcelMenuOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setExcelMenuOpen(false);
-    };
-    document.addEventListener('mousedown', onMouseDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onMouseDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [excelMenuOpen]);
-
   const exportSheetHref = exportHref.includes('?')
     ? `${exportHref}&format=csv`
     : `${exportHref}?format=csv`;
   const isAdminUser = user?.roleCode === 'ADMIN';
   const canExportData = Boolean(user && hasBaPermission(user.roleCode, 'EXPORT_DATA'));
+
+  const excelMenuItems: ExcelGoogleSheetMenuItem[] = [
+    ...(canCreate
+      ? [
+          {
+            id: 'import-excel',
+            label: UI_VOCABULARY.actions.importExcel,
+            description: 'Nhập danh sách Lead từ file Excel hoặc CSV',
+            extension: 'XLSX / CSV',
+            kind: 'import' as const,
+            onClick: onOpenImportModal,
+          },
+        ]
+      : []),
+    ...(canExportData
+      ? [
+          {
+            id: 'export-xlsx',
+            label: UI_VOCABULARY.actions.exportExcel,
+            description: 'Tải danh sách Lead đang lọc về máy',
+            extension: 'XLSX',
+            kind: 'export_xlsx' as const,
+            href: exportHref,
+          },
+          {
+            id: 'export-csv',
+            label: 'Xuất file Google Sheet',
+            description: 'Định dạng CSV chuẩn mở trên Google Sheets',
+            extension: 'CSV',
+            kind: 'export_csv' as const,
+            href: exportSheetHref,
+          },
+        ]
+      : []),
+  ];
 
   return (
     <>
@@ -460,72 +474,7 @@ export function LeadSummaryAndRemindersBar({
         <div className="flex flex-wrap items-center justify-between lg:justify-end gap-1.5 flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             {(canExportData || canCreate) && (
-              <div ref={excelMenuRef} className="relative">
-                <button
-                  type="button"
-                  aria-expanded={excelMenuOpen}
-                  aria-haspopup="menu"
-                  onClick={() => setExcelMenuOpen((prev) => !prev)}
-                  className={`min-h-8 px-3 rounded-[10px] border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-                    excelMenuOpen
-                      ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                      : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'
-                  }`}
-                >
-                  <FileSpreadsheet aria-hidden="true" className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                  <span>Excel / Google Sheet</span>
-                  <ChevronDown
-                    aria-hidden="true"
-                    className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
-                      excelMenuOpen ? 'rotate-180 text-emerald-700' : ''
-                    }`}
-                  />
-                </button>
-
-                {excelMenuOpen && (
-                  <div
-                    role="menu"
-                    className="absolute left-0 lg:left-auto lg:right-0 top-full mt-1.5 w-60 rounded-xl border border-slate-200 bg-white shadow-xl p-1.5 z-50 text-xs space-y-0.5"
-                  >
-                    {canCreate && (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setExcelMenuOpen(false);
-                          onOpenImportModal();
-                        }}
-                        className="w-full px-3 py-2 rounded-lg text-left font-semibold text-slate-800 hover:bg-blue-50 hover:text-[#1E3A8A] flex items-center gap-2 transition"
-                      >
-                        <FolderUp className="w-4 h-4 text-[#1E3A8A] shrink-0" />
-                        <span>{UI_VOCABULARY.actions.importExcel} (.xlsx / .csv)</span>
-                      </button>
-                    )}
-                    {canExportData && (
-                      <>
-                        <a
-                          href={exportHref}
-                          role="menuitem"
-                          onClick={() => setExcelMenuOpen(false)}
-                          className="w-full px-3 py-2 rounded-lg text-left font-semibold text-slate-800 hover:bg-emerald-50 hover:text-emerald-900 flex items-center gap-2 transition"
-                        >
-                          <Download className="w-4 h-4 text-emerald-700 shrink-0" />
-                          <span>{UI_VOCABULARY.actions.exportExcel} (.xlsx)</span>
-                        </a>
-                        <a
-                          href={exportSheetHref}
-                          role="menuitem"
-                          onClick={() => setExcelMenuOpen(false)}
-                          className="w-full px-3 py-2 rounded-lg text-left font-semibold text-slate-800 hover:bg-emerald-50 hover:text-emerald-900 flex items-center gap-2 transition"
-                        >
-                          <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
-                          <span>Xuất file Google Sheet (.csv)</span>
-                        </a>
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
+              <ExcelGoogleSheetMenuButton items={excelMenuItems} />
             )}
 
             {isAdminUser && (

@@ -39,7 +39,7 @@ import { useDashboardScope } from '@/core/dashboard/useDashboardScope';
 import { GoogleAdsDateRangePicker } from '@/components/common/GoogleAdsDateRangePicker';
 import { AnimatedMetricNumber } from '@/components/common/AnimatedMetricNumber';
 import { formatWaitingDuration, getInitials } from '@/core/layout/WorkspaceShell';
-import { formatVnDate, formatVnTime, getVnHour } from '@/core/format/date';
+import { formatVnDate, getVnHour } from '@/core/format/date';
 import { formatCompactLeadCode } from '@/modules/01-leads/leads-helpers';
 import {
   FunnelAnomalyGuardStrip,
@@ -50,7 +50,6 @@ import {
 import { DashboardWebsitesAndActivitySection } from './DashboardWebsitesAndActivitySection';
 import {
   buildDashboardApiPath,
-  getActivityDotColor,
   getSlaAccentBar,
   getSlaTextTone,
   mapToDashboardPreset,
@@ -87,7 +86,9 @@ export default function DashboardPage() {
   const [handoverFeedback, setHandoverFeedback] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<number | null>(null);
   const [nudgingId, setNudgingId] = useState<number | null>(null);
-  const [rightCardTab, setRightCardTab] = useState<'activity' | 'team'>('activity');
+  const [rightCardTab, setRightCardTab] = useState<'lead_overview' | 'lead_attention'>(
+    'lead_overview',
+  );
   const [hoveredDayIdx, setHoveredDayIdx] = useState<number | null>(null);
 
   const [isLoading, setIsLoading] = useState<boolean>(
@@ -333,12 +334,6 @@ export default function DashboardPage() {
     );
   }, [report?.websiteSummaries, searchTerm]);
 
-  const salesRows = useMemo(() => {
-    const list = report?.salesPerformance || [];
-    if (!searchTerm) return list;
-    return list.filter((s) => s.salesFullName.toLowerCase().includes(searchTerm));
-  }, [report?.salesPerformance, searchTerm]);
-
   const totalSystemPageViews = useMemo(() => {
     const rows = report?.websiteSummaries || [];
     let hasAny = false;
@@ -454,8 +449,6 @@ export default function DashboardPage() {
     areaChart && hoveredDayIdx !== null && areaChart.pts[hoveredDayIdx]
       ? areaChart.pts[hoveredDayIdx]
       : null;
-
-  const maxSalesLeads = Math.max(1, ...salesRows.map((s) => s.totalLeads));
 
   return (
     <div className="max-w-[1600px] mx-auto space-y-3">
@@ -1133,26 +1126,43 @@ export default function DashboardPage() {
       </div>
 
       {/* ===================================================================== */}
-      {/* TẦNG 3A: BIỂU ĐỒ TƯƠNG TÁC + PHỄU CHUYỂN ĐỔI (12/12)                  */}
+      {/* TẦNG 2: HIỆU SUẤT 4 WEBSITE (7/12) + TỔNG QUAN KHÁCH HÀNG (5/12)      */}
+      {/* ===================================================================== */}
+      <DashboardWebsitesAndActivitySection
+        isLoading={isLoading}
+        hasReport={Boolean(report)}
+        websiteRows={websiteRows}
+        scopeQueryForLinks={scopeQueryForLinks}
+        canViewLeads={canViewLeads}
+        rightCardTab={rightCardTab}
+        onChangeRightCardTab={setRightCardTab}
+        funnelStages={funnelStages}
+        productInsights={report?.productInsights || []}
+        overview={report?.overview ?? null}
+        dataQualitySummary={report?.dataQualitySummary ?? null}
+        unansweredQuotes={report?.unansweredQuotes || []}
+      />
+
+      {/* ===================================================================== */}
+      {/* TẦNG 3: NHỊP KHÁCH HÀNG THEO NGÀY (12/12)                             */}
       {/* ===================================================================== */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
-        {/* Biểu đồ Lead theo ngày có hover tooltip + Thanh phễu chuyển đổi */}
         <section
           aria-labelledby="analytics-trend-heading"
-          className="xl:col-span-12 rounded-2xl bg-white border border-slate-200/75 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col justify-between gap-4"
+          className="xl:col-span-12 rounded-2xl bg-white border border-slate-200/75 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col justify-between gap-3"
         >
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-[#1E3A8A]" />
                 <h2 id="analytics-trend-heading" className="text-sm font-bold text-slate-900">
-                  Nhịp Lead theo ngày &amp; Phễu chuyển đổi
+                  Nhịp Khách hàng mới theo ngày
                 </h2>
               </div>
               <div className="flex items-center gap-2 text-[11px] text-slate-500">
                 {hoveredPoint ? (
                   <span className="px-2.5 py-0.5 rounded-full bg-[#0F275C] text-white font-semibold tabular-nums">
-                    {hoveredPoint.label}: {hoveredPoint.totalL1} Lead
+                    {hoveredPoint.label}: {hoveredPoint.totalL1} Khách
                   </span>
                 ) : (
                   <span>
@@ -1172,7 +1182,7 @@ export default function DashboardPage() {
                   viewBox={`0 0 ${areaChart.W} ${areaChart.H}`}
                   className="w-full h-[165px] overflow-visible select-none"
                   role="img"
-                  aria-label="Biểu đồ Lead mới theo ngày"
+                  aria-label="Biểu đồ Khách mới theo ngày"
                   onMouseLeave={() => setHoveredDayIdx(null)}
                 >
                   <defs>
@@ -1182,7 +1192,6 @@ export default function DashboardPage() {
                     </linearGradient>
                   </defs>
 
-                  {/* Đường lưới ngang mảnh */}
                   {areaChart.gridTicks.map((tick) => {
                     const y = areaChart.padT + areaChart.innerH - (tick / areaChart.maxV) * areaChart.innerH;
                     return (
@@ -1217,7 +1226,6 @@ export default function DashboardPage() {
                     strokeLinejoin="round"
                   />
 
-                  {/* Đường gióng dọc khi rê chuột */}
                   {hoveredPoint && (
                     <line
                       x1={hoveredPoint.x}
@@ -1272,61 +1280,8 @@ export default function DashboardPage() {
               </div>
             )}
           </div>
-
-          {/* Thanh phễu chuyển đổi 5 bước nằm gọn dưới biểu đồ */}
-          {funnelStages.length > 0 && (
-            <div className="pt-3 border-t border-slate-100 space-y-2.5">
-              <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex gap-0.5">
-                {funnelStages.map((st) =>
-                  st.count > 0 ? (
-                    <Link
-                      key={st.key}
-                      href={canViewLeads ? `/leads?status=${st.key}&${scopeQueryForLinks}` : '/reports'}
-                      title={`${st.label}: ${st.count} Lead (${st.pct}%)`}
-                      style={{ width: `${Math.max(4, st.pct)}%` }}
-                      className={`h-full ${st.color} hover:opacity-85 transition-opacity`}
-                    />
-                  ) : null,
-                )}
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                {funnelStages.map((st) => (
-                  <Link
-                    key={`leg-${st.key}`}
-                    href={canViewLeads ? `/leads?status=${st.key}&${scopeQueryForLinks}` : '/reports'}
-                    className="inline-flex items-center gap-1.5 text-slate-600 hover:text-slate-950 transition"
-                  >
-                    <span className={`w-2 h-2 rounded-full ${st.dot}`} />
-                    <span className="text-[11px]">{st.label}</span>
-                    <strong className="text-xs font-bold text-slate-900 tabular-nums">{st.count}</strong>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          )}
         </section>
       </div>
-
-      {/* ===================================================================== */}
-      {/* TẦNG 3B: MA TRẬN 4 WEBSITE (7/12) + HOẠT ĐỘNG / ĐỘI NGŨ SALES (5/12) */}
-      {/* ===================================================================== */}
-      <DashboardWebsitesAndActivitySection
-        isLoading={isLoading}
-        hasReport={Boolean(report)}
-        websiteRows={websiteRows}
-        scopeQueryForLinks={scopeQueryForLinks}
-        canViewLeads={canViewLeads}
-        totalSystemPageViews={totalSystemPageViews}
-        totalSystemGscClicks={totalSystemGscClicks}
-        rightCardTab={rightCardTab}
-        onChangeRightCardTab={setRightCardTab}
-        recentActivities={personal?.recentActivities || []}
-        salesRows={salesRows}
-        maxSalesLeads={maxSalesLeads}
-        getActivityDotColor={getActivityDotColor}
-        formatVnTime={formatVnTime}
-        getInitials={getInitials}
-      />
       <KpiAuditLineageDrawer
         open={Boolean(auditLineageMetric)}
         onClose={() => setAuditLineageMetric(null)}

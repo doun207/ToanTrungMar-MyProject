@@ -6,6 +6,8 @@ import { ChevronDown, Download, FileSpreadsheet, FolderUp } from 'lucide-react';
 export interface ExcelGoogleSheetMenuItem {
   id: string;
   label: string;
+  description?: string;
+  extension?: string;
   kind: 'import' | 'export_xlsx' | 'export_csv' | 'sync_gsheet';
   href?: string;
   onClick?: () => void;
@@ -20,29 +22,60 @@ export interface ExcelGoogleSheetMenuButtonProps {
 
 const KIND_STYLE: Record<
   ExcelGoogleSheetMenuItem['kind'],
-  { hoverClass: string; iconClass: string; icon: 'up' | 'down' | 'sheet' }
+  {
+    hoverClass: string;
+    iconBoxClass: string;
+    iconClass: string;
+    pillClass: string;
+    icon: 'up' | 'down' | 'sheet';
+    defaultExt: string;
+    defaultDesc: string;
+  }
 > = {
   import: {
-    hoverClass: 'hover:bg-blue-50 hover:text-[#1E3A8A]',
+    hoverClass: 'hover:bg-blue-50/80 focus-visible:bg-blue-50/80',
+    iconBoxClass: 'bg-blue-50 border-blue-100',
     iconClass: 'text-[#1E3A8A]',
+    pillClass: 'bg-blue-50 text-[#1E3A8A] border-blue-200/80',
     icon: 'up',
+    defaultExt: 'XLSX / CSV',
+    defaultDesc: 'Tải lên dữ liệu từ tệp bảng tính',
   },
   export_xlsx: {
-    hoverClass: 'hover:bg-emerald-50 hover:text-emerald-900',
+    hoverClass: 'hover:bg-emerald-50/80 focus-visible:bg-emerald-50/80',
+    iconBoxClass: 'bg-emerald-50 border-emerald-100',
     iconClass: 'text-emerald-700',
+    pillClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
     icon: 'down',
+    defaultExt: 'XLSX',
+    defaultDesc: 'Tải bảng tính chuẩn Microsoft Excel',
   },
   export_csv: {
-    hoverClass: 'hover:bg-emerald-50 hover:text-emerald-900',
-    iconClass: 'text-emerald-600',
+    hoverClass: 'hover:bg-teal-50/80 focus-visible:bg-teal-50/80',
+    iconBoxClass: 'bg-teal-50 border-teal-100',
+    iconClass: 'text-teal-700',
+    pillClass: 'bg-teal-50 text-teal-700 border-teal-200/80',
     icon: 'sheet',
+    defaultExt: 'CSV',
+    defaultDesc: 'Định dạng tối ưu cho Google Sheets',
   },
   sync_gsheet: {
-    hoverClass: 'hover:bg-emerald-50 hover:text-emerald-900',
+    hoverClass: 'hover:bg-emerald-50/80 focus-visible:bg-emerald-50/80',
+    iconBoxClass: 'bg-emerald-50 border-emerald-100',
     iconClass: 'text-emerald-700',
+    pillClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
     icon: 'sheet',
+    defaultExt: 'SHEET',
+    defaultDesc: 'Đồng bộ trực tiếp lên Google Sheets',
   },
 };
+
+function formatMenuItemTitle(rawLabel: string): string {
+  const cleaned = rawLabel
+    .replace(/\s*\(\.(?:xlsx\s*\/\s*csv|xlsx|csv)\)\s*$/i, '')
+    .trim();
+  return cleaned || rawLabel;
+}
 
 /**
  * Nút gộp "Excel / Google Sheet" đồng nhất trên toàn hệ thống CRM (M01–M04).
@@ -75,6 +108,9 @@ export function ExcelGoogleSheetMenuButton({
 
   if (items.length === 0) return null;
 
+  const hasImport = items.some((i) => i.kind === 'import');
+  const hasExport = items.some((i) => i.kind !== 'import');
+
   return (
     <div ref={rootRef} className="relative inline-block">
       <button
@@ -82,10 +118,10 @@ export function ExcelGoogleSheetMenuButton({
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((prev) => !prev)}
-        className={`h-8 px-3 rounded-[10px] border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+        className={`h-8 px-3 rounded-[10px] border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shadow-2xs ${
           open
             ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-            : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'
+            : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/40 text-slate-700'
         }`}
       >
         <FileSpreadsheet aria-hidden="true" className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
@@ -103,29 +139,59 @@ export function ExcelGoogleSheetMenuButton({
           role="menu"
           className={`absolute ${
             align === 'left' ? 'left-0' : 'left-0 lg:left-auto lg:right-0'
-          } top-full mt-1.5 w-64 rounded-xl border border-slate-200 bg-white shadow-xl p-1.5 z-50 text-xs space-y-0.5`}
+          } top-full mt-2 w-72 sm:w-80 rounded-2xl border border-slate-200/90 bg-white shadow-xl shadow-slate-900/10 overflow-hidden z-50 text-xs`}
         >
-          {items.map((item) => {
-            const cfg = KIND_STYLE[item.kind];
-            const Icon =
-              cfg.icon === 'up' ? FolderUp : cfg.icon === 'down' ? Download : FileSpreadsheet;
-            const inner = (
-              <>
-                <Icon className={`w-4 h-4 ${cfg.iconClass} shrink-0`} />
-                <span className="flex-1 truncate">{item.label}</span>
-                {item.badge !== undefined && item.badge > 0 && (
-                  <span className="rounded-full bg-[#1553A2] text-white px-1.5 py-0.2 text-[10px] font-bold tabular-nums">
-                    {item.badge}
-                  </span>
-                )}
-              </>
-            );
-            const cls = `w-full px-3 py-2 rounded-lg text-left font-semibold text-slate-800 ${cfg.hoverClass} flex items-center gap-2 transition`;
+          <div className="bg-slate-50/90 border-b border-slate-100 px-3.5 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-500 flex items-center justify-between">
+            <span>{hasImport && hasExport ? 'Nhập & Xuất bảng tính' : 'Xuất dữ liệu bảng tính'}</span>
+            <span className="text-[10px] font-semibold normal-case text-slate-400">
+              {items.length} tùy chọn
+            </span>
+          </div>
 
-            if (item.href) {
-              return (
+          <div className="p-1.5 space-y-0.5">
+            {items.map((item, idx) => {
+              const cfg = KIND_STYLE[item.kind];
+              const Icon =
+                cfg.icon === 'up' ? FolderUp : cfg.icon === 'down' ? Download : FileSpreadsheet;
+              const prevIsImport = idx > 0 && items[idx - 1]?.kind === 'import';
+              const showDivider = hasImport && hasExport && item.kind !== 'import' && prevIsImport;
+              const displayTitle = formatMenuItemTitle(item.label);
+              const displayDesc = item.description ?? cfg.defaultDesc;
+              const displayExt = item.extension ?? cfg.defaultExt;
+
+              const inner = (
+                <>
+                  <span
+                    className={`w-8 h-8 rounded-lg border grid place-items-center shrink-0 ${cfg.iconBoxClass}`}
+                  >
+                    <Icon className={`w-4 h-4 ${cfg.iconClass}`} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13px] font-semibold text-slate-800 truncate leading-tight">
+                      {displayTitle}
+                    </span>
+                    <span className="block text-[11px] font-normal text-slate-500 truncate mt-0.5">
+                      {displayDesc}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-1 shrink-0">
+                    {item.badge !== undefined && item.badge > 0 && (
+                      <span className="rounded-full bg-[#1553A2] text-white px-1.5 py-0.5 text-[10px] font-bold tabular-nums leading-none">
+                        {item.badge}
+                      </span>
+                    )}
+                    <span
+                      className={`px-1.5 py-0.5 rounded-md border text-[10px] font-bold tracking-wide leading-none ${cfg.pillClass}`}
+                    >
+                      {displayExt}
+                    </span>
+                  </span>
+                </>
+              );
+              const cls = `w-full px-2.5 py-2 rounded-xl text-left ${cfg.hoverClass} flex items-center gap-3 transition-colors focus:outline-none`;
+
+              const node = item.href ? (
                 <a
-                  key={item.id}
                   href={item.href}
                   role="menuitem"
                   onClick={() => setOpen(false)}
@@ -133,24 +199,28 @@ export function ExcelGoogleSheetMenuButton({
                 >
                   {inner}
                 </a>
+              ) : (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpen(false);
+                    item.onClick?.();
+                  }}
+                  className={cls}
+                >
+                  {inner}
+                </button>
               );
-            }
 
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setOpen(false);
-                  item.onClick?.();
-                }}
-                className={cls}
-              >
-                {inner}
-              </button>
-            );
-          })}
+              return (
+                <React.Fragment key={item.id}>
+                  {showDivider && <div className="my-1 border-t border-slate-100" role="separator" />}
+                  {node}
+                </React.Fragment>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

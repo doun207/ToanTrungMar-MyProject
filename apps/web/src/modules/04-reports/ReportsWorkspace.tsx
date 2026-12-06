@@ -22,9 +22,11 @@ import {
   BookOpen,
   Calculator,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
+  Download,
   FileText,
   FolderOpen,
   Globe,
@@ -63,6 +65,7 @@ import { ReportDesignBriefModal } from './ReportDesignBriefModal';
 import { ReportsSalesPipelineSection } from './ReportsSalesPipelineSection';
 import { ReportsReconcileSection } from './ReportsReconcileSection';
 import { ReportsChannelPipelineCard, ReportsInsightsAndMethodology } from './ReportsOverviewExtras';
+import { CustomBossReportBuilder } from './CustomBossReportBuilder';
 import {
   FunnelAnomalyGuardStrip,
   KpiAuditLineageDrawer,
@@ -213,11 +216,11 @@ export function ReportsWorkspace() {
   const [activeTab, setActiveTab] = useState<ReconcileTabKey>(() => {
     if (typeof window !== 'undefined') {
       const t = new URLSearchParams(window.location.search).get('tab');
-      if (t === 'website' || t === 'channel' || t === 'campaign') return t;
+      if (t === 'channel' || t === 'campaign') return t;
       const saved = loadRouteState<{ activeTab?: ReconcileTabKey }>('reports');
-      if (saved?.activeTab) return saved.activeTab;
+      if (saved?.activeTab === 'channel' || saved?.activeTab === 'campaign') return saved.activeTab;
     }
-    return 'website';
+    return 'channel';
   });
   const [sortCol, setSortCol] = useState<string>(
     () => loadRouteState<{ sortCol?: string }>('reports')?.sortCol || 'valid',
@@ -237,9 +240,9 @@ export function ReportsWorkspace() {
   const [importModalOpen, setImportModalOpen] = useState<boolean>(false);
   const [importBatchesCount, setImportBatchesCount] = useState<number>(0);
   const [rightCardMode, setRightCardMode] = useState<'channel' | 'pipeline'>('channel');
-  const [composerTemplate, setComposerTemplate] = useState<'monthly_lead' | 'executive_doc'>(
-    'monthly_lead',
-  );
+  const [composerTemplate, setComposerTemplate] = useState<
+    'custom_builder' | 'monthly_lead' | 'executive_doc'
+  >('custom_builder');
 
   // Công cụ chia nhanh chỉ số A ÷ B kiểu Excel trong Đối chiếu nguồn
   const [ratioCalcOpen, setRatioCalcOpen] = useState(false);
@@ -361,6 +364,7 @@ export function ReportsWorkspace() {
     () => !peekApiCacheEntry<M04ResultsReportDto>(queryUrl),
   );
   const [refreshing, setRefreshing] = useState(false);
+  const [exportDocMenuOpen, setExportDocMenuOpen] = useState(false);
   const [checkedAtIso, setCheckedAtIso] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -1073,14 +1077,92 @@ export function ReportsWorkspace() {
                     },
                   ]}
                 />
-                <button
-                  type="button"
-                  onClick={handleExportWord}
-                  className="h-8 px-3 rounded-[10px] border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
-                >
-                  <FileText className="h-3.5 w-3.5 text-blue-700" />
-                  <span>{UI_VOCABULARY.actions.exportWord}</span>
-                </button>
+                <div className="relative">
+                  <button
+                    type="button"
+                    aria-expanded={exportDocMenuOpen}
+                    aria-haspopup="menu"
+                    onClick={() => setExportDocMenuOpen((v) => !v)}
+                    className="h-8 px-3 rounded-[10px] bg-[#0F275C] hover:bg-[#1E3A8A] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition shadow-2xs whitespace-nowrap"
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    <span>Xuất Word / PDF</span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 opacity-80 transition-transform ${
+                        exportDocMenuOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  {exportDocMenuOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-30"
+                        onClick={() => setExportDocMenuOpen(false)}
+                      />
+                      <div
+                        role="menu"
+                        className="absolute right-0 top-full mt-2 z-40 w-72 sm:w-80 rounded-2xl border border-slate-200/90 bg-white shadow-xl shadow-slate-900/10 overflow-hidden text-xs"
+                      >
+                        <div className="bg-slate-50/90 border-b border-slate-100 px-3.5 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-500 flex items-center justify-between">
+                          <span>Xuất báo cáo văn bản</span>
+                          <span className="text-[10px] font-semibold normal-case text-slate-400">
+                            2 định dạng
+                          </span>
+                        </div>
+                        <div className="p-1.5 space-y-0.5">
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setExportDocMenuOpen(false);
+                              handleExportWord();
+                            }}
+                            className="w-full px-2.5 py-2 rounded-xl text-left hover:bg-blue-50/80 flex items-center gap-3 transition-colors"
+                          >
+                            <span className="w-8 h-8 rounded-lg border border-blue-100 bg-blue-50 grid place-items-center shrink-0">
+                              <FileText className="w-4 h-4 text-[#1E3A8A]" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[13px] font-semibold text-slate-800 truncate leading-tight">
+                                Xuất file Word
+                              </span>
+                              <span className="block text-[11px] text-slate-500 truncate mt-0.5">
+                                Tải tài liệu chỉnh sửa được trên MS Word
+                              </span>
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded-md border border-blue-200/80 bg-blue-50 text-[#1E3A8A] text-[10px] font-bold tracking-wide leading-none shrink-0">
+                              DOCX
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setExportDocMenuOpen(false);
+                              window.print();
+                            }}
+                            className="w-full px-2.5 py-2 rounded-xl text-left hover:bg-indigo-50/80 flex items-center gap-3 transition-colors"
+                          >
+                            <span className="w-8 h-8 rounded-lg border border-indigo-100 bg-indigo-50 grid place-items-center shrink-0">
+                              <Download className="w-4 h-4 text-indigo-700" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[13px] font-semibold text-slate-800 truncate leading-tight">
+                                In / Lưu PDF báo cáo
+                              </span>
+                              <span className="block text-[11px] text-slate-500 truncate mt-0.5">
+                                Xem trước trang in chuẩn A4 hoặc lưu PDF
+                              </span>
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded-md border border-indigo-200/80 bg-indigo-50 text-indigo-700 text-[10px] font-bold tracking-wide leading-none shrink-0">
+                              PDF
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
               </>
             )}
           </div>
@@ -1126,6 +1208,19 @@ export function ReportsWorkspace() {
                   <button
                     type="button"
                     role="tab"
+                    aria-selected={composerTemplate === 'custom_builder'}
+                    onClick={() => setComposerTemplate('custom_builder')}
+                    className={`px-3 py-1.5 rounded-lg font-semibold transition ${
+                      composerTemplate === 'custom_builder'
+                        ? 'bg-[#0F275C] text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                    }`}
+                  >
+                    Tạo báo cáo từ dữ liệu kết nối (GA4 · Ads · SEO · CRM)
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
                     aria-selected={composerTemplate === 'monthly_lead'}
                     onClick={() => setComposerTemplate('monthly_lead')}
                     className={`px-3 py-1.5 rounded-lg font-semibold transition ${
@@ -1147,7 +1242,7 @@ export function ReportsWorkspace() {
                         : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
                     }`}
                   >
-                    Báo cáo Tổng hợp Hiệu suất MKT &amp; Kinh doanh (Word)
+                    Soạn thảo Word thủ công
                   </button>
                 </div>
               </div>
@@ -1156,6 +1251,14 @@ export function ReportsWorkspace() {
                 <div className="rounded-[14px] border border-slate-200 bg-white overflow-hidden shadow-2xs">
                   <MonthlyLeadExecutiveReport websiteId={scope.websiteId} />
                 </div>
+              ) : composerTemplate === 'custom_builder' ? (
+                data ? (
+                  <CustomBossReportBuilder data={data} scope={scope} user={user} />
+                ) : (
+                  <div className="rounded-[14px] border border-slate-200 bg-white p-6 text-xs text-slate-500">
+                    Đang tải dữ liệu báo cáo...
+                  </div>
+                )
               ) : legacyData ? (
                 <ReportDocComposer
                   user={user}

@@ -142,7 +142,7 @@ export function LeadDetailModal({
   ];
 
   return (
-    <div className="fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 overflow-hidden">
+    <div className="fixed inset-0 z-[60] bg-slate-900/50 flex items-center justify-center p-2.5 sm:p-4 overflow-hidden">
       <div className="bg-white w-full max-w-5xl xl:max-w-[1160px] max-h-[94vh] rounded-2xl shadow-xl border border-slate-200 flex flex-col overflow-hidden text-sm animate-in fade-in zoom-in-95 duration-150">
         {/* Header Gọn Sạch */}
         <div className="px-5 py-3.5 border-b border-slate-200 bg-white shrink-0">
@@ -378,7 +378,12 @@ export function LeadDetailModal({
 
           {/* TAB 4: LỊCH SỬ */}
           {leadDetailTab === 'activity' && (
-            <LeadActivityTimeline activities={selectedLead.activities || []} />
+            <LeadActivityTimeline
+              activities={selectedLead.activities || []}
+              canSeeMktWebsiteHistory={['MKT_STAFF', 'MKT_LEAD', 'ADS', 'ADMIN'].includes(
+                user?.roleCode || '',
+              )}
+            />
           )}
         </div>
       </div>

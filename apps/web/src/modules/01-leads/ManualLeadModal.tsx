@@ -845,7 +845,7 @@ export function ManualLeadModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4">
+    <div className="fixed inset-0 z-50 bg-slate-900/55 flex items-end sm:items-center justify-center sm:p-4">
       <div
         ref={modalBoxRef}
         style={{
@@ -853,7 +853,7 @@ export function ManualLeadModal({
           ...(modalSize.height ? { height: `${modalSize.height}px`, maxHeight: 'calc(100vh - 24px)' } : {}),
           transform: `translate(${modalOffset.x}px, ${modalOffset.y}px)`,
         }}
-        className={`bg-white w-full ${modalSize.width ? '' : 'sm:max-w-3xl lg:max-w-4xl'
+        className={`bg-white w-full ${modalSize.width ? '' : 'max-w-5xl xl:max-w-[1160px]'
           } max-h-[94vh] rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200/80 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200`}
       >
         {/* Fixed Header */}
@@ -925,10 +925,162 @@ export function ManualLeadModal({
           )}
 
           <div className="space-y-4">
-            {/* Nhóm 1: Khách hàng & liên hệ (nằm ngang 2 cột) */}
+            {/* Thanh tùy chọn nhanh trên đầu form (không đánh số mục) */}
+            <div className="p-3.5 sm:p-4 rounded-xl border border-slate-200/80 bg-slate-50/70 space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2.5">
+                <div className="space-y-2.5">
+                  <label className="inline-flex items-center gap-2.5 cursor-pointer select-none text-[13px] font-medium text-slate-800">
+                    <input
+                      id="manual-lead-reassign-toggle"
+                      type="checkbox"
+                      checked={tickReassign}
+                      onChange={(e) => setTickReassign(e.target.checked)}
+                      className="w-4 h-4 accent-[#1E3A8A] rounded"
+                    />
+                    <span>Chuyển Lead cho NVKD khác (mặc định giao người tạo)</span>
+                  </label>
+
+                  {tickReassign && (
+                    <div className="space-y-3 pl-3 border-l-2 border-blue-200 bg-white/80 p-2.5 rounded-r-lg">
+                      <div>
+                        <label
+                          htmlFor="manual-lead-reassign-sales"
+                          className="block text-[12px] font-medium text-slate-700 mb-1"
+                        >
+                          NVKD nhận bàn giao <span className="text-rose-600">*</span>
+                        </label>
+                        <select
+                          id="manual-lead-reassign-sales"
+                          value={reassignSalesId}
+                          aria-invalid={Boolean(fieldErrors.reassignSalesId)}
+                          onChange={(e) =>
+                            setReassignSalesId(e.target.value ? Number(e.target.value) : '')
+                          }
+                          className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                        >
+                          <option value="">Chọn NVKD nhận bàn giao</option>
+                          {salesOptions
+                            .filter((s) => s.id !== currentUserId)
+                            .map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.fullName} — {s.activeLeadCount} Lead
+                              </option>
+                            ))}
+                        </select>
+                        {fieldErrors.reassignSalesId && (
+                          <p className="mt-1 text-xs text-rose-700 font-medium">
+                            {fieldErrors.reassignSalesId}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="manual-lead-reassign-reason"
+                          className="block text-[12px] font-medium text-slate-700 mb-1"
+                        >
+                          Lý do chuyển giao <span className="text-rose-600">*</span>
+                        </label>
+                        <input
+                          id="manual-lead-reassign-reason"
+                          type="text"
+                          value={reassignCustomReason}
+                          aria-invalid={Boolean(fieldErrors.reassignCustomReason)}
+                          onChange={(e) => setReassignCustomReason(e.target.value)}
+                          placeholder="Nhập lý do chuyển giao Sales..."
+                          className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                        />
+                        {fieldErrors.reassignCustomReason && (
+                          <p className="mt-1 text-xs text-rose-700 font-medium">
+                            {fieldErrors.reassignCustomReason}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-2.5">
+                  <label className="inline-flex items-center gap-2.5 cursor-pointer select-none text-[13px] font-medium text-slate-800">
+                    <input
+                      id="manual-lead-suspect-toggle"
+                      type="checkbox"
+                      checked={tickSuspect}
+                      onChange={(e) => setTickSuspect(e.target.checked)}
+                      className="w-4 h-4 accent-amber-600 rounded"
+                    />
+                    <span>Đánh dấu nghi vấn dò giá / trùng</span>
+                  </label>
+
+                  {tickSuspect && (
+                    <div className="pl-3 border-l-2 border-amber-300 bg-white/80 p-2.5 rounded-r-lg">
+                      <label
+                        htmlFor="manual-lead-suspect-reason"
+                        className="block text-[12px] font-medium text-slate-700 mb-1"
+                      >
+                        Lý do nghi vấn <span className="text-rose-600">*</span>
+                      </label>
+                      <input
+                        id="manual-lead-suspect-reason"
+                        type="text"
+                        value={suspectReason}
+                        aria-invalid={Boolean(fieldErrors.suspectReason)}
+                        onChange={(e) => setSuspectReason(e.target.value)}
+                        placeholder="Nhập lý do nghi vấn..."
+                        className="w-full h-9 px-3 rounded-lg border border-amber-300 bg-amber-50/40 text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-amber-600"
+                      />
+                      {fieldErrors.suspectReason && (
+                        <p className="mt-1 text-xs text-rose-700 font-medium">
+                          {fieldErrors.suspectReason}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3 pt-2 border-t border-slate-200/70 items-end">
+                <div>
+                  <label
+                    htmlFor="manual-lead-contacted-at"
+                    className="block text-[12px] font-medium text-slate-600 mb-1"
+                  >
+                    Thời điểm khách liên hệ
+                  </label>
+                  <input
+                    id="manual-lead-contacted-at"
+                    name="contactedAt"
+                    type="datetime-local"
+                    defaultValue={new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+                      .toISOString()
+                      .slice(0, 16)}
+                    className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="manual-lead-initial-note"
+                    className="block text-[12px] font-medium text-slate-600 mb-1"
+                  >
+                    Ghi chú tư vấn ban đầu
+                  </label>
+                  <input
+                    id="manual-lead-initial-note"
+                    name="initialNote"
+                    type="text"
+                    defaultValue=""
+                    placeholder="VD: Cần báo giá trong chiều nay..."
+                    className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Nhóm 1: Khách hàng, nguồn & sản phẩm */}
             <fieldset className="p-4 sm:p-5 rounded-xl border border-slate-200/90 bg-white space-y-4">
               <legend className="px-1.5 text-sm font-bold text-slate-900">
-                1. Khách hàng &amp; liên hệ
+                1. Khách hàng, nguồn &amp; sản phẩm
               </legend>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3.5">
@@ -1087,93 +1239,10 @@ export function ManualLeadModal({
                   />
                 </div>
 
-                <VietnamAddressFields
-                  underlineStyle
-                  idPrefix="manual-addr"
-                  province={province}
-                  onProvinceChange={setProvince}
-                  district={district}
-                  onDistrictChange={setDistrict}
-                  ward={ward}
-                  onWardChange={setWard}
-                  installationAddress={installationAddress}
-                  onInstallationAddressChange={setInstallationAddress}
-                  installationAddressName="installationAddress"
-                />
-              </div>
-            </fieldset>
-
-            {/* Nhóm 2: Nhu cầu & dự án */}
-            <fieldset className="p-4 sm:p-5 rounded-xl border border-slate-200/90 bg-white space-y-4">
-              <legend className="px-1.5 text-sm font-bold text-slate-900">
-                2. Nhu cầu &amp; dự án
-              </legend>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3.5">
-                <div>
-                  <label
-                    htmlFor="manual-lead-project"
-                    className="block text-[13px] font-medium text-slate-700 mb-1"
-                  >
-                    Tên công trình / Dự án
-                  </label>
-                  <input
-                    id="manual-lead-project"
-                    name="projectName"
-                    type="text"
-                    defaultValue=""
-                    placeholder="VD: Hội trường UBND Q.1, Showroom..."
-                    className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm font-medium text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="manual-lead-custom-product-note"
-                    className="block text-[13px] font-medium text-slate-700 mb-1"
-                  >
-                    Ghi chú kích thước / cấu hình kỹ thuật
-                  </label>
-                  <input
-                    id="manual-lead-custom-product-note"
-                    name="customProductNote"
-                    type="text"
-                    defaultValue=""
-                    placeholder="VD: Kích thước 4m x 2.5m, lắp hội trường..."
-                    className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-                  />
-                </div>
-              </div>
-
-              <div className={fieldErrors.products ? 'rounded-xl ring-1 ring-rose-400' : ''}>
-                <ProductCheckboxGrid
-                  products={products}
-                  selectedIds={selectedProductIds}
-                  onToggleProduct={handleToggleProduct}
-                  customItems={customServiceItems}
-                  onAddCustomItem={handleAddCustomItem}
-                  onRemoveCustomItem={handleRemoveCustomItem}
-                  searchInputId="manual-lead-products-search"
-                />
-                {fieldErrors.products && (
-                  <p className="mt-1.5 px-1 text-xs text-rose-700 font-medium">
-                    {fieldErrors.products}
-                  </p>
-                )}
-              </div>
-            </fieldset>
-
-            {/* Nhóm 3: Nguồn khách hàng (Website chỉ hiển thị cho Team MKT / Admin) */}
-            <fieldset className="p-4 sm:p-5 rounded-xl border border-slate-200/90 bg-white space-y-4">
-              <legend className="px-1.5 text-sm font-bold text-slate-900">
-                3. Nguồn khách hàng
-              </legend>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3.5 items-end">
                 <div>
                   <label
                     htmlFor="manual-lead-contact-channel"
-                    className="block text-[13px] font-medium text-slate-700 mb-1.5"
+                    className="block text-[13px] font-medium text-slate-700 mb-1"
                   >
                     Kênh liên hệ / Nguồn dự án <span className="text-rose-600">*</span>
                   </label>
@@ -1202,7 +1271,7 @@ export function ManualLeadModal({
                 <div>
                   <label
                     htmlFor="manual-lead-source-note"
-                    className="block text-[12px] font-medium text-slate-600 mb-1"
+                    className="block text-[13px] font-medium text-slate-700 mb-1"
                   >
                     Ghi chú thêm về nguồn (tùy chọn)
                   </label>
@@ -1211,14 +1280,28 @@ export function ManualLeadModal({
                     type="text"
                     value={estimatedBasis}
                     onChange={(e) => setEstimatedBasis(e.target.value)}
-                    placeholder="VD: Khách nói tìm thấy trên Google / giới thiệu từ anh Minh..."
+                    placeholder="VD: Khách tìm trên Google / anh Minh giới thiệu..."
                     className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                   />
                 </div>
+
+                <VietnamAddressFields
+                  underlineStyle
+                  idPrefix="manual-addr"
+                  province={province}
+                  onProvinceChange={setProvince}
+                  district={district}
+                  onDistrictChange={setDistrict}
+                  ward={ward}
+                  onWardChange={setWard}
+                  installationAddress={installationAddress}
+                  onInstallationAddressChange={setInstallationAddress}
+                  installationAddressName="installationAddress"
+                />
               </div>
 
               {canEditSourceWebsite && (
-                <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                <div className="space-y-2.5 pt-3 border-t border-slate-100">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label
                       htmlFor="manual-lead-website-select"
@@ -1285,469 +1368,333 @@ export function ManualLeadModal({
                   )}
                 </div>
               )}
-            </fieldset>
 
-            {/* Nhóm 4: Người phụ trách & theo dõi */}
-            <fieldset className="p-4 sm:p-5 rounded-xl border border-slate-200/90 bg-white space-y-4">
-              <legend className="px-1.5 text-sm font-bold text-slate-900">
-                4. Người phụ trách &amp; theo dõi
-              </legend>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3.5 items-end">
-                <div>
-                  <label
-                    htmlFor="manual-lead-contacted-at"
-                    className="block text-[13px] font-medium text-slate-700 mb-1.5"
-                  >
-                    Thời điểm khách liên hệ
-                  </label>
-                  <input
-                    id="manual-lead-contacted-at"
-                    name="contactedAt"
-                    type="datetime-local"
-                    defaultValue={new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
-                      .toISOString()
-                      .slice(0, 16)}
-                    className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="manual-lead-initial-note"
-                    className="block text-[13px] font-medium text-slate-700 mb-1.5"
-                  >
-                    Ghi chú tư vấn ban đầu
-                  </label>
-                  <input
-                    id="manual-lead-initial-note"
-                    name="initialNote"
-                    type="text"
-                    defaultValue=""
-                    placeholder="VD: Cần báo giá trong chiều nay..."
-                    className="w-full h-10 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3 pt-1">
-                <div className="space-y-3">
-                  <label className="inline-flex items-center gap-2.5 cursor-pointer select-none text-[13px] font-medium text-slate-800">
-                    <input
-                      id="manual-lead-reassign-toggle"
-                      type="checkbox"
-                      checked={tickReassign}
-                      onChange={(e) => setTickReassign(e.target.checked)}
-                      className="w-4 h-4 accent-[#1E3A8A] rounded"
-                    />
-                    <span>Chuyển Lead cho NVKD khác (mặc định giao người tạo)</span>
-                  </label>
-
-                  {tickReassign && (
-                    <div className="space-y-3.5 pl-3 border-l-2 border-blue-200">
-                      <div>
-                        <label
-                          htmlFor="manual-lead-reassign-sales"
-                          className="block text-[13px] font-medium text-slate-700 mb-1.5"
-                        >
-                          NVKD nhận bàn giao <span className="text-rose-600">*</span>
-                        </label>
-                        <select
-                          id="manual-lead-reassign-sales"
-                          value={reassignSalesId}
-                          aria-invalid={Boolean(fieldErrors.reassignSalesId)}
-                          onChange={(e) =>
-                            setReassignSalesId(e.target.value ? Number(e.target.value) : '')
-                          }
-                          className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm font-medium text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-                        >
-                          <option value="">Chọn NVKD nhận bàn giao</option>
-                          {salesOptions
-                            .filter((s) => s.id !== currentUserId)
-                            .map((s) => (
-                              <option key={s.id} value={s.id}>
-                                {s.fullName} — {s.activeLeadCount} Lead
-                              </option>
-                            ))}
-                        </select>
-                        {fieldErrors.reassignSalesId && (
-                          <p className="mt-1 text-xs text-rose-700 font-medium">
-                            {fieldErrors.reassignSalesId}
-                          </p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="manual-lead-reassign-reason"
-                          className="block text-[13px] font-medium text-slate-700 mb-1.5"
-                        >
-                          Lý do chuyển giao <span className="text-rose-600">*</span>
-                        </label>
-                        <input
-                          id="manual-lead-reassign-reason"
-                          type="text"
-                          value={reassignCustomReason}
-                          aria-invalid={Boolean(fieldErrors.reassignCustomReason)}
-                          onChange={(e) => setReassignCustomReason(e.target.value)}
-                          placeholder="Nhập lý do chuyển giao Sales..."
-                          className="w-full h-10 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-                        />
-                        {fieldErrors.reassignCustomReason && (
-                          <p className="mt-1 text-xs text-rose-700 font-medium">
-                            {fieldErrors.reassignCustomReason}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="space-y-3">
-                  <label className="inline-flex items-center gap-2.5 cursor-pointer select-none text-[13px] font-medium text-slate-800">
-                    <input
-                      id="manual-lead-suspect-toggle"
-                      type="checkbox"
-                      checked={tickSuspect}
-                      onChange={(e) => setTickSuspect(e.target.checked)}
-                      className="w-4 h-4 accent-amber-600 rounded"
-                    />
-                    <span>Đánh dấu nghi vấn dò giá / trùng</span>
-                  </label>
-
-                  {tickSuspect && (
-                    <div className="pl-3 border-l-2 border-amber-300">
-                      <label
-                        htmlFor="manual-lead-suspect-reason"
-                        className="block text-[13px] font-medium text-slate-700 mb-1.5"
-                      >
-                        Lý do nghi vấn <span className="text-rose-600">*</span>
-                      </label>
-                      <input
-                        id="manual-lead-suspect-reason"
-                        type="text"
-                        value={suspectReason}
-                        aria-invalid={Boolean(fieldErrors.suspectReason)}
-                        onChange={(e) => setSuspectReason(e.target.value)}
-                        placeholder="Nhập lý do nghi vấn..."
-                        className="w-full h-10 px-3.5 rounded-lg border border-amber-300 bg-amber-50/40 text-sm text-slate-800 focus:outline-none focus:border-amber-600"
-                      />
-                      {fieldErrors.suspectReason && (
-                        <p className="mt-1 text-xs text-rose-700 font-medium">
-                          {fieldErrors.suspectReason}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
+              <div
+                className={`pt-3 border-t border-slate-100 ${fieldErrors.products ? 'rounded-xl ring-1 ring-rose-400 p-1' : ''
+                  }`}
+              >
+                <ProductCheckboxGrid
+                  products={products}
+                  selectedIds={selectedProductIds}
+                  onToggleProduct={handleToggleProduct}
+                  customItems={customServiceItems}
+                  onAddCustomItem={handleAddCustomItem}
+                  onRemoveCustomItem={handleRemoveCustomItem}
+                  searchInputId="manual-lead-products-search"
+                />
+                {fieldErrors.products && (
+                  <p className="mt-1.5 px-1 text-xs text-rose-700 font-medium">
+                    {fieldErrors.products}
+                  </p>
+                )}
               </div>
             </fieldset>
           </div>
         </form>
 
-        {/* Fixed Footer Actions */ }
-  <div className="shrink-0 px-6 py-3.5 border-t border-slate-200/80 bg-white flex flex-wrap items-center justify-between gap-2.5 text-xs">
-    <div className="text-slate-500 font-medium">
-      {leadActionChoice === 'work_on_existing' && targetExistingLeadId && (
-        <span className="text-blue-800 font-semibold inline-flex items-center gap-1">
-          <Check className="w-3.5 h-3.5 text-blue-600" />
-          <span>Chế độ: Cập nhật &amp; Làm việc trực tiếp trên Lead cũ</span>
-        </span>
-      )}
-    </div>
-    <div className="flex items-center gap-2">
-      <button
-        type="button"
-        onClick={onClose}
-        className="h-10 px-4 rounded-xl border border-slate-200 font-semibold text-slate-600 hover:bg-slate-50"
-      >
-        Hủy bỏ
-      </button>
-      <button
-        type="submit"
-        form="manual-lead-intake-form"
-        disabled={submitting}
-        className="h-10 px-5 rounded-xl bg-[#1E3A8A] hover:bg-[#2563EB] text-white font-bold inline-flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition"
-      >
-        <Sparkles className="w-4 h-4" />
-        <span>
-          {submitting
-            ? 'Đang lưu & kiểm tra...'
-            : leadActionChoice === 'work_on_existing'
-              ? '🎯 Lưu & Làm việc trên Lead'
-              : 'Lưu Hồ sơ Lead'}
-        </span>
-      </button>
-      <button
-        type="button"
-        onPointerDown={startCornerResize}
-        title="Kéo để chỉnh kích thước hoặc bấm để phóng to / thu gọn cửa sổ"
-        aria-label="Phóng to hoặc kéo giãn cửa sổ"
-        className="hidden sm:grid w-9 h-9 rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 text-slate-500 hover:text-[#1E3A8A] place-items-center cursor-nwse-resize transition"
-      >
-        {modalSize.width && modalSize.width >= 780 ? (
-          <Minimize2 className="w-4 h-4" />
-        ) : (
-          <Maximize2 className="w-4 h-4" />
-        )}
-      </button>
-    </div>
-  </div>
-      </div >
-
-    {/* Xem Nhanh Hồ Sơ Lead (Preview Drawer / Modal) để người dùng không mất form nhập liệu */ }
-  {
-    previewLeadId && (() => {
-      const previewLead = existingLeads.find((l) => l.id === previewLeadId);
-      if (!previewLead) return null;
-      const isWon = previewLead.pipelineStatus === 'won';
-
-      return (
-        <div className="fixed inset-0 z-60 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-150">
-          <div className="bg-white w-full max-w-2xl max-h-[85vh] rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
-            {/* Header */}
-            <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#1E3A8A] text-white grid place-items-center shadow-xs">
-                  <Eye className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-[#1E3A8A] text-sm" title={previewLead.leadCode}>
-                      {formatCompactLeadCode(previewLead.leadCode)}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded text-[11px] font-bold ${STATUS_BADGE_MAP[previewLead.pipelineStatus] || 'bg-slate-100 text-slate-800'
-                        }`}
-                    >
-                      {PIPELINE_STATUS_LABELS[previewLead.pipelineStatus]}
-                    </span>
-                    {isWon && (
-                      <span className="px-2 py-0.5 rounded bg-amber-500 text-slate-950 text-[11px] font-extrabold inline-flex items-center gap-1 shadow-2xs">
-                        <Crown className="w-3 h-3 fill-slate-950 text-slate-950" />
-                        <span>VIP ĐÃ MUA</span>
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-slate-500">
-                    Xem nhanh hồ sơ để quyết định phương án làm việc mà không làm mất dữ liệu form đang tạo
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPreviewLeadId(null)}
-                className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 grid place-items-center"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Body */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 text-xs text-slate-700 bg-slate-50/40">
-              {isWon && (
-                <div className="p-3.5 rounded-xl bg-gradient-to-r from-amber-50/90 via-yellow-50/70 to-emerald-50 border border-amber-300 text-slate-900 space-y-1">
-                  <div className="flex items-center gap-1.5 font-bold text-amber-900 text-sm">
-                    <Crown className="w-4 h-4 fill-amber-500 text-amber-600" />
-                    <span>Khách hàng thân thiết · Đã từng chốt thành công hợp đồng</span>
-                  </div>
-                  <p className="text-[11px] text-slate-700 leading-relaxed">
-                    Hồ sơ này đã chốt hợp đồng thành công. Khi bấm <strong>Kế thừa thông tin &amp; Tạo Lead mới</strong>, hệ thống sẽ bảo lưu 100% hồ sơ đã chốt và tự động điền sẵn các thông tin đơn vị, SĐT, địa chỉ vào form để bạn tiếp tục tạo hợp đồng cho dự án mới.
-                  </p>
-                </div>
+        {/* Fixed Footer Actions */}
+        <div className="shrink-0 px-6 py-3.5 border-t border-slate-200/80 bg-white flex flex-wrap items-center justify-between gap-2.5 text-xs">
+          <div className="text-slate-500 font-medium">
+            {leadActionChoice === 'work_on_existing' && targetExistingLeadId && (
+              <span className="text-blue-800 font-semibold inline-flex items-center gap-1">
+                <Check className="w-3.5 h-3.5 text-blue-600" />
+                <span>Chế độ: Cập nhật &amp; Làm việc trực tiếp trên Lead cũ</span>
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-10 px-4 rounded-xl border border-slate-200 font-semibold text-slate-600 hover:bg-slate-50"
+            >
+              Hủy bỏ
+            </button>
+            <button
+              type="submit"
+              form="manual-lead-intake-form"
+              disabled={submitting}
+              className="h-10 px-5 rounded-xl bg-[#1E3A8A] hover:bg-[#2563EB] text-white font-bold inline-flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>
+                {submitting
+                  ? 'Đang lưu & kiểm tra...'
+                  : leadActionChoice === 'work_on_existing'
+                    ? '🎯 Lưu & Làm việc trên Lead'
+                    : 'Lưu Hồ sơ Lead'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onPointerDown={startCornerResize}
+              title="Kéo để chỉnh kích thước hoặc bấm để phóng to / thu gọn cửa sổ"
+              aria-label="Phóng to hoặc kéo giãn cửa sổ"
+              className="hidden sm:grid w-9 h-9 rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 text-slate-500 hover:text-[#1E3A8A] place-items-center cursor-nwse-resize transition"
+            >
+              {modalSize.width && modalSize.width >= 780 ? (
+                <Minimize2 className="w-4 h-4" />
+              ) : (
+                <Maximize2 className="w-4 h-4" />
               )}
-
-              {!isWon && (
-                <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-slate-800 space-y-1">
-                  <div className="font-bold text-[#1E3A8A] text-sm">
-                    Hồ sơ đang ở trạng thái: {PIPELINE_STATUS_LABELS[previewLead.pipelineStatus]}
-                  </div>
-                  <p className="text-[11px] text-slate-600 leading-relaxed">
-                    Khách hàng đang có hồ sơ trong hệ thống. Bạn có thể chọn <strong>Làm việc trực tiếp trên Lead này</strong> để mở lại/chăm sóc tiếp, hoặc <strong>Tạo Lead mới riêng</strong> nếu đây là một dự án hoàn toàn độc lập.
-                  </p>
-                </div>
-              )}
-
-              {/* Grid Chi tiết Khách hàng & Công trình */}
-              <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-3 shadow-2xs">
-                <span className="font-bold text-slate-900 text-xs block border-b border-slate-100 pb-1.5">
-                  1. Chi tiết Khách hàng &amp; Địa điểm Công trình
-                </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Đơn vị / Công ty:</span>
-                    <strong className="text-slate-900 font-semibold text-xs">
-                      {previewLead.companyName || '—'}
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Người liên hệ:</span>
-                    <strong className="text-slate-900 font-semibold text-xs">
-                      {previewLead.contactName || '—'}
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Số điện thoại:</span>
-                    <strong className="text-[#1E3A8A] font-mono font-bold text-xs">
-                      {previewLead.phone}
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Email:</span>
-                    <strong className="text-slate-900 font-semibold text-xs">
-                      {previewLead.email || '—'}
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Tên dự án trước:</span>
-                    <strong className="text-slate-900 font-semibold text-xs">
-                      {previewLead.projectName || '—'}
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Địa chỉ công trình:</span>
-                    <strong className="text-slate-900 font-semibold text-xs">
-                      {previewLead.installationAddress || previewLead.province || '—'}
-                    </strong>
-                  </div>
-                </div>
-              </div>
-
-              {/* Sản phẩm & Ghi chú */}
-              <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-2.5 shadow-2xs">
-                <span className="font-bold text-slate-900 text-xs block border-b border-slate-100 pb-1.5">
-                  2. Sản phẩm LED &amp; Ghi chú kỹ thuật
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {previewLead.products.length > 0 ? (
-                    previewLead.products.map((p) => (
-                      <span
-                        key={p.id}
-                        className="px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-[#1E3A8A] font-semibold text-xs"
-                      >
-                        {p.productName}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="text-slate-400">Chưa chọn sản phẩm</span>
-                  )}
-                </div>
-                {previewLead.customProductNote && (
-                  <p className="text-slate-600 text-[11px] pt-1 border-t border-slate-100">
-                    Ghi chú cấu hình: <strong>{previewLead.customProductNote}</strong>
-                  </p>
-                )}
-                {previewLead.initialNote && (
-                  <p className="text-slate-600 text-[11px]">
-                    Ghi chú ban đầu: <strong>{previewLead.initialNote}</strong>
-                  </p>
-                )}
-                {previewLead.lostReason && (
-                  <p className="text-rose-700 text-[11px]">
-                    Lý do thất bại lần trước: <strong>{previewLead.lostReason}</strong>
-                  </p>
-                )}
-              </div>
-
-              {/* Thông tin phụ trách */}
-              <div className="flex items-center justify-between text-[11px] text-slate-500 px-2 py-1 bg-white rounded-lg border border-slate-200/80">
-                <span>Sales phụ trách: <strong className="text-slate-800">{previewLead.assignedSalesName || 'Chưa phân bổ'}</strong></span>
-                <span>Ngày liên hệ: <strong className="text-slate-800">{new Date(previewLead.contactedAt).toLocaleDateString('vi-VN')}</strong></span>
-              </div>
-            </div>
-
-            {/* Footer Actions của Preview Modal */}
-            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setPreviewLeadId(null)}
-                className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white text-slate-600 font-semibold hover:bg-slate-100 text-xs"
-              >
-                Đóng xem nhanh
-              </button>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {isWon ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        inheritCustomerInfo(previewLead);
-                        setTargetExistingLeadId(previewLead.id);
-                        setLeadActionChoice('create_new');
-                        setFeedbackNote(
-                          `Đã kế thừa thông tin từ hồ sơ đã chốt ${previewLead.leadCode}. Bạn hãy nhập tên dự án mới và lưu hồ sơ.`,
-                        );
-                        setPreviewLeadId(null);
-                      }}
-                      className="h-9 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold inline-flex items-center gap-1.5 text-xs shadow-2xs transition"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>Kế thừa thông tin &amp; Tạo Lead mới</span>
-                    </button>
-                    {onOpenExistingLead && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPreviewLeadId(null);
-                          onOpenExistingLead(previewLead.id);
-                        }}
-                        className="h-9 px-3 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold text-xs transition"
-                      >
-                        Mở hồ sơ trên Workspace →
-                      </button>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLeadActionChoice('work_on_existing');
-                        setTargetExistingLeadId(previewLead.id);
-                        inheritCustomerInfo(previewLead);
-                        setFeedbackNote(`Đã chọn làm việc trực tiếp trên hồ sơ ${previewLead.leadCode}.`);
-                        setPreviewLeadId(null);
-                      }}
-                      className="h-9 px-3.5 rounded-xl bg-[#1E3A8A] hover:bg-blue-900 text-white font-bold inline-flex items-center gap-1.5 text-xs shadow-2xs transition"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                      <span>Làm việc trực tiếp trên Lead này</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLeadActionChoice('create_new');
-                        setTargetExistingLeadId(previewLead.id);
-                        setFeedbackNote(`Đã chọn tạo Lead mới riêng cho khách này.`);
-                        setPreviewLeadId(null);
-                      }}
-                      className="h-9 px-3.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-semibold text-xs transition"
-                    >
-                      <span>➕ Tạo Lead mới riêng</span>
-                    </button>
-                    {onOpenExistingLead && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPreviewLeadId(null);
-                          onOpenExistingLead(previewLead.id);
-                        }}
-                        className="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition"
-                        title="Chuyển ngay sang làm việc trên Lead này tại màn hình chính"
-                      >
-                        Mở ngay →
-                      </button>
-                    )}
-                  </>
-                )}
-              </div>
-            </div>
+            </button>
           </div>
         </div>
-      );
-    })()
-  }
+      </div >
+
+      {/* Xem Nhanh Hồ Sơ Lead (Preview Drawer / Modal) để người dùng không mất form nhập liệu */}
+      {
+        previewLeadId && (() => {
+          const previewLead = existingLeads.find((l) => l.id === previewLeadId);
+          if (!previewLead) return null;
+          const isWon = previewLead.pipelineStatus === 'won';
+
+          return (
+            <div className="fixed inset-0 z-60 bg-slate-900/55 flex items-center justify-center p-3 sm:p-5">
+              <div className="bg-white w-full max-w-2xl max-h-[85vh] rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
+                {/* Header */}
+                <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-[#1E3A8A] text-white grid place-items-center shadow-xs">
+                      <Eye className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-[#1E3A8A] text-sm" title={previewLead.leadCode}>
+                          {formatCompactLeadCode(previewLead.leadCode)}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded text-[11px] font-bold ${STATUS_BADGE_MAP[previewLead.pipelineStatus] || 'bg-slate-100 text-slate-800'
+                            }`}
+                        >
+                          {PIPELINE_STATUS_LABELS[previewLead.pipelineStatus]}
+                        </span>
+                        {isWon && (
+                          <span className="px-2 py-0.5 rounded bg-amber-500 text-slate-950 text-[11px] font-extrabold inline-flex items-center gap-1 shadow-2xs">
+                            <Crown className="w-3 h-3 fill-slate-950 text-slate-950" />
+                            <span>VIP ĐÃ MUA</span>
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        Xem nhanh hồ sơ để quyết định phương án làm việc mà không làm mất dữ liệu form đang tạo
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewLeadId(null)}
+                    className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 grid place-items-center"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Body */}
+                <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 text-xs text-slate-700 bg-slate-50/40">
+                  {isWon && (
+                    <div className="p-3.5 rounded-xl bg-gradient-to-r from-amber-50/90 via-yellow-50/70 to-emerald-50 border border-amber-300 text-slate-900 space-y-1">
+                      <div className="flex items-center gap-1.5 font-bold text-amber-900 text-sm">
+                        <Crown className="w-4 h-4 fill-amber-500 text-amber-600" />
+                        <span>Khách hàng thân thiết · Đã từng chốt thành công hợp đồng</span>
+                      </div>
+                      <p className="text-[11px] text-slate-700 leading-relaxed">
+                        Hồ sơ này đã chốt hợp đồng thành công. Khi bấm <strong>Kế thừa thông tin &amp; Tạo Lead mới</strong>, hệ thống sẽ bảo lưu 100% hồ sơ đã chốt và tự động điền sẵn các thông tin đơn vị, SĐT, địa chỉ vào form để bạn tiếp tục tạo hợp đồng cho dự án mới.
+                      </p>
+                    </div>
+                  )}
+
+                  {!isWon && (
+                    <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-slate-800 space-y-1">
+                      <div className="font-bold text-[#1E3A8A] text-sm">
+                        Hồ sơ đang ở trạng thái: {PIPELINE_STATUS_LABELS[previewLead.pipelineStatus]}
+                      </div>
+                      <p className="text-[11px] text-slate-600 leading-relaxed">
+                        Khách hàng đang có hồ sơ trong hệ thống. Bạn có thể chọn <strong>Làm việc trực tiếp trên Lead này</strong> để mở lại/chăm sóc tiếp, hoặc <strong>Tạo Lead mới riêng</strong> nếu đây là một dự án hoàn toàn độc lập.
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Grid Chi tiết Khách hàng & Công trình */}
+                  <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-3 shadow-2xs">
+                    <span className="font-bold text-slate-900 text-xs block border-b border-slate-100 pb-1.5">
+                      1. Chi tiết Khách hàng &amp; Địa điểm Công trình
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Đơn vị / Công ty:</span>
+                        <strong className="text-slate-900 font-semibold text-xs">
+                          {previewLead.companyName || '—'}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Người liên hệ:</span>
+                        <strong className="text-slate-900 font-semibold text-xs">
+                          {previewLead.contactName || '—'}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Số điện thoại:</span>
+                        <strong className="text-[#1E3A8A] font-mono font-bold text-xs">
+                          {previewLead.phone}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Email:</span>
+                        <strong className="text-slate-900 font-semibold text-xs">
+                          {previewLead.email || '—'}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Tên dự án trước:</span>
+                        <strong className="text-slate-900 font-semibold text-xs">
+                          {previewLead.projectName || '—'}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Địa chỉ công trình:</span>
+                        <strong className="text-slate-900 font-semibold text-xs">
+                          {previewLead.installationAddress || previewLead.province || '—'}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Sản phẩm & Ghi chú */}
+                  <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-2.5 shadow-2xs">
+                    <span className="font-bold text-slate-900 text-xs block border-b border-slate-100 pb-1.5">
+                      2. Sản phẩm LED &amp; Ghi chú kỹ thuật
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {previewLead.products.length > 0 ? (
+                        previewLead.products.map((p) => (
+                          <span
+                            key={p.id}
+                            className="px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-[#1E3A8A] font-semibold text-xs"
+                          >
+                            {p.productName}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-slate-400">Chưa chọn sản phẩm</span>
+                      )}
+                    </div>
+                    {previewLead.customProductNote && (
+                      <p className="text-slate-600 text-[11px] pt-1 border-t border-slate-100">
+                        Ghi chú cấu hình: <strong>{previewLead.customProductNote}</strong>
+                      </p>
+                    )}
+                    {previewLead.initialNote && (
+                      <p className="text-slate-600 text-[11px]">
+                        Ghi chú ban đầu: <strong>{previewLead.initialNote}</strong>
+                      </p>
+                    )}
+                    {previewLead.lostReason && (
+                      <p className="text-rose-700 text-[11px]">
+                        Lý do thất bại lần trước: <strong>{previewLead.lostReason}</strong>
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Thông tin phụ trách */}
+                  <div className="flex items-center justify-between text-[11px] text-slate-500 px-2 py-1 bg-white rounded-lg border border-slate-200/80">
+                    <span>Sales phụ trách: <strong className="text-slate-800">{previewLead.assignedSalesName || 'Chưa phân bổ'}</strong></span>
+                    <span>Ngày liên hệ: <strong className="text-slate-800">{new Date(previewLead.contactedAt).toLocaleDateString('vi-VN')}</strong></span>
+                  </div>
+                </div>
+
+                {/* Footer Actions của Preview Modal */}
+                <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewLeadId(null)}
+                    className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white text-slate-600 font-semibold hover:bg-slate-100 text-xs"
+                  >
+                    Đóng xem nhanh
+                  </button>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isWon ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            inheritCustomerInfo(previewLead);
+                            setTargetExistingLeadId(previewLead.id);
+                            setLeadActionChoice('create_new');
+                            setFeedbackNote(
+                              `Đã kế thừa thông tin từ hồ sơ đã chốt ${previewLead.leadCode}. Bạn hãy nhập tên dự án mới và lưu hồ sơ.`,
+                            );
+                            setPreviewLeadId(null);
+                          }}
+                          className="h-9 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold inline-flex items-center gap-1.5 text-xs shadow-2xs transition"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>Kế thừa thông tin &amp; Tạo Lead mới</span>
+                        </button>
+                        {onOpenExistingLead && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPreviewLeadId(null);
+                              onOpenExistingLead(previewLead.id);
+                            }}
+                            className="h-9 px-3 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold text-xs transition"
+                          >
+                            Mở hồ sơ trên Workspace →
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLeadActionChoice('work_on_existing');
+                            setTargetExistingLeadId(previewLead.id);
+                            inheritCustomerInfo(previewLead);
+                            setFeedbackNote(`Đã chọn làm việc trực tiếp trên hồ sơ ${previewLead.leadCode}.`);
+                            setPreviewLeadId(null);
+                          }}
+                          className="h-9 px-3.5 rounded-xl bg-[#1E3A8A] hover:bg-blue-900 text-white font-bold inline-flex items-center gap-1.5 text-xs shadow-2xs transition"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Làm việc trực tiếp trên Lead này</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLeadActionChoice('create_new');
+                            setTargetExistingLeadId(previewLead.id);
+                            setFeedbackNote(`Đã chọn tạo Lead mới riêng cho khách này.`);
+                            setPreviewLeadId(null);
+                          }}
+                          className="h-9 px-3.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-semibold text-xs transition"
+                        >
+                          <span>➕ Tạo Lead mới riêng</span>
+                        </button>
+                        {onOpenExistingLead && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPreviewLeadId(null);
+                              onOpenExistingLead(previewLead.id);
+                            }}
+                            className="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition"
+                            title="Chuyển ngay sang làm việc trên Lead này tại màn hình chính"
+                          >
+                            Mở ngay →
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()
+      }
     </div >
   );
 }

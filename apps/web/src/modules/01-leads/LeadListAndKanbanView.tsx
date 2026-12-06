@@ -13,6 +13,7 @@ import {
   Crown,
   Filter,
   FolderPlus,
+  MessageSquare,
   Phone,
   RotateCcw,
 } from 'lucide-react';
@@ -68,18 +69,54 @@ function formatRealtimeStamp(iso?: string | null): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
-  const time = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-  const date = d.toLocaleDateString('vi-VN');
-  return `${time} ${date}`;
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mo = String(d.getMonth() + 1).padStart(2, '0');
+  return `${hh}:${mm} ${dd}/${mo}/${d.getFullYear()}`;
 }
 
-function resolveChannelOnlyLabel(lead: LeadItemDto): string {
+function extractKdStageNotes(lead: LeadItemDto): Array<{ id: number; dateShort: string; timeShort: string; stage: string | null; text: string }> {
+  const acts = lead.activities || [];
+  const items: Array<{ id: number; dateShort: string; timeShort: string; stage: string | null; text: string; ts: number }> = [];
+  for (const act of acts) {
+    if (act.actionType !== 'add_note' && act.actionType !== 'status_change') continue;
+    const raw = (act.noteContent || '').trim();
+    if (!raw) continue;
+    if (/^\[Đồng bộ tự động từ Gmail:/i.test(raw)) continue;
+    if (/^Tiếp nhận Lead từ/i.test(raw)) continue;
+    if (/^Chuyển trạng thái Pipeline/i.test(raw) && !act.reason) continue;
+    const d = new Date(act.createdAt);
+    const validDate = !Number.isNaN(d.getTime());
+    const dateShort = validDate
+      ? `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`
+      : '';
+    const timeShort = validDate
+      ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+      : '';
+    const stageKey = (act.toStatus || act.fromStatus) as keyof typeof PIPELINE_STATUS_LABELS | null;
+    const stage = stageKey ? PIPELINE_STATUS_LABELS[stageKey] || null : null;
+    items.push({
+      id: act.id,
+      dateShort,
+      timeShort,
+      stage,
+      text: raw,
+      ts: validDate ? d.getTime() : 0,
+    });
+  }
+  return items
+    .sort((a, b) => b.ts - a.ts)
+    .map(({ ts: _ts, ...rest }) => rest);
+}
+
+function resolveChannelOnlyLabel(lead: LeadItemDto): string | null {
+  if (lead.contactChannel === 'form_web') return null;
   if (lead.contactChannel === 'zalo') return 'Zalo';
   if (lead.contactChannel === 'hotline') return 'SĐT / Hotline';
   if (lead.contactChannel === 'email') return 'Email';
   if (lead.contactChannel === 'fanpage') return 'Fanpage';
   if (lead.contactChannel === 'google_lead_form') return 'Form Google Ads';
-  if (lead.contactChannel === 'form_web') return 'Biểu mẫu web';
   return formatContactChannelClean(lead.contactChannel);
 }
 
@@ -98,6 +135,7 @@ export interface LeadListAndKanbanViewProps {
   setPageSize: React.Dispatch<React.SetStateAction<number>>;
   setCurrentPage: React.Dispatch<React.SetStateAction<number>>;
   onOpenLeadDetail: (leadId: number) => void;
+  onOpenLeadPipeline?: (leadId: number) => void;
   onSelectLeadDirect: (leadId: number) => void;
   onOpenInvestigative: (lead: LeadItemDto) => void;
   products?: ProductCatalogDto[];
@@ -116,7 +154,7 @@ export interface LeadListAndKanbanViewProps {
   onResetAllFilters?: () => void;
 }
 
-export function LeadListAndKanbanView({
+export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
   mode,
   previewMode = false,
   leads,
@@ -131,6 +169,7 @@ export function LeadListAndKanbanView({
   setPageSize,
   setCurrentPage,
   onOpenLeadDetail,
+  onOpenLeadPipeline,
   onSelectLeadDirect,
   onOpenInvestigative,
   products = [],
@@ -188,6 +227,14 @@ export function LeadListAndKanbanView({
     if (!hasDateFilter && sortedDisplayedLeads.length === 0) return paginatedLeads;
     return sortedDisplayedLeads.slice((safePage - 1) * pageSize, safePage * pageSize);
   }, [hasDateFilter, sortedDisplayedLeads, paginatedLeads, safePage, pageSize]);
+
+  const kdNotesByLeadId = useMemo(() => {
+    const map = new Map<number, ReturnType<typeof extractKdStageNotes>>();
+    for (const lead of activePaginatedLeads) {
+      map.set(lead.id, extractKdStageNotes(lead));
+    }
+    return map;
+  }, [activePaginatedLeads]);
 
   const clearDateColumnFilter = () => {
     setDateFromFilter('');
@@ -380,10 +427,9 @@ export function LeadListAndKanbanView({
 
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                     <div className="truncate max-w-full">
-                      <span>{channelLabel}</span>
+                      {channelLabel && <span>{channelLabel} · </span>}
                       <span>
-                        {' '}
-                        · {primaryProduct ? `${primaryProduct.productName}${extraProductsCount > 0 ? ` +${extraProductsCount}` : ''}` : 'Chưa phân loại SP'}
+                        {primaryProduct ? `${primaryProduct.productName}${extraProductsCount > 0 ? ` +${extraProductsCount}` : ''}` : 'Chưa phân loại SP'}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0 text-slate-600">
@@ -571,11 +617,13 @@ export function LeadListAndKanbanView({
                         <div className="font-mono text-xs font-bold text-[#1E3A8A]">
                           {lead.phone}
                         </div>
-                        <div className="mt-1 text-xs text-slate-600 flex flex-wrap items-center gap-1">
-                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-medium">
-                            {channelLabel}
-                          </span>
-                        </div>
+                        {channelLabel && (
+                          <div className="mt-1 text-xs text-slate-600 flex flex-wrap items-center gap-1">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-medium">
+                              {channelLabel}
+                            </span>
+                          </div>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-3 align-top text-xs">
@@ -957,7 +1005,7 @@ export function LeadListAndKanbanView({
                   </th>
                   <th
                     scope="col"
-                    className={`py-3 px-2.5 ${showLostReasonCol ? 'w-[14%]' : 'w-[16%]'} bg-white/95 border-y border-slate-200`}
+                    className={`py-3 px-2.5 ${showLostReasonCol ? 'w-[15%]' : 'w-[17%]'} bg-white/95 border-y border-slate-200`}
                   >
                     <span>Trạng thái / lịch theo dõi</span>
                   </th>
@@ -968,7 +1016,7 @@ export function LeadListAndKanbanView({
                   )}
                   <th
                     scope="col"
-                    className={`py-3 px-2.5 ${showLostReasonCol ? 'w-[11%]' : 'w-[13%]'} bg-white/95 border-y border-slate-200 relative`}
+                    className={`py-3 px-2.5 ${showLostReasonCol ? 'w-[14%]' : 'w-[16%]'} bg-white/95 border-y border-slate-200 relative`}
                   >
                     {renderColHeaderBtn(
                       'sales',
@@ -1354,7 +1402,7 @@ export function LeadListAndKanbanView({
                           </div>
                         </th>
 
-                        {/* Cột 2: Liên hệ & Kênh tiếp nhận (ẩn website theo phản hồi — website chỉ dùng cho báo cáo MKT) */}
+                        {/* Cột 2: Liên hệ (chỉ hiển thị SĐT & người liên hệ — ẩn hoàn toàn nhãn kênh/nguồn bên dưới SĐT) */}
                         <td className="py-4 px-3 align-middle bg-white group-hover:bg-blue-50/50 border-y border-slate-200/90">
                           <div className="space-y-1">
                             <div className="font-mono font-bold text-[#1E3A8A] tabular-nums whitespace-nowrap">
@@ -1365,14 +1413,6 @@ export function LeadListAndKanbanView({
                                 {lead.contactName}
                               </div>
                             )}
-                            <div className="flex flex-wrap items-center gap-1">
-                              <span
-                                className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium max-w-full truncate bg-slate-100 text-slate-700"
-                                title={compactSourceLabel}
-                              >
-                                {compactSourceLabel}
-                              </span>
-                            </div>
                           </div>
                         </td>
 
@@ -1398,13 +1438,40 @@ export function LeadListAndKanbanView({
 
                         {/* Cột 4: Trạng thái / lịch theo dõi + thời gian hoàn thành realtime (chỉ đọc) */}
                         <td className="py-4 px-3 align-middle bg-white group-hover:bg-blue-50/50 border-y border-slate-200/90">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span
-                              className={`inline-flex items-center whitespace-nowrap min-h-6 px-2.5 py-0.5 rounded-full border text-xs ${STATUS_BADGE_STYLES[lead.pipelineStatus]}`}
-                            >
-                              {PIPELINE_STATUS_LABELS[lead.pipelineStatus]}
-                            </span>
-                          </div>
+                          {(() => {
+                            const kdNotes = kdNotesByLeadId.get(lead.id) || [];
+                            return (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`inline-flex items-center whitespace-nowrap min-h-6 px-2.5 py-0.5 rounded-full border text-xs ${STATUS_BADGE_STYLES[lead.pipelineStatus]}`}
+                                >
+                                  {PIPELINE_STATUS_LABELS[lead.pipelineStatus]}
+                                </span>
+                                {kdNotes.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      (onOpenLeadPipeline ?? onOpenLeadDetail)(lead.id);
+                                    }}
+                                    title={kdNotes
+                                      .slice(0, 3)
+                                      .map(
+                                        (n) =>
+                                          `${n.dateShort}${n.timeShort ? ` ${n.timeShort}` : ''}${
+                                            n.stage ? ` [${n.stage}]` : ''
+                                          }: ${n.text}`,
+                                      )
+                                      .join('\n')}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 hover:bg-blue-100 border border-blue-200/80 text-[#1E3A8A] text-[11px] font-semibold transition"
+                                  >
+                                    <MessageSquare className="w-3 h-3 shrink-0" />
+                                    <span>{kdNotes.length}</span>
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })()}
                           {milestoneStamp && milestonePrefix && (
                             <div
                               className="inline-flex items-center gap-1 text-[11px] text-slate-600 font-medium mt-1.5 tabular-nums"
@@ -1708,4 +1775,4 @@ export function LeadListAndKanbanView({
       })}
     </div>
   );
-}
+});

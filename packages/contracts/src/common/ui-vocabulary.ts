@@ -6,7 +6,7 @@ import { CONTACT_CHANNEL_LABELS, PIPELINE_STATUS_LABELS, type ContactChannel, ty
 export const UI_VOCABULARY = {
   menu: {
     dashboard: 'Tổng quan',
-    leads: 'Lead',
+    leads: 'Quản lí khách',
     sales: 'Kinh doanh',
     campaigns: 'Chiến dịch',
     seo: 'Từ khóa & SEO',
