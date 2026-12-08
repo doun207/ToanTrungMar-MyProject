@@ -53,21 +53,21 @@ interface DispatchedReportItem {
 }
 
 const DEPARTMENT_OPTIONS: Array<{ code: DepartmentScopeCode; label: string }> = [
-  { code: 'ALL', label: 'Toàn công ty (Tất cả phòng ban)' },
-  { code: 'KINH_DOANH', label: 'Phòng Kinh doanh' },
-  { code: 'MARKETING_SEO', label: 'Phòng Marketing & SEO' },
-  { code: 'ADS', label: 'Bộ phận Quảng cáo Ads' },
-  { code: 'KY_THUAT_THIET_KE', label: 'Bộ phận Thiết kế Kỹ thuật' },
+  { code: 'ALL', label: 'ToÃ n cÃ´ng ty (Táº¥t cáº£ phÃ²ng ban)' },
+  { code: 'KINH_DOANH', label: 'PhÃ²ng Kinh doanh' },
+  { code: 'MARKETING_SEO', label: 'PhÃ²ng Marketing & SEO' },
+  { code: 'ADS', label: 'Bá»™ pháº­n Quáº£ng cÃ¡o Ads' },
+  { code: 'KY_THUAT_THIET_KE', label: 'Bá»™ pháº­n Thiáº¿t káº¿ Ká»¹ thuáº­t' },
 ];
 
 function getRelativeTimeVi(isoDate: string): string {
   const diffMs = Date.now() - new Date(isoDate).getTime();
   const diffMin = Math.max(1, Math.floor(diffMs / 60000));
-  if (diffMin < 60) return `${diffMin} phút trước`;
+  if (diffMin < 60) return `${diffMin} phÃºt trÆ°á»›c`;
   const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `${diffHours} giờ trước`;
+  if (diffHours < 24) return `${diffHours} giá» trÆ°á»›c`;
   const diffDays = Math.floor(diffHours / 24);
-  if (diffDays <= 7) return `${diffDays} ngày trước`;
+  if (diffDays <= 7) return `${diffDays} ngÃ y trÆ°á»›c`;
   return formatVnDate(isoDate);
 }
 
@@ -86,7 +86,7 @@ export default function NotificationsPage() {
   const [userDepartmentCode, setUserDepartmentCode] =
     useState<DepartmentScopeCode>('ALL');
   const [userDepartmentLabel, setUserDepartmentLabel] = useState<string>(
-    'Toàn công ty',
+    'ToÃ n cÃ´ng ty',
   );
   const [canSendFullReport, setCanSendFullReport] = useState<boolean>(false);
   const [reports, setReports] = useState<DispatchedReportItem[]>([]);
@@ -117,7 +117,7 @@ export default function NotificationsPage() {
       setScopedItems(data.items || []);
       setUnreadCountState(data.unreadCount ?? 0);
       setUserDepartmentCode(data.userDepartmentCode || 'ALL');
-      setUserDepartmentLabel(data.userDepartmentLabel || 'Phòng ban');
+      setUserDepartmentLabel(data.userDepartmentLabel || 'PhÃ²ng ban');
       setCanSendFullReport(Boolean(data.canSendFullReport));
       setReports(data.reports || []);
 
@@ -182,7 +182,7 @@ export default function NotificationsPage() {
       });
       await refreshUnreadCount();
       await loadNotificationCenter();
-      setFeedbackMsg('Đã đánh dấu toàn bộ thông báo là đã đọc.');
+      setFeedbackMsg('ÄÃ£ Ä‘Ã¡nh dáº¥u toÃ n bá»™ thÃ´ng bÃ¡o lÃ  Ä‘Ã£ Ä‘á»c.');
     } finally {
       setBusy(false);
     }
@@ -202,53 +202,53 @@ export default function NotificationsPage() {
 
       if (canSendFullReport) {
         setReportTitle(
-          `Báo cáo Điều hành Tổng hợp Toàn Công ty — Ngày ${todayStr}`,
+          `BÃ¡o cÃ¡o Äiá»u hÃ nh Tá»•ng há»£p ToÃ n CÃ´ng ty â€” NgÃ y ${todayStr}`,
         );
         setReportSummary(
-          `Tổng hợp thực tế: ${ov.totalLeadsL1} Lead tiếp nhận (Hợp lệ L2: ${ov.validLeadsL2}, Hiệu quả L3: ${ov.effectiveLeadsL3}), chốt ${ov.wonCount} hợp đồng (${ov.winRateText}), ${ov.unansweredQuoteCount} hồ sơ đã gửi báo giá đang theo dõi.`,
+          `Tá»•ng há»£p thá»±c táº¿: ${ov.totalLeadsL1} Lead tiáº¿p nháº­n (Há»£p lá»‡ L2: ${ov.validLeadsL2}, Hiá»‡u quáº£ L3: ${ov.effectiveLeadsL3}), chá»‘t ${ov.wonCount} há»£p Ä‘á»“ng (${ov.winRateText}), ${ov.unansweredQuoteCount} há»“ sÆ¡ Ä‘Ã£ gá»­i bÃ¡o giÃ¡ Ä‘ang theo dÃµi.`,
         );
         setReportBodyText(
           [
-            `I. TỔNG QUAN KINH DOANH & PIPELINE DỰ ÁN LED`,
-            `- Tổng hồ sơ Lead tiếp nhận (L1): ${ov.totalLeadsL1} hồ sơ`,
-            `- Lead hợp lệ đưa vào Pipeline (L2): ${ov.validLeadsL2} hồ sơ | Lead hiệu quả tính CPL (L3): ${ov.effectiveLeadsL3} hồ sơ`,
-            `- Trạng thái xử lý: Mới nhận (${ov.newLeadCount}) · Đang soạn báo giá (${ov.quotingCount}) · Đã gửi báo giá (${ov.quoteSentCount}) · Đã chốt hợp đồng (${ov.wonCount} - Tỷ lệ chốt ${ov.winRateText})`,
-            `- Hồ sơ báo giá cần liên hệ lại (>= 7 ngày): ${ov.overdue7DaysQuoteCount} hồ sơ`,
+            `I. Tá»”NG QUAN KINH DOANH & PIPELINE Dá»° ÃN LED`,
+            `- Tá»•ng há»“ sÆ¡ Lead tiáº¿p nháº­n (L1): ${ov.totalLeadsL1} há»“ sÆ¡`,
+            `- Lead há»£p lá»‡ Ä‘Æ°a vÃ o Pipeline (L2): ${ov.validLeadsL2} há»“ sÆ¡ | Lead hiá»‡u quáº£ tÃ­nh CPL (L3): ${ov.effectiveLeadsL3} há»“ sÆ¡`,
+            `- Tráº¡ng thÃ¡i xá»­ lÃ½: Má»›i nháº­n (${ov.newLeadCount}) Â· Äang soáº¡n bÃ¡o giÃ¡ (${ov.quotingCount}) Â· ÄÃ£ gá»­i bÃ¡o giÃ¡ (${ov.quoteSentCount}) Â· ÄÃ£ chá»‘t há»£p Ä‘á»“ng (${ov.wonCount} - Tá»· lá»‡ chá»‘t ${ov.winRateText})`,
+            `- Há»“ sÆ¡ bÃ¡o giÃ¡ cáº§n liÃªn há»‡ láº¡i (>= 7 ngÃ y): ${ov.overdue7DaysQuoteCount} há»“ sÆ¡`,
             ``,
-            `II. HIỆU QUẢ QUẢNG CÁO ADS & NỘI DUNG SEO`,
-            `- Số bài viết SEO đã xuất bản: ${mkt.publishedSeoArticles} bài (${mkt.draftSeoArticles} bản nháp)`,
-            `- Tổng Lead hiệu quả từ Quảng cáo (L3): ${mkt.effectiveLeadsFromAds} Lead`,
+            `II. HIá»†U QUáº¢ QUáº¢NG CÃO ADS & Ná»˜I DUNG SEO`,
+            `- Sá»‘ bÃ i viáº¿t SEO Ä‘Ã£ xuáº¥t báº£n: ${mkt.publishedSeoArticles} bÃ i (${mkt.draftSeoArticles} báº£n nhÃ¡p)`,
+            `- Tá»•ng Lead hiá»‡u quáº£ tá»« Quáº£ng cÃ¡o (L3): ${mkt.effectiveLeadsFromAds} Lead`,
             ``,
-            `III. TIẾN ĐỘ BỘ PHẬN THIẾT KẾ KỸ THUẬT 3D & BANNER`,
-            `- Tổng yêu cầu thiết kế AI: ${dsn.totalRequests} yêu cầu (Hoàn tất ${dsn.completed3dCount} Phối cảnh 3D & ${dsn.completedBannerCount} Banner)`,
+            `III. TIáº¾N Äá»˜ Bá»˜ PHáº¬N THIáº¾T Káº¾ Ká»¸ THUáº¬T 3D & BANNER`,
+            `- Tá»•ng yÃªu cáº§u thiáº¿t káº¿ AI: ${dsn.totalRequests} yÃªu cáº§u (HoÃ n táº¥t ${dsn.completed3dCount} Phá»‘i cáº£nh 3D & ${dsn.completedBannerCount} Banner)`,
             ``,
-            `IV. CHỈ ĐẠO & PHỐI HỢP CÁC PHÒNG BAN`,
-            `1. Phòng Kinh doanh: Rà soát lịch hẹn liên hệ lại các hồ sơ báo giá chu kỳ 1-2 tháng và cập nhật trạng thái trực tiếp trên bảng Lead.`,
-            `2. Phòng Marketing & Bộ phận Ads: Tối ưu nhóm từ khóa màn hình LED hội trường & bảng điện tử công nghiệp có tỷ lệ chuyển đổi L3 cao.`,
-            `3. Bộ phận Thiết kế: Đảm bảo bàn giao bản vẽ phối cảnh 3D đúng tiến độ cho các hồ sơ dự án trọng điểm.`,
+            `IV. CHá»ˆ Äáº O & PHá»I Há»¢P CÃC PHÃ’NG BAN`,
+            `1. PhÃ²ng Kinh doanh: RÃ  soÃ¡t lá»‹ch háº¹n liÃªn há»‡ láº¡i cÃ¡c há»“ sÆ¡ bÃ¡o giÃ¡ chu ká»³ 1-2 thÃ¡ng vÃ  cáº­p nháº­t tráº¡ng thÃ¡i trá»±c tiáº¿p trÃªn báº£ng Lead.`,
+            `2. PhÃ²ng Marketing & Bá»™ pháº­n Ads: Tá»‘i Æ°u nhÃ³m tá»« khÃ³a mÃ n hÃ¬nh LED há»™i trÆ°á»ng & báº£ng Ä‘iá»‡n tá»­ cÃ´ng nghiá»‡p cÃ³ tá»· lá»‡ chuyá»ƒn Ä‘á»•i L3 cao.`,
+            `3. Bá»™ pháº­n Thiáº¿t káº¿: Äáº£m báº£o bÃ n giao báº£n váº½ phá»‘i cáº£nh 3D Ä‘Ãºng tiáº¿n Ä‘á»™ cho cÃ¡c há»“ sÆ¡ dá»± Ã¡n trá»ng Ä‘iá»ƒm.`,
           ].join('\n'),
         );
       } else {
         setReportTitle(
-          `Báo cáo Tiến độ ${userDepartmentLabel} — Ngày ${todayStr}`,
+          `BÃ¡o cÃ¡o Tiáº¿n Ä‘á»™ ${userDepartmentLabel} â€” NgÃ y ${todayStr}`,
         );
         setReportSummary(
-          `Báo cáo kết quả công việc của ${userDepartmentLabel} trình Ban Giám đốc và nội bộ phòng.`,
+          `BÃ¡o cÃ¡o káº¿t quáº£ cÃ´ng viá»‡c cá»§a ${userDepartmentLabel} trÃ¬nh Ban GiÃ¡m Ä‘á»‘c vÃ  ná»™i bá»™ phÃ²ng.`,
         );
         setReportBodyText(
           [
-            `I. KẾT QUẢ THỰC HIỆN TRONG KỲ (${userDepartmentLabel.toUpperCase()})`,
-            `- Hồ sơ công việc đã tiếp nhận và xử lý: ${ov.validLeadsL2} hồ sơ`,
-            `- Hồ sơ đang theo dõi lịch hẹn tiếp theo: ${ov.unansweredQuoteCount} hồ sơ`,
-            `- Kết quả hoàn thành / chốt hợp đồng: ${ov.wonCount} hồ sơ`,
+            `I. Káº¾T QUáº¢ THá»°C HIá»†N TRONG Ká»² (${userDepartmentLabel.toUpperCase()})`,
+            `- Há»“ sÆ¡ cÃ´ng viá»‡c Ä‘Ã£ tiáº¿p nháº­n vÃ  xá»­ lÃ½: ${ov.validLeadsL2} há»“ sÆ¡`,
+            `- Há»“ sÆ¡ Ä‘ang theo dÃµi lá»‹ch háº¹n tiáº¿p theo: ${ov.unansweredQuoteCount} há»“ sÆ¡`,
+            `- Káº¿t quáº£ hoÃ n thÃ nh / chá»‘t há»£p Ä‘á»“ng: ${ov.wonCount} há»“ sÆ¡`,
             ``,
-            `II. ĐỀ XUẤT & KIẾN NGHỊ TRÌNH BAN GIÁM ĐỐC`,
-            `- Phối hợp hỗ trợ kỹ thuật và phương án mặt bằng cho các dự án chu kỳ dài hạn.`,
+            `II. Äá»€ XUáº¤T & KIáº¾N NGHá»Š TRÃŒNH BAN GIÃM Äá»C`,
+            `- Phá»‘i há»£p há»— trá»£ ká»¹ thuáº­t vÃ  phÆ°Æ¡ng Ã¡n máº·t báº±ng cho cÃ¡c dá»± Ã¡n chu ká»³ dÃ i háº¡n.`,
           ].join('\n'),
         );
       }
     } catch {
-      setErrorMsg('Không thể tự động lấy số liệu tổng hợp. Bạn vẫn có thể nhập nội dung trực tiếp.');
+      setErrorMsg('KhÃ´ng thá»ƒ tá»± Ä‘á»™ng láº¥y sá»‘ liá»‡u tá»•ng há»£p. Báº¡n váº«n cÃ³ thá»ƒ nháº­p ná»™i dung trá»±c tiáº¿p.');
     } finally {
       setLoadingLiveMetrics(false);
     }
@@ -274,7 +274,7 @@ export default function NotificationsPage() {
     e.preventDefault();
     if (!user) return;
     if (!reportTitle.trim() || !reportBodyText.trim()) {
-      setErrorMsg('Vui lòng nhập tiêu đề và nội dung chi tiết của báo cáo.');
+      setErrorMsg('Vui lÃ²ng nháº­p tiÃªu Ä‘á» vÃ  ná»™i dung chi tiáº¿t cá»§a bÃ¡o cÃ¡o.');
       return;
     }
 
@@ -307,7 +307,7 @@ export default function NotificationsPage() {
           targetDepartments: canSendFullReport
             ? selectedTargetDepts
             : [userDepartmentCode],
-          actionLabel: 'Xem báo cáo chi tiết',
+          actionLabel: 'Xem bÃ¡o cÃ¡o chi tiáº¿t',
         },
       });
 
@@ -319,12 +319,12 @@ export default function NotificationsPage() {
       setActiveTab('inbox');
       setFeedbackMsg(
         canSendFullReport
-          ? 'Đã phát hành Báo cáo Điều hành thành công tới các phòng ban đã chọn.'
-          : `Đã gửi báo cáo của ${userDepartmentLabel} tới Ban Giám đốc và nội bộ phòng.`,
+          ? 'ÄÃ£ phÃ¡t hÃ nh BÃ¡o cÃ¡o Äiá»u hÃ nh thÃ nh cÃ´ng tá»›i cÃ¡c phÃ²ng ban Ä‘Ã£ chá»n.'
+          : `ÄÃ£ gá»­i bÃ¡o cÃ¡o cá»§a ${userDepartmentLabel} tá»›i Ban GiÃ¡m Ä‘á»‘c vÃ  ná»™i bá»™ phÃ²ng.`,
       );
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : 'Không thể gửi báo cáo lúc này.',
+        err instanceof Error ? err.message : 'KhÃ´ng thá»ƒ gá»­i bÃ¡o cÃ¡o lÃºc nÃ y.',
       );
     } finally {
       setBusy(false);
@@ -362,24 +362,24 @@ export default function NotificationsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-blue-50 border border-blue-200/80 text-[#1E3A8A] text-xs font-bold">
               <Bell className="w-3.5 h-3.5" />
-              <span>Trung tâm Thông báo &amp; Báo cáo Nội bộ</span>
+              <span>Trung tÃ¢m ThÃ´ng bÃ¡o &amp; BÃ¡o cÃ¡o Ná»™i bá»™</span>
             </span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold">
               <Building2 className="w-3.5 h-3.5 text-slate-500" />
               <span>
                 {canSendFullReport
-                  ? 'Phạm vi: Giám đốc / Quản trị xem toàn bộ các phòng ban'
-                  : `Phạm vi bảo mật: Chỉ xem thông báo của ${userDepartmentLabel}`}
+                  ? 'Pháº¡m vi: GiÃ¡m Ä‘á»‘c / Quáº£n trá»‹ xem toÃ n bá»™ cÃ¡c phÃ²ng ban'
+                  : `Pháº¡m vi báº£o máº­t: Chá»‰ xem thÃ´ng bÃ¡o cá»§a ${userDepartmentLabel}`}
               </span>
             </span>
           </div>
           <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-            Thông báo
+            ThÃ´ng bÃ¡o
           </h1>
           <p className="text-xs sm:text-sm text-slate-500">
             {canSendFullReport
-              ? 'Theo dõi thông báo của tất cả phòng ban và phát hành Báo cáo Điều hành toàn diện (Full) xuống từng bộ phận hoặc toàn công ty.'
-              : `Nhận thông báo công việc riêng của ${userDepartmentLabel} và soạn báo cáo gửi trực tiếp lên Ban Giám đốc.`}
+              ? 'Theo dÃµi thÃ´ng bÃ¡o cá»§a táº¥t cáº£ phÃ²ng ban vÃ  phÃ¡t hÃ nh BÃ¡o cÃ¡o Äiá»u hÃ nh toÃ n diá»‡n (Full) xuá»‘ng tá»«ng bá»™ pháº­n hoáº·c toÃ n cÃ´ng ty.'
+              : `Nháº­n thÃ´ng bÃ¡o cÃ´ng viá»‡c riÃªng cá»§a ${userDepartmentLabel} vÃ  soáº¡n bÃ¡o cÃ¡o gá»­i trá»±c tiáº¿p lÃªn Ban GiÃ¡m Ä‘á»‘c.`}
           </p>
         </div>
 
@@ -391,7 +391,7 @@ export default function NotificationsPage() {
             className="h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />
-            <span>Làm mới</span>
+            <span>LÃ m má»›i</span>
           </button>
 
           {unreadCount > 0 && (
@@ -402,7 +402,7 @@ export default function NotificationsPage() {
               className="h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition"
             >
               <CheckCheck className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Đánh dấu đã đọc ({unreadCount})</span>
+              <span>ÄÃ¡nh dáº¥u Ä‘Ã£ Ä‘á»c ({unreadCount})</span>
             </button>
           )}
 
@@ -413,7 +413,7 @@ export default function NotificationsPage() {
           >
             <PenSquare className="w-3.5 h-3.5" />
             <span>
-              {canSendFullReport ? 'Soạn & Gửi Báo cáo Full' : 'Soạn Báo cáo Phòng'}
+              {canSendFullReport ? 'Soáº¡n & Gá»­i BÃ¡o cÃ¡o Full' : 'Soáº¡n BÃ¡o cÃ¡o PhÃ²ng'}
             </span>
           </button>
         </div>
@@ -430,7 +430,7 @@ export default function NotificationsPage() {
             onClick={() => setFeedbackMsg(null)}
             className="text-xs font-bold text-emerald-700"
           >
-            Đóng
+            ÄÃ³ng
           </button>
         </div>
       )}
@@ -443,7 +443,7 @@ export default function NotificationsPage() {
             onClick={() => setErrorMsg(null)}
             className="text-xs font-bold text-rose-700"
           >
-            Đóng
+            ÄÃ³ng
           </button>
         </div>
       )}
@@ -462,7 +462,7 @@ export default function NotificationsPage() {
               }`}
             >
               <Bell className="w-4 h-4" />
-              <span>Hộp thư Thông báo ({scopedItems.length})</span>
+              <span>Há»™p thÆ° ThÃ´ng bÃ¡o ({scopedItems.length})</span>
               {unreadCount > 0 && (
                 <span
                   className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
@@ -471,7 +471,7 @@ export default function NotificationsPage() {
                       : 'bg-blue-50 text-[#1E3A8A]'
                   }`}
                 >
-                  {unreadCount} mới
+                  {unreadCount} má»›i
                 </span>
               )}
             </button>
@@ -486,7 +486,7 @@ export default function NotificationsPage() {
               }`}
             >
               <FileText className="w-4 h-4" />
-              <span>Báo cáo Nội bộ ({reports.length})</span>
+              <span>BÃ¡o cÃ¡o Ná»™i bá»™ ({reports.length})</span>
             </button>
 
             <button
@@ -500,7 +500,7 @@ export default function NotificationsPage() {
             >
               <PenSquare className="w-4 h-4" />
               <span>
-                {canSendFullReport ? '+ Soạn Báo cáo Full (Giám đốc)' : '+ Soạn Báo cáo Phòng'}
+                {canSendFullReport ? '+ Soáº¡n BÃ¡o cÃ¡o Full (GiÃ¡m Ä‘á»‘c)' : '+ Soáº¡n BÃ¡o cÃ¡o PhÃ²ng'}
               </span>
             </button>
           </div>
@@ -517,7 +517,7 @@ export default function NotificationsPage() {
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Tất cả
+                  Táº¥t cáº£
                 </button>
                 <button
                   type="button"
@@ -528,7 +528,7 @@ export default function NotificationsPage() {
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Chưa đọc ({unreadCount})
+                  ChÆ°a Ä‘á»c ({unreadCount})
                 </button>
               </div>
 
@@ -538,7 +538,7 @@ export default function NotificationsPage() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Tìm kiếm thông báo..."
+                  placeholder="TÃ¬m kiáº¿m thÃ´ng bÃ¡o..."
                   className="h-8 pl-8 pr-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A] w-52"
                 />
               </div>
@@ -550,7 +550,7 @@ export default function NotificationsPage() {
         {activeTab === 'inbox' && canSendFullReport && (
           <div className="px-4 py-2.5 border-b border-slate-100 bg-white flex flex-wrap items-center gap-1.5 text-xs">
             <span className="font-semibold text-slate-500 mr-1">
-              Lọc theo phòng ban:
+              Lá»c theo phÃ²ng ban:
             </span>
             {DEPARTMENT_OPTIONS.map((dept) => (
               <button
@@ -578,10 +578,10 @@ export default function NotificationsPage() {
                   <MailOpen className="w-5 h-5" />
                 </div>
                 <p className="text-sm font-semibold text-slate-700">
-                  Không có thông báo nào trong danh sách
+                  KhÃ´ng cÃ³ thÃ´ng bÃ¡o nÃ o trong danh sÃ¡ch
                 </p>
                 <p className="text-xs text-slate-500">
-                  Mọi thông báo công việc thuộc phạm vi {userDepartmentLabel} đã được xử lý.
+                  Má»i thÃ´ng bÃ¡o cÃ´ng viá»‡c thuá»™c pháº¡m vi {userDepartmentLabel} Ä‘Ã£ Ä‘Æ°á»£c xá»­ lÃ½.
                 </p>
               </div>
             ) : (
@@ -619,7 +619,7 @@ export default function NotificationsPage() {
                           {!n.isRead && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-[#1E3A8A] border border-blue-200 text-[11px] font-bold">
                               <span className="w-1.5 h-1.5 rounded-full bg-[#1E3A8A]" />
-                              Mới
+                              Má»›i
                             </span>
                           )}
                           <span className="text-xs text-slate-400 inline-flex items-center gap-1">
@@ -653,7 +653,7 @@ export default function NotificationsPage() {
                           className="h-8 px-3 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#1E3A8A] text-xs font-semibold inline-flex items-center gap-1.5 transition"
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          <span>Đọc báo cáo</span>
+                          <span>Äá»c bÃ¡o cÃ¡o</span>
                         </button>
                       ) : n.actionUrl ? (
                         <Link
@@ -663,7 +663,7 @@ export default function NotificationsPage() {
                           }}
                           className="h-8 px-3 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-[#1E3A8A] text-xs font-semibold inline-flex items-center transition shadow-2xs"
                         >
-                          {n.actionLabel || 'Chi tiết'}
+                          {n.actionLabel || 'Chi tiáº¿t'}
                         </Link>
                       ) : null}
 
@@ -672,10 +672,10 @@ export default function NotificationsPage() {
                           type="button"
                           onClick={() => void handleMarkOne(n.id)}
                           className="h-8 px-2.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 text-xs font-medium inline-flex items-center gap-1 transition"
-                          title="Đánh dấu đã đọc"
+                          title="ÄÃ¡nh dáº¥u Ä‘Ã£ Ä‘á»c"
                         >
                           <Check className="w-3.5 h-3.5" />
-                          <span className="hidden md:inline">Đã đọc</span>
+                          <span className="hidden md:inline">ÄÃ£ Ä‘á»c</span>
                         </button>
                       )}
                     </div>
@@ -692,12 +692,12 @@ export default function NotificationsPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
               <div>
                 <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                  Danh sách Báo cáo Điều hành &amp; Báo cáo Phòng ban
+                  Danh sÃ¡ch BÃ¡o cÃ¡o Äiá»u hÃ nh &amp; BÃ¡o cÃ¡o PhÃ²ng ban
                 </h2>
                 <p className="text-xs text-slate-500">
                   {canSendFullReport
-                    ? 'Giám đốc xem toàn bộ báo cáo từ các phòng ban và báo cáo điều hành đã phát hành.'
-                    : `Hiển thị các báo cáo thuộc phạm vi ${userDepartmentLabel} và báo cáo chung từ Ban Giám đốc.`}
+                    ? 'GiÃ¡m Ä‘á»‘c xem toÃ n bá»™ bÃ¡o cÃ¡o tá»« cÃ¡c phÃ²ng ban vÃ  bÃ¡o cÃ¡o Ä‘iá»u hÃ nh Ä‘Ã£ phÃ¡t hÃ nh.'
+                    : `Hiá»ƒn thá»‹ cÃ¡c bÃ¡o cÃ¡o thuá»™c pháº¡m vi ${userDepartmentLabel} vÃ  bÃ¡o cÃ¡o chung tá»« Ban GiÃ¡m Ä‘á»‘c.`}
                 </p>
               </div>
               <button
@@ -706,7 +706,7 @@ export default function NotificationsPage() {
                 className="h-8 px-3 rounded-lg bg-[#1E3A8A] hover:bg-blue-800 text-white text-xs font-semibold inline-flex items-center gap-1.5"
               >
                 <PenSquare className="w-3.5 h-3.5" />
-                <span>Soạn báo cáo mới</span>
+                <span>Soáº¡n bÃ¡o cÃ¡o má»›i</span>
               </button>
             </div>
 
@@ -714,14 +714,14 @@ export default function NotificationsPage() {
               <div className="py-10 text-center text-slate-500 space-y-2">
                 <FileText className="w-8 h-8 text-slate-300 mx-auto" />
                 <p className="text-sm font-semibold text-slate-700">
-                  Chưa có báo cáo nào được gửi trong phạm vi phòng ban của bạn
+                  ChÆ°a cÃ³ bÃ¡o cÃ¡o nÃ o Ä‘Æ°á»£c gá»­i trong pháº¡m vi phÃ²ng ban cá»§a báº¡n
                 </p>
                 <button
                   type="button"
                   onClick={() => setActiveTab('compose')}
                   className="px-3.5 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-[#1E3A8A] text-xs font-semibold"
                 >
-                  Soạn báo cáo đầu tiên →
+                  Soáº¡n bÃ¡o cÃ¡o Ä‘áº§u tiÃªn â†’
                 </button>
               </div>
             ) : (
@@ -750,7 +750,7 @@ export default function NotificationsPage() {
 
                     <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
                       <span className="text-slate-500">
-                        Người gửi: <strong className="text-slate-800">{rpt.authorName}</strong>{' '}
+                        NgÆ°á»i gá»­i: <strong className="text-slate-800">{rpt.authorName}</strong>{' '}
                         ({rpt.authorRole})
                       </span>
                       <button
@@ -759,7 +759,7 @@ export default function NotificationsPage() {
                         className="h-8 px-3 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-[#1E3A8A] font-semibold inline-flex items-center gap-1"
                       >
                         <Eye className="w-3.5 h-3.5" />
-                        <span>Xem toàn văn</span>
+                        <span>Xem toÃ n vÄƒn</span>
                       </button>
                     </div>
                   </div>
@@ -778,14 +778,14 @@ export default function NotificationsPage() {
                   <ShieldCheck className="w-4 h-4 text-[#1E3A8A]" />
                   <strong className="text-sm font-bold text-slate-900">
                     {canSendFullReport
-                      ? 'Chế độ Giám đốc / Quản trị: Soạn & Gửi Báo cáo Full đa phòng ban'
-                      : `Chế độ Báo cáo Phòng ban: ${userDepartmentLabel}`}
+                      ? 'Cháº¿ Ä‘á»™ GiÃ¡m Ä‘á»‘c / Quáº£n trá»‹: Soáº¡n & Gá»­i BÃ¡o cÃ¡o Full Ä‘a phÃ²ng ban'
+                      : `Cháº¿ Ä‘á»™ BÃ¡o cÃ¡o PhÃ²ng ban: ${userDepartmentLabel}`}
                   </strong>
                 </div>
                 <p className="text-xs text-slate-500">
                   {canSendFullReport
-                    ? 'Báo cáo được gửi trực tiếp vào Hộp thư Thông báo của toàn công ty hoặc từng phòng ban được chọn.'
-                    : `Báo cáo sẽ được gửi trực tiếp tới Ban Giám đốc và các thành viên thuộc ${userDepartmentLabel}.`}
+                    ? 'BÃ¡o cÃ¡o Ä‘Æ°á»£c gá»­i trá»±c tiáº¿p vÃ o Há»™p thÆ° ThÃ´ng bÃ¡o cá»§a toÃ n cÃ´ng ty hoáº·c tá»«ng phÃ²ng ban Ä‘Æ°á»£c chá»n.'
+                    : `BÃ¡o cÃ¡o sáº½ Ä‘Æ°á»£c gá»­i trá»±c tiáº¿p tá»›i Ban GiÃ¡m Ä‘á»‘c vÃ  cÃ¡c thÃ nh viÃªn thuá»™c ${userDepartmentLabel}.`}
                 </p>
               </div>
 
@@ -798,8 +798,8 @@ export default function NotificationsPage() {
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>
                   {loadingLiveMetrics
-                    ? 'Đang lấy số liệu...'
-                    : 'Chèn số liệu thực tế từ Hệ thống'}
+                    ? 'Äang láº¥y sá»‘ liá»‡u...'
+                    : 'ChÃ¨n sá»‘ liá»‡u thá»±c táº¿ tá»« Há»‡ thá»‘ng'}
                 </span>
               </button>
             </div>
@@ -807,7 +807,7 @@ export default function NotificationsPage() {
             {/* Target Department Selector (Full Control for BOD/ADMIN; Scoped for Department Users) */}
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Phòng ban nhận báo cáo &amp; thông báo *
+                PhÃ²ng ban nháº­n bÃ¡o cÃ¡o &amp; thÃ´ng bÃ¡o *
               </label>
               {canSendFullReport ? (
                 <div className="flex flex-wrap gap-2">
@@ -824,7 +824,7 @@ export default function NotificationsPage() {
                             : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                         }`}
                       >
-                        <span>{active ? '✓' : '+'}</span>
+                        <span>{active ? 'âœ“' : '+'}</span>
                         <span>{dept.label}</span>
                       </button>
                     );
@@ -833,7 +833,7 @@ export default function NotificationsPage() {
               ) : (
                 <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700">
                   <Building2 className="w-3.5 h-3.5 text-[#1E3A8A]" />
-                  <span>Ban Giám đốc &amp; {userDepartmentLabel} (Theo phân quyền phòng ban)</span>
+                  <span>Ban GiÃ¡m Ä‘á»‘c &amp; {userDepartmentLabel} (Theo phÃ¢n quyá»n phÃ²ng ban)</span>
                 </div>
               )}
             </div>
@@ -841,26 +841,26 @@ export default function NotificationsPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Tiêu đề Báo cáo / Thông báo điều hành *
+                  TiÃªu Ä‘á» BÃ¡o cÃ¡o / ThÃ´ng bÃ¡o Ä‘iá»u hÃ nh *
                 </label>
                 <input
                   type="text"
                   required
                   value={reportTitle}
                   onChange={(e) => setReportTitle(e.target.value)}
-                  placeholder="VD: Báo cáo Điều hành Tổng hợp Tuần 1 Tháng 11/2026..."
+                  placeholder="VD: BÃ¡o cÃ¡o Äiá»u hÃ nh Tá»•ng há»£p Tuáº§n 1 ThÃ¡ng 11/2026..."
                   className="w-full h-9 px-3 rounded-xl border border-slate-300 text-sm font-semibold text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
                 />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Tóm tắt ngắn hiển thị ngoài thông báo
+                  TÃ³m táº¯t ngáº¯n hiá»ƒn thá»‹ ngoÃ i thÃ´ng bÃ¡o
                 </label>
                 <input
                   type="text"
                   value={reportSummary}
                   onChange={(e) => setReportSummary(e.target.value)}
-                  placeholder="Tóm tắt trọng tâm báo cáo hoặc chỉ đạo..."
+                  placeholder="TÃ³m táº¯t trá»ng tÃ¢m bÃ¡o cÃ¡o hoáº·c chá»‰ Ä‘áº¡o..."
                   className="w-full h-9 px-3 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                 />
               </div>
@@ -868,14 +868,14 @@ export default function NotificationsPage() {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Nội dung chi tiết Báo cáo *
+                Ná»™i dung chi tiáº¿t BÃ¡o cÃ¡o *
               </label>
               <textarea
                 rows={10}
                 required
                 value={reportBodyText}
                 onChange={(e) => setReportBodyText(e.target.value)}
-                placeholder="Nhập nội dung báo cáo chi tiết hoặc nhấn nút 'Chèn số liệu thực tế từ Hệ thống' ở góc phải phía trên..."
+                placeholder="Nháº­p ná»™i dung bÃ¡o cÃ¡o chi tiáº¿t hoáº·c nháº¥n nÃºt 'ChÃ¨n sá»‘ liá»‡u thá»±c táº¿ tá»« Há»‡ thá»‘ng' á»Ÿ gÃ³c pháº£i phÃ­a trÃªn..."
                 className="w-full p-3.5 rounded-xl border border-slate-300 text-sm text-slate-800 leading-relaxed focus:outline-none focus:border-[#1E3A8A]"
               />
             </div>
@@ -886,7 +886,7 @@ export default function NotificationsPage() {
                 onClick={() => setActiveTab('inbox')}
                 className="h-9 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold"
               >
-                Hủy
+                Há»§y
               </button>
               <button
                 type="submit"
@@ -896,10 +896,10 @@ export default function NotificationsPage() {
                 <Send className="w-3.5 h-3.5" />
                 <span>
                   {busy
-                    ? 'Đang gửi báo cáo...'
+                    ? 'Äang gá»­i bÃ¡o cÃ¡o...'
                     : canSendFullReport
-                      ? 'Phát hành Báo cáo & Gửi Thông báo'
-                      : 'Gửi Báo cáo Phòng ban'}
+                      ? 'PhÃ¡t hÃ nh BÃ¡o cÃ¡o & Gá»­i ThÃ´ng bÃ¡o'
+                      : 'Gá»­i BÃ¡o cÃ¡o PhÃ²ng ban'}
                 </span>
               </button>
             </div>
@@ -907,10 +907,10 @@ export default function NotificationsPage() {
         )}
       </div>
 
-      {/* MODAL XEM TOÀN VĂN BÁO CÁO NGAY TRONG TRANG THÔNG BÁO */}
+      {/* MODAL XEM TOÃ€N VÄ‚N BÃO CÃO NGAY TRONG TRANG THÃ”NG BÃO */}
       {selectedReport && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
           onClick={() => setSelectedReport(null)}
         >
           <div
@@ -924,10 +924,10 @@ export default function NotificationsPage() {
                     {selectedReport.reportCode}
                   </span>
                   <span className="text-xs text-slate-500">
-                    Người gửi: <strong>{selectedReport.authorName}</strong> ({selectedReport.authorRole})
+                    NgÆ°á»i gá»­i: <strong>{selectedReport.authorName}</strong> ({selectedReport.authorRole})
                   </span>
                   <span className="text-xs text-slate-400">
-                    · {new Date(selectedReport.createdAt).toLocaleString('vi-VN')}
+                    Â· {new Date(selectedReport.createdAt).toLocaleString('vi-VN')}
                   </span>
                 </div>
                 <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 mt-1">
@@ -961,7 +961,7 @@ export default function NotificationsPage() {
                 onClick={() => setSelectedReport(null)}
                 className="h-9 px-4 rounded-xl bg-[#1E3A8A] text-white text-xs font-semibold"
               >
-                Đóng báo cáo
+                ÄÃ³ng bÃ¡o cÃ¡o
               </button>
             </div>
           </div>

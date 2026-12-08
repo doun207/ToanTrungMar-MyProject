@@ -26,7 +26,7 @@ import type {
   M03AdsSeoDashboardDto,
   M04ResultsReportDto,
 } from '@toantrung/contracts';
-import { apiRequest } from '@/core/http/client';
+import { apiRequest, peekApiCacheEntry } from '@/core/http/client';
 
 interface ReportScopeInput {
   websiteId: string;
@@ -391,7 +391,6 @@ export function CustomBossReportBuilder({
   const reportDocRef = useRef<HTMLDivElement | null>(null);
 
   const fetchConnectedSources = useCallback(async () => {
-    setLoadingSources(true);
     setSourceError(null);
     const baseParams = new URLSearchParams({
       view: 'spec',
@@ -417,10 +416,24 @@ export function CustomBossReportBuilder({
     m03Params.set('minImpr', '50');
     m03Params.set('maxCtr', '3');
 
+    const m02Url = `/api/v1/tracking?${m02Params.toString()}`;
+    const m03Url = `/api/v1/ads?${m03Params.toString()}`;
+    const cachedM02 = peekApiCacheEntry<M02TrafficInteractionDto>(m02Url);
+    const cachedM03 = peekApiCacheEntry<M03AdsSeoDashboardDto>(m03Url);
+    if (cachedM02) setM02Data(cachedM02.data);
+    if (cachedM03) setM03Data(cachedM03.data);
+    if (cachedM02?.isFresh && cachedM03?.isFresh) {
+      setLoadingSources(false);
+      return;
+    }
+    if (!cachedM02 && !cachedM03) {
+      setLoadingSources(true);
+    }
+
     try {
       const [resM02, resM03] = await Promise.allSettled([
-        apiRequest<M02TrafficInteractionDto>(`/api/v1/tracking?${m02Params.toString()}`),
-        apiRequest<M03AdsSeoDashboardDto>(`/api/v1/ads?${m03Params.toString()}`),
+        apiRequest<M02TrafficInteractionDto>(m02Url),
+        apiRequest<M03AdsSeoDashboardDto>(m03Url),
       ]);
       if (resM02.status === 'fulfilled') setM02Data(resM02.value);
       if (resM03.status === 'fulfilled') setM03Data(resM03.value);

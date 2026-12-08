@@ -28,14 +28,14 @@ const PRODUCT_REPORT_COLUMNS: ReportColumnDef[] = [
   { key: 'unit', label: 'ĐVT', group: 'Thông tin mặt hàng' },
   { key: 'leadCount', label: 'Tiếp nhận', group: 'Phễu Tiếp nhận & Báo giá', align: 'right' },
   { key: 'validCount', label: 'Hợp lệ', group: 'Phễu Tiếp nhận & Báo giá', align: 'right' },
-  { key: 'newLeadCount', label: 'Mới', group: 'Phễu Tiếp nhận & Báo giá', align: 'right' },
+  { key: 'newLeadCount', label: 'Mới (Chưa BG)', group: 'Phễu Tiếp nhận & Báo giá', align: 'right' },
   { key: 'quotingCount', label: 'Đang BG', group: 'Phễu Tiếp nhận & Báo giá', align: 'right' },
   { key: 'quoteSentCount', label: 'Đã gửi BG', group: 'Phễu Tiếp nhận & Báo giá', align: 'right' },
   { key: 'overdueCount', label: 'Quá hạn >7n', group: 'Phễu Tiếp nhận & Báo giá', align: 'right' },
   { key: 'wonCount', label: 'Chốt', group: 'Kết quả Chốt & Tỷ lệ', align: 'right' },
   { key: 'lostCount', label: 'Thất bại', group: 'Kết quả Chốt & Tỷ lệ', align: 'right' },
   { key: 'winRatePct', label: 'Tỷ lệ chốt', group: 'Kết quả Chốt & Tỷ lệ', align: 'right' },
-  { key: 'shareOfClassifiedPct', label: 'Tỷ trọng', group: 'Kết quả Chốt & Tỷ lệ', align: 'right' },
+  { key: 'shareOfClassifiedPct', label: 'Tỷ trọng (%)', group: 'Kết quả Chốt & Tỷ lệ', align: 'right' },
 ];
 
 const PRODUCT_DEFAULT_COL_KEYS = PRODUCT_REPORT_COLUMNS.map((c) => c.key);
@@ -369,6 +369,38 @@ export function ProductCatalogBreakdownPanel({
 
       {/* Bảng chi tiết 25 mặt hàng Toàn Trung */}
       <section className="rounded-[16px] border border-slate-200 bg-white shadow-xs overflow-hidden">
+        {(() => {
+          const pitchCounts = new Map<string, number>();
+          for (const row of catalogRows) {
+            for (const dim of row.requestedDimensions || []) {
+              const matches = dim.match(/\bP(?:1\.25|1\.5|1\.8|2\.5|2|3\.91|3|4|5|6|8|10)\b/gi);
+              if (matches) {
+                for (const m of matches) {
+                  const key = m.toUpperCase();
+                  pitchCounts.set(key, (pitchCounts.get(key) || 0) + 1);
+                }
+              }
+            }
+          }
+          const pitchEntries = Array.from(pitchCounts.entries()).sort((a, b) => b[1] - a[1]);
+          if (pitchEntries.length === 0) return null;
+          return (
+            <div className="px-4 py-2.5 border-b border-blue-100 bg-blue-50/50 flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-bold text-[#0F275C] shrink-0">
+                Thống kê dòng Pitch LED phát sinh:
+              </span>
+              {pitchEntries.map(([pitch, count]) => (
+                <span
+                  key={pitch}
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-blue-200 bg-white text-[#0F275C] font-semibold tabular-nums"
+                >
+                  <span>LED {pitch}</span>
+                  <span className="text-blue-600 font-bold">({count})</span>
+                </span>
+              ))}
+            </div>
+          );
+        })()}
         <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 space-y-3">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -725,19 +757,21 @@ export function ProductCatalogBreakdownPanel({
         </div>
       </section>
 
-      <ReportColumnCustomizerModal
-        open={colModalOpen}
-        title="Tùy chỉnh cột — Bảng Mặt hàng Toàn Trung"
-        allColumns={PRODUCT_REPORT_COLUMNS}
-        selectedKeys={colCfg.selectedKeys}
-        defaultKeys={PRODUCT_DEFAULT_COL_KEYS}
-        presets={colCfg.presets}
-        onSelectPreset={colCfg.selectPreset}
-        onSavePreset={colCfg.savePreset}
-        onDeletePreset={colCfg.deletePreset}
-        onApply={colCfg.applyKeys}
-        onClose={() => setColModalOpen(false)}
-      />
+      {colModalOpen && (
+        <ReportColumnCustomizerModal
+          open={colModalOpen}
+          title="Tùy chỉnh cột — Bảng Mặt hàng Toàn Trung"
+          allColumns={PRODUCT_REPORT_COLUMNS}
+          selectedKeys={colCfg.selectedKeys}
+          defaultKeys={PRODUCT_DEFAULT_COL_KEYS}
+          presets={colCfg.presets}
+          onSelectPreset={colCfg.selectPreset}
+          onSavePreset={colCfg.savePreset}
+          onDeletePreset={colCfg.deletePreset}
+          onApply={colCfg.applyKeys}
+          onClose={() => setColModalOpen(false)}
+        />
+      )}
     </div>
   );
 }

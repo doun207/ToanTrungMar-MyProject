@@ -144,8 +144,8 @@ export interface LeadDetailPipelineTabProps {
   setBypassPriceCheckConfirmed: React.Dispatch<React.SetStateAction<boolean>>;
   priceCheckReason: string;
   setPriceCheckReason: React.Dispatch<React.SetStateAction<string>>;
-  spamReason: (typeof SPAM_REASONS)[number];
-  setSpamReason: React.Dispatch<React.SetStateAction<(typeof SPAM_REASONS)[number]>>;
+  spamReason: string;
+  setSpamReason: React.Dispatch<React.SetStateAction<string>>;
   reassignCategory: (typeof REASSIGN_REASONS)[number];
   setReassignCategory: React.Dispatch<React.SetStateAction<(typeof REASSIGN_REASONS)[number]>>;
   reassignTargetId: number | '';
@@ -576,19 +576,14 @@ export function LeadDetailPipelineTab({
                     Đánh dấu Spam
                   </label>
                   <div className="flex gap-2">
-                    <select
+                    <input
+                      type="text"
+                      required
                       value={spamReason}
-                      onChange={(e) =>
-                        setSpamReason(e.target.value as (typeof SPAM_REASONS)[number])
-                      }
-                      className="flex-1 h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800"
-                    >
-                      {SPAM_REASONS.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(e) => setSpamReason(e.target.value)}
+                      placeholder="Nhập lý do gắn Spam (VD: SĐT sai, nhầm máy, quảng cáo...)"
+                      className="flex-1 h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-rose-500"
+                    />
                     <button
                       type="submit"
                       disabled={submitting}
@@ -1023,19 +1018,14 @@ export function LeadDetailPipelineTab({
                     <span>Đánh dấu Spam / Loại khỏi báo cáo Ads</span>
                   </label>
                   <div className="flex items-center gap-2">
-                    <select
+                    <input
+                      type="text"
+                      required
                       value={spamReason}
-                      onChange={(e) =>
-                        setSpamReason(e.target.value as (typeof SPAM_REASONS)[number])
-                      }
+                      onChange={(e) => setSpamReason(e.target.value)}
+                      placeholder="Nhập lý do gắn Spam (VD: SĐT sai, nhầm máy, quảng cáo...)"
                       className="flex-1 min-w-0 h-9 px-3 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-rose-500"
-                    >
-                      {SPAM_REASONS.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
+                    />
                     <button
                       type="submit"
                       disabled={submitting}

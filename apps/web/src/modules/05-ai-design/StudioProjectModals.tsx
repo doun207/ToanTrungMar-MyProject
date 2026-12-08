@@ -139,12 +139,12 @@ export function StudioProjectModals({
   return (
     <>
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
-            <h3 className="text-lg font-bold text-slate-900 mb-3">Tạo dự án thiết kế mới</h3>
+            <h3 className="text-lg font-bold text-slate-900 mb-3">Táº¡o dá»± Ã¡n thiáº¿t káº¿ má»›i</h3>
             <form onSubmit={handleCreateProject} className="space-y-3.5 text-sm">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Loại dự án:</label>
+                <label className="block font-semibold text-slate-700 mb-1">Loáº¡i dá»± Ã¡n:</label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -155,7 +155,7 @@ export function StudioProjectModals({
                         : 'border-slate-200 text-slate-600'
                     }`}
                   >
-                    Phối cảnh 3D LED
+                    Phá»‘i cáº£nh 3D LED
                   </button>
                   <button
                     type="button"
@@ -172,7 +172,7 @@ export function StudioProjectModals({
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Tên dự án *:</label>
+                <label className="block font-semibold text-slate-700 mb-1">TÃªn dá»± Ã¡n *:</label>
                 <input
                   type="text"
                   required
@@ -184,14 +184,14 @@ export function StudioProjectModals({
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  Hồ sơ Lead liên kết (Tùy chọn):
+                  Há»“ sÆ¡ Lead liÃªn káº¿t (TÃ¹y chá»n):
                 </label>
                 <select
                   value={newLeadId}
                   onChange={(e) => setNewLeadId(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 >
-                  <option value="">-- Không gắn Lead (Thiết kế độc lập) --</option>
+                  <option value="">-- KhÃ´ng gáº¯n Lead (Thiáº¿t káº¿ Ä‘á»™c láº­p) --</option>
                   {leadOptions.map((l) => (
                     <option key={l.id} value={l.id}>
                       {l.label}
@@ -201,19 +201,19 @@ export function StudioProjectModals({
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Người liên hệ:</label>
+                <label className="block font-semibold text-slate-700 mb-1">NgÆ°á»i liÃªn há»‡:</label>
                 <input
                   type="text"
                   value={newContactName}
                   onChange={(e) => setNewContactName(e.target.value)}
-                  placeholder="Tên khách hàng / đại diện dự án"
+                  placeholder="TÃªn khÃ¡ch hÃ ng / Ä‘áº¡i diá»‡n dá»± Ã¡n"
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
               </div>
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  Con AI thực thi ban đầu:
+                  Con AI thá»±c thi ban Ä‘áº§u:
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <select
@@ -256,13 +256,13 @@ export function StudioProjectModals({
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  Ảnh công trình khảo sát (Tùy chọn — có thể tải thêm sau):
+                  áº¢nh cÃ´ng trÃ¬nh kháº£o sÃ¡t (TÃ¹y chá»n â€” cÃ³ thá»ƒ táº£i thÃªm sau):
                 </label>
                 <label className="flex cursor-pointer items-center justify-between rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:border-[#1E3A8A] hover:bg-blue-50/40">
                   <span className="truncate">
                     {newProjectFiles.length > 0
-                      ? `Đã chọn ${newProjectFiles.length} ảnh (${newProjectFiles.map((f) => f.name).join(', ')})`
-                      : '📤 Bấm để chọn ảnh công trình của dự án này...'}
+                      ? `ÄÃ£ chá»n ${newProjectFiles.length} áº£nh (${newProjectFiles.map((f) => f.name).join(', ')})`
+                      : 'ðŸ“¤ Báº¥m Ä‘á»ƒ chá»n áº£nh cÃ´ng trÃ¬nh cá»§a dá»± Ã¡n nÃ y...'}
                   </span>
                   <input
                     type="file"
@@ -279,13 +279,13 @@ export function StudioProjectModals({
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  Ghi chú vị trí lắp đặt (Tùy chọn):
+                  Ghi chÃº vá»‹ trÃ­ láº¯p Ä‘áº·t (TÃ¹y chá»n):
                 </label>
                 <textarea
                   rows={2}
                   value={newPrompt}
                   onChange={(e) => setNewPrompt(e.target.value)}
-                  placeholder="VD: Mặt tiền sảnh chính, vách hội trường tầng 2..."
+                  placeholder="VD: Máº·t tiá»n sáº£nh chÃ­nh, vÃ¡ch há»™i trÆ°á»ng táº§ng 2..."
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
               </div>
@@ -296,14 +296,14 @@ export function StudioProjectModals({
                   onClick={() => setShowCreateModal(false)}
                   className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
                 >
-                  Hủy
+                  Há»§y
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="rounded-xl bg-[#1E3A8A] px-5 py-2 text-sm font-bold text-white hover:bg-[#2563EB] shadow-xs"
                 >
-                  {submitting ? 'Đang khởi tạo...' : 'Tạo dự án'}
+                  {submitting ? 'Äang khá»Ÿi táº¡o...' : 'Táº¡o dá»± Ã¡n'}
                 </button>
               </div>
             </form>
@@ -312,13 +312,13 @@ export function StudioProjectModals({
       )}
 
       {editingName && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4">
           <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
               <div>
-                <h4 className="text-base font-bold text-slate-900">Sửa nhanh thông tin dự án</h4>
+                <h4 className="text-base font-bold text-slate-900">Sá»­a nhanh thÃ´ng tin dá»± Ã¡n</h4>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Cập nhật nhanh tên dự án, loại thiết kế, hồ sơ Lead liên kết và kích thước màn hình LED
+                  Cáº­p nháº­t nhanh tÃªn dá»± Ã¡n, loáº¡i thiáº¿t káº¿, há»“ sÆ¡ Lead liÃªn káº¿t vÃ  kÃ­ch thÆ°á»›c mÃ n hÃ¬nh LED
                 </p>
               </div>
               <span className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-[#1E3A8A] border border-blue-200">
@@ -329,7 +329,7 @@ export function StudioProjectModals({
             <form onSubmit={handleRenameProject} className="space-y-3.5 text-sm">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  Tên dự án thiết kế <span className="text-red-500">*</span>
+                  TÃªn dá»± Ã¡n thiáº¿t káº¿ <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -344,7 +344,7 @@ export function StudioProjectModals({
 
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  Loại dự án
+                  Loáº¡i dá»± Ã¡n
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -356,7 +356,7 @@ export function StudioProjectModals({
                         : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                     }`}
                   >
-                    Phối cảnh 3D LED
+                    Phá»‘i cáº£nh 3D LED
                   </button>
                   <button
                     type="button"
@@ -375,14 +375,14 @@ export function StudioProjectModals({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Hồ sơ Lead liên kết:
+                    Há»“ sÆ¡ Lead liÃªn káº¿t:
                   </label>
                   <select
                     value={quickEditLeadId}
                     onChange={(e) => setQuickEditLeadId(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-[#2563EB] focus:outline-none"
                   >
-                    <option value="">-- Không gắn Lead --</option>
+                    <option value="">-- KhÃ´ng gáº¯n Lead --</option>
                     {leadOptions.map((l) => (
                       <option key={l.id} value={l.id}>
                         {l.label}
@@ -393,13 +393,13 @@ export function StudioProjectModals({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Người liên hệ:
+                    NgÆ°á»i liÃªn há»‡:
                   </label>
                   <input
                     type="text"
                     value={quickEditContactName}
                     onChange={(e) => setQuickEditContactName(e.target.value)}
-                    placeholder="Tên khách hàng / đại diện"
+                    placeholder="TÃªn khÃ¡ch hÃ ng / Ä‘áº¡i diá»‡n"
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800 focus:border-[#2563EB] focus:outline-none"
                   />
                 </div>
@@ -408,7 +408,7 @@ export function StudioProjectModals({
               <div className="grid grid-cols-3 gap-2.5">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Dòng Pitch LED:
+                    DÃ²ng Pitch LED:
                   </label>
                   <select
                     value={quickEditPitch}
@@ -463,13 +463,13 @@ export function StudioProjectModals({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Vị trí lắp đặt / Ghi chú công trình:
+                  Vá»‹ trÃ­ láº¯p Ä‘áº·t / Ghi chÃº cÃ´ng trÃ¬nh:
                 </label>
                 <input
                   type="text"
                   value={quickEditInstallInfo}
                   onChange={(e) => setQuickEditInstallInfo(e.target.value)}
-                  placeholder="VD: Sảnh chính tầng 1, cách sàn 1.2m..."
+                  placeholder="VD: Sáº£nh chÃ­nh táº§ng 1, cÃ¡ch sÃ n 1.2m..."
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800 focus:border-[#2563EB] focus:outline-none"
                 />
               </div>
@@ -490,7 +490,7 @@ export function StudioProjectModals({
                   className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50/70 px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-100 transition"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  <span>Xóa dự án này</span>
+                  <span>XÃ³a dá»± Ã¡n nÃ y</span>
                 </button>
 
                 <div className="flex items-center gap-2">
@@ -502,7 +502,7 @@ export function StudioProjectModals({
                     }}
                     className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
                   >
-                    Hủy
+                    Há»§y
                   </button>
                   <button
                     type="submit"
@@ -511,7 +511,7 @@ export function StudioProjectModals({
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E3A8A] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#2563EB] disabled:opacity-50"
                   >
                     <Check className="h-3.5 w-3.5" />
-                    <span>{savingQuickEdit ? 'Đang lưu...' : 'Lưu cập nhật'}</span>
+                    <span>{savingQuickEdit ? 'Äang lÆ°u...' : 'LÆ°u cáº­p nháº­t'}</span>
                   </button>
                 </div>
               </div>
@@ -525,7 +525,7 @@ export function StudioProjectModals({
           role="dialog"
           aria-modal="true"
           data-testid="custom-confirm-modal"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
         >
           <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
             <div className="flex items-start gap-3.5">
@@ -552,7 +552,7 @@ export function StudioProjectModals({
                 onClick={() => setConfirmModal(null)}
                 className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
-                Hủy bỏ
+                Há»§y bá»
               </button>
               <button
                 type="button"
@@ -564,7 +564,7 @@ export function StudioProjectModals({
                     await confirmModal.onConfirm();
                     setConfirmModal(null);
                   } catch (err) {
-                    setError(err instanceof Error ? err.message : 'Thao tác thất bại.');
+                    setError(err instanceof Error ? err.message : 'Thao tÃ¡c tháº¥t báº¡i.');
                     setConfirmModal(null);
                   } finally {
                     setConfirmBusy(false);
@@ -573,7 +573,7 @@ export function StudioProjectModals({
                 className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-red-700 disabled:opacity-50"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                <span>{confirmBusy ? 'Đang xử lý...' : confirmModal.confirmLabel}</span>
+                <span>{confirmBusy ? 'Äang xá»­ lÃ½...' : confirmModal.confirmLabel}</span>
               </button>
             </div>
           </div>
@@ -585,7 +585,7 @@ export function StudioProjectModals({
           role="dialog"
           aria-modal="true"
           data-testid="custom-prompt-modal"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
         >
           <form
             onSubmit={async (e) => {
@@ -596,7 +596,7 @@ export function StudioProjectModals({
                 await promptModal.onConfirm(promptModal.value);
                 setPromptModal(null);
               } catch (err) {
-                setError(err instanceof Error ? err.message : 'Không thể lưu thay đổi.');
+                setError(err instanceof Error ? err.message : 'KhÃ´ng thá»ƒ lÆ°u thay Ä‘á»•i.');
                 setPromptModal(null);
               } finally {
                 setPromptBusy(false);
@@ -633,7 +633,7 @@ export function StudioProjectModals({
                 onClick={() => setPromptModal(null)}
                 className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Hủy
+                Há»§y
               </button>
               <button
                 type="submit"
@@ -641,7 +641,7 @@ export function StudioProjectModals({
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E3A8A] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#2563EB] disabled:opacity-50"
               >
                 <Check className="h-3.5 w-3.5" />
-                <span>{promptBusy ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
+                <span>{promptBusy ? 'Äang lÆ°u...' : 'LÆ°u thay Ä‘á»•i'}</span>
               </button>
             </div>
           </form>

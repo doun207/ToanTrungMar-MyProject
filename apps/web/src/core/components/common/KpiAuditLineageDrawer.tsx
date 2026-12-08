@@ -112,7 +112,7 @@ export function FunnelAnomalyGuardStrip() {
 
   return (
     <section
-      aria-label="Cảnh báo sớm phễu thu thập"
+      aria-label="Cáº£nh bÃ¡o sá»›m phá»…u thu tháº­p"
       className={`rounded-xl border px-3.5 py-2 text-xs transition-colors ${
         hasCritical
           ? 'border-rose-200/85 bg-rose-50/60 text-rose-950'
@@ -134,21 +134,21 @@ export function FunnelAnomalyGuardStrip() {
               onClick={() => setExpanded((prev) => !prev)}
               className="px-2 py-0.5 rounded-md bg-white/80 hover:bg-white border border-slate-200/80 text-[11px] font-semibold text-slate-700 transition"
             >
-              {expanded ? 'Thu gọn' : `+${anomalies.length - 1} cảnh báo`}
+              {expanded ? 'Thu gá»n' : `+${anomalies.length - 1} cáº£nh bÃ¡o`}
             </button>
           )}
           <Link
             href={primary.actionHref}
             className="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50/80 border border-slate-200/90 font-semibold text-[#1E3A8A] inline-flex items-center gap-1 text-[11px] transition"
           >
-            <span>Kiểm tra</span>
+            <span>Kiá»ƒm tra</span>
             <ArrowUpRight className="w-3 h-3" />
           </Link>
           <button
             type="button"
             onClick={handleDismiss}
-            aria-label="Ẩn cảnh báo này trong phiên làm việc"
-            title="Ẩn tạm trong phiên này"
+            aria-label="áº¨n cáº£nh bÃ¡o nÃ y trong phiÃªn lÃ m viá»‡c"
+            title="áº¨n táº¡m trong phiÃªn nÃ y"
             className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-white/70 transition"
           >
             <X className="w-3.5 h-3.5" />
@@ -171,7 +171,7 @@ export function FunnelAnomalyGuardStrip() {
                 href={a.actionHref}
                 className="shrink-0 font-semibold text-[#1E3A8A] hover:underline inline-flex items-center gap-0.5 text-[11px]"
               >
-                <span>Kiểm tra</span>
+                <span>Kiá»ƒm tra</span>
                 <ArrowUpRight className="w-3 h-3" />
               </Link>
             </div>
@@ -252,8 +252,8 @@ export function KpiAuditLineageDrawer({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Ngăn kéo đối chứng số liệu gốc"
-      className="fixed inset-0 z-[75] bg-slate-950/45 backdrop-blur-xs flex justify-end"
+      aria-label="NgÄƒn kÃ©o Ä‘á»‘i chá»©ng sá»‘ liá»‡u gá»‘c"
+      className="fixed inset-0 z-[75] bg-slate-950/45 flex justify-end"
       onClick={onClose}
     >
       <div
@@ -268,15 +268,15 @@ export function KpiAuditLineageDrawer({
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-display font-bold text-slate-900 text-sm sm:text-base">
-                  Đối chứng Gốc: {metricTitle || 'Chỉ số KPI'}
+                  Äá»‘i chá»©ng Gá»‘c: {metricTitle || 'Chá»‰ sá»‘ KPI'}
                 </h2>
                 <span className="px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-[#0F275C] font-bold">
-                  {totalMatched} hồ sơ khớp
+                  {totalMatched} há»“ sÆ¡ khá»›p
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                Truy vết minh bạch 100% đến từng mã hồ sơ TT-... tạo nên con số báo cáo
-                {campaignName ? ` · Chiến dịch: ${campaignName}` : ''}
+                Truy váº¿t minh báº¡ch 100% Ä‘áº¿n tá»«ng mÃ£ há»“ sÆ¡ TT-... táº¡o nÃªn con sá»‘ bÃ¡o cÃ¡o
+                {campaignName ? ` Â· Chiáº¿n dá»‹ch: ${campaignName}` : ''}
               </p>
             </div>
           </div>
@@ -293,7 +293,7 @@ export function KpiAuditLineageDrawer({
           <div className="px-5 py-2 bg-blue-50/70 border-b border-blue-100 text-[11px] text-[#0F275C] flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
             <span>
-              Đang hiển thị ở <strong>Chế độ bảo mật thông tin khách hàng</strong> cho vai trò {roleName} — đầy đủ mã hồ sơ &amp; nguồn đối chứng, tự động che SĐT/Email.
+              Äang hiá»ƒn thá»‹ á»Ÿ <strong>Cháº¿ Ä‘á»™ báº£o máº­t thÃ´ng tin khÃ¡ch hÃ ng</strong> cho vai trÃ² {roleName} â€” Ä‘áº§y Ä‘á»§ mÃ£ há»“ sÆ¡ &amp; nguá»“n Ä‘á»‘i chá»©ng, tá»± Ä‘á»™ng che SÄT/Email.
             </span>
           </div>
         )}
@@ -301,22 +301,22 @@ export function KpiAuditLineageDrawer({
         <div className="flex-1 overflow-y-auto p-4">
           {loading ? (
             <div className="py-12 text-center text-slate-500">
-              Đang truy vết danh sách hồ sơ đối chứng gốc...
+              Äang truy váº¿t danh sÃ¡ch há»“ sÆ¡ Ä‘á»‘i chá»©ng gá»‘c...
             </div>
           ) : records.length === 0 ? (
             <div className="py-12 text-center text-slate-500">
-              Không có bản ghi nào trong phạm vi bộ lọc và phân quyền hiện tại.
+              KhÃ´ng cÃ³ báº£n ghi nÃ o trong pháº¡m vi bá»™ lá»c vÃ  phÃ¢n quyá»n hiá»‡n táº¡i.
             </div>
           ) : (
             <div className="border border-slate-200 rounded-xl overflow-hidden">
               <table className="w-full text-left border-collapse text-xs">
                 <thead className="bg-slate-100 text-slate-700 sticky top-0">
                   <tr>
-                    <th className="py-2.5 px-3 font-bold">Mã Hồ sơ</th>
-                    <th className="py-2.5 px-3 font-bold">Đơn vị / Liên hệ</th>
-                    <th className="py-2.5 px-3 font-bold">Website &amp; Bằng chứng Nguồn</th>
-                    <th className="py-2.5 px-3 font-bold">Trạng thái &amp; Sales</th>
-                    <th className="py-2.5 px-3 font-bold text-right">Mở</th>
+                    <th className="py-2.5 px-3 font-bold">MÃ£ Há»“ sÆ¡</th>
+                    <th className="py-2.5 px-3 font-bold">ÄÆ¡n vá»‹ / LiÃªn há»‡</th>
+                    <th className="py-2.5 px-3 font-bold">Website &amp; Báº±ng chá»©ng Nguá»“n</th>
+                    <th className="py-2.5 px-3 font-bold">Tráº¡ng thÃ¡i &amp; Sales</th>
+                    <th className="py-2.5 px-3 font-bold text-right">Má»Ÿ</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">

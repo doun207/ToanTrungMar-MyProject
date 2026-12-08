@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { memo, useState } from 'react';
 import {
   AlertTriangle,
   Bell,
@@ -128,7 +128,7 @@ export interface LeadSummaryAndRemindersBarProps {
   onOpenPriceAlertDirectory: () => void;
 }
 
-export function LeadSummaryAndRemindersBar({
+export const LeadSummaryAndRemindersBar = memo(function LeadSummaryAndRemindersBar({
   user,
   canCreate,
   isReceivingLeads,
@@ -948,4 +948,4 @@ export function LeadSummaryAndRemindersBar({
       )}
     </>
   );
-}
+});

@@ -118,11 +118,10 @@ export function LeadClassificationDropdown({
     return out;
   }, [options, selectedList]);
 
-  const toggleValue = (opt: string) => {
+  const selectSingleValue = (opt: string) => {
     if (disabled) return;
-    const exists = selectedList.includes(opt);
-    const next = exists ? selectedList.filter((item) => item !== opt) : [...selectedList, opt];
-    onChange(next.join(', '));
+    onChange(opt);
+    setOpen(false);
   };
 
   const persistAdminOptions = async (nextOptions: string[]) => {
@@ -200,7 +199,7 @@ export function LeadClassificationDropdown({
         <div className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden">
           <div className="px-3 py-2 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold text-slate-700">
-              {manageMode ? 'Quản trị mục phân loại (Admin)' : `Chọn nhiều mục (${selectedList.length} đã chọn)`}
+              {manageMode ? 'Quản trị mục phân loại (Admin)' : 'Chọn 1 phân loại / nguồn dự án'}
             </span>
             {isAdmin && (
               <button
@@ -226,7 +225,7 @@ export function LeadClassificationDropdown({
                   <button
                     key={opt}
                     type="button"
-                    onClick={() => toggleValue(opt)}
+                    onClick={() => selectSingleValue(opt)}
                     className={`w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center justify-between gap-2 transition ${
                       checked
                         ? 'bg-blue-50/80 text-[#1E3A8A] font-semibold'
@@ -234,15 +233,7 @@ export function LeadClassificationDropdown({
                     }`}
                   >
                     <span className="truncate">{opt}</span>
-                    <span
-                      className={`w-4 h-4 rounded border grid place-items-center shrink-0 ${
-                        checked
-                          ? 'bg-[#1E3A8A] border-[#1E3A8A] text-white'
-                          : 'border-slate-300 bg-white'
-                      }`}
-                    >
-                      {checked && <Check className="w-3 h-3" />}
-                    </span>
+                    {checked && <Check className="w-3.5 h-3.5 text-[#1E3A8A] shrink-0" />}
                   </button>
                 );
               })}

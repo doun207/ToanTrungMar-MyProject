@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { memo, useMemo } from 'react';
 import Link from 'next/link';
 import {
   AlertCircle,
@@ -43,7 +43,7 @@ export interface DashboardWebsitesAndActivitySectionProps {
   unansweredQuotes: UnansweredQuoteItemDto[];
 }
 
-export function DashboardWebsitesAndActivitySection({
+export const DashboardWebsitesAndActivitySection = memo(function DashboardWebsitesAndActivitySection({
   isLoading,
   hasReport,
   websiteRows,
@@ -515,4 +515,4 @@ export function DashboardWebsitesAndActivitySection({
       </section>
     </div>
   );
-}
+});

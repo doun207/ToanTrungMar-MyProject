@@ -13,9 +13,11 @@ import {
   Eye,
   FileText,
   FolderPlus,
+  Globe,
   GripHorizontal,
   History,
   Layers,
+  Lock,
   MapPin,
   Maximize2,
   Minimize2,
@@ -40,6 +42,7 @@ import {
 import { apiRequest } from '@/core/http/client';
 import { VietnamAddressFields } from './VietnamAddressFields';
 import { LeadClassificationDropdown } from './LeadClassificationDropdown';
+import { LeadProductAccordionSelector } from './LeadProductAccordionSelector';
 import { formatCompactLeadCode } from './leads-helpers';
 
 interface ProductCheckboxGridProps {
@@ -444,6 +447,7 @@ interface ManualLeadModalProps {
   currentUserRole?: RoleCode;
   csrfToken?: string;
   previewMode?: boolean;
+  onOpenProductCatalogModal?: () => void;
   onCreatedSuccess: (
     leadCode: string,
     assignedMsg: string,
@@ -476,6 +480,7 @@ export function ManualLeadModal({
   currentUserRole,
   csrfToken,
   previewMode = false,
+  onOpenProductCatalogModal,
   onCreatedSuccess,
 }: ManualLeadModalProps) {
   const canEditSourceWebsite = ['MKT_STAFF', 'MKT_LEAD', 'ADS', 'ADMIN'].includes(
@@ -486,8 +491,7 @@ export function ManualLeadModal({
   // Uncontrolled form refs for zero-lag 60fps typing
   const formRef = useRef<HTMLFormElement | null>(null);
   const [selectedSource, setSelectedSource] = useState<string>('SĐT / Hotline');
-  const [websiteSelect, setWebsiteSelect] = useState<string>('');
-  const [customWebsiteInput, setCustomWebsiteInput] = useState<string>('');
+  const [sourceWebsite, setSourceWebsite] = useState<string>('');
   const [province, setProvince] = useState<string>('TP. Hồ Chí Minh');
   const [district, setDistrict] = useState<string>('');
   const [ward, setWard] = useState<string>('');
@@ -632,8 +636,7 @@ export function ManualLeadModal({
       setWard('');
       setInstallationAddress('');
       setSelectedSource('SĐT / Hotline');
-      setWebsiteSelect('');
-      setCustomWebsiteInput('');
+      setSourceWebsite('');
       setTickReassign(false);
       setReassignSalesId('');
       setReassignCustomReason('');
@@ -669,10 +672,10 @@ export function ManualLeadModal({
 
   const handleAddCustomItem = useCallback((item: string) => {
     setCustomServiceItems((prev) => (prev.includes(item) ? prev : [...prev, item]));
-    // Ensure KHAC product id is also included if user only added a custom item
+    // Chỉ tự gắn nhóm Khác khi người dùng chưa tick sản phẩm nào trong danh mục
     const khacProd = products.find((p) => p.category === 'KHAC');
     if (khacProd) {
-      setSelectedProductIds((prev) => (prev.includes(khacProd.id) ? prev : [...prev, khacProd.id]));
+      setSelectedProductIds((prev) => (prev.length === 0 ? [khacProd.id] : prev));
     }
   }, [products]);
 
@@ -764,15 +767,37 @@ export function ManualLeadModal({
       .trim() || undefined;
 
     const contactedAtRaw = String(fd.get('contactedAt') || '').trim();
-    const contactedAt = contactedAtRaw ? new Date(contactedAtRaw).toISOString() : undefined;
+    let contactedAt: string | undefined;
+    if (contactedAtRaw) {
+      // Hỗ trợ nhập tay DD/MM/YYYY HH:mm, DD/MM/YYYY, hoặc YYYY-MM-DD HH:mm
+      const vnMatch = contactedAtRaw.match(
+        /^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?(?:\s+(\d{1,2}):(\d{2}))?$/,
+      );
+      if (vnMatch) {
+        const day = Number(vnMatch[1]);
+        const month = Number(vnMatch[2]);
+        const nowYear = new Date().getFullYear();
+        const rawYear = vnMatch[3] ? Number(vnMatch[3]) : nowYear;
+        const year = rawYear < 100 ? 2000 + rawYear : rawYear;
+        const hour = vnMatch[4] !== undefined ? Number(vnMatch[4]) : 0;
+        const minute = vnMatch[5] !== undefined ? Number(vnMatch[5]) : 0;
+        const parsed = new Date(year, month - 1, day, hour, minute);
+        if (!Number.isNaN(parsed.getTime())) {
+          contactedAt = parsed.toISOString();
+        }
+      } else {
+        const parsed = new Date(contactedAtRaw);
+        if (!Number.isNaN(parsed.getTime())) {
+          contactedAt = parsed.toISOString();
+        }
+      }
+    }
 
     const matchedSource =
       UNIFIED_LEAD_SOURCES.find((s) => s.label === selectedSource) ?? UNIFIED_LEAD_SOURCES[0];
     const resolvedWebsite = !canEditSourceWebsite
       ? undefined
-      : websiteSelect === '__custom__'
-        ? customWebsiteInput.trim() || undefined
-        : websiteSelect.trim() || undefined;
+      : sourceWebsite.trim() || undefined;
     const resolvedSelfReportedSource = estimatedBasis.trim()
       ? `${matchedSource.label} · ${estimatedBasis.trim()}`
       : matchedSource.label;
@@ -926,8 +951,94 @@ export function ManualLeadModal({
           )}
 
           <div className="space-y-4">
-            {/* Thanh tùy chọn nhanh trên đầu form (không đánh số mục) */}
-            <div className="p-3.5 sm:p-4 rounded-xl border border-slate-200/80 bg-slate-50/70 space-y-3">
+            {/* KHỐI RIÊNG TEAM MKT — Đưa lên đầu form giống 100% Hồ sơ Lead đã tạo */}
+            {canEditSourceWebsite && (
+              <section
+                aria-label="Phân loại Website nguồn dành riêng Team MKT"
+                className="rounded-2xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/70 via-white to-blue-50/40 p-4 shadow-2xs space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-8 h-8 rounded-xl bg-indigo-600 text-white grid place-items-center shrink-0 shadow-2xs">
+                      <Globe className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-sm font-bold text-slate-900">
+                          Từ Website nào đổ về
+                        </h3>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-100/90 text-indigo-800 text-[11px] font-bold">
+                          <Lock className="w-3 h-3" />
+                          <span>Chỉ Team MKT thấy &amp; lưu lịch sử</span>
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Chọn nhanh website đổ về để thống kê cuối tháng · Sales không nhìn thấy mục này
+                      </p>
+                    </div>
+                  </div>
+
+                  {sourceWebsite.trim() ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span>Đang gắn: {sourceWebsite.trim()}</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+                      <span>Chưa gắn website</span>
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    'toantrung.com.vn',
+                    'bangled.vn',
+                    'manhinhled.net.vn',
+                    'bangdientu.com.vn',
+                  ].map((domain) => {
+                    const active = sourceWebsite.trim().toLowerCase() === domain;
+                    return (
+                      <button
+                        key={domain}
+                        type="button"
+                        onClick={() => setSourceWebsite(active ? '' : domain)}
+                        className={`h-8 px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition ${
+                          active
+                            ? 'bg-[#1E3A8A] border-[#1E3A8A] text-white shadow-2xs'
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-indigo-50 hover:border-indigo-300'
+                        }`}
+                      >
+                        {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                        <span>{domain}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div>
+                  <input
+                    id="manual-lead-website-input"
+                    type="text"
+                    list="manual-lead-website-presets"
+                    value={sourceWebsite}
+                    onChange={(e) => setSourceWebsite(e.target.value)}
+                    placeholder="Hoặc gõ tên miền website khác (VD: manhinhledquangcao.vn)..."
+                    className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-semibold text-slate-800 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:border-indigo-600"
+                  />
+                  <datalist id="manual-lead-website-presets">
+                    <option value="toantrung.com.vn" />
+                    <option value="bangled.vn" />
+                    <option value="manhinhled.net.vn" />
+                    <option value="bangdientu.com.vn" />
+                    <option value="facebook.com" />
+                  </datalist>
+                </div>
+              </section>
+            )}
+
+            {/* Tùy chọn bàn giao & đánh dấu nghi vấn — đặt ngay dưới khối MKT, trên Mục 1 */}
+            <div className="p-3.5 sm:p-4 rounded-xl border border-slate-200/80 bg-white space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2.5">
                 <div className="space-y-2.5">
                   <label className="inline-flex items-center gap-2.5 cursor-pointer select-none text-[13px] font-medium text-slate-800">
@@ -942,7 +1053,7 @@ export function ManualLeadModal({
                   </label>
 
                   {tickReassign && (
-                    <div className="space-y-3 pl-3 border-l-2 border-blue-200 bg-white/80 p-2.5 rounded-r-lg">
+                    <div className="space-y-3 pl-3 border-l-2 border-blue-200 bg-slate-50/70 p-2.5 rounded-r-lg">
                       <div>
                         <label
                           htmlFor="manual-lead-reassign-sales"
@@ -1014,7 +1125,7 @@ export function ManualLeadModal({
                   </label>
 
                   {tickSuspect && (
-                    <div className="pl-3 border-l-2 border-amber-300 bg-white/80 p-2.5 rounded-r-lg">
+                    <div className="pl-3 border-l-2 border-amber-300 bg-amber-50/40 p-2.5 rounded-r-lg">
                       <label
                         htmlFor="manual-lead-suspect-reason"
                         className="block text-[12px] font-medium text-slate-700 mb-1"
@@ -1028,7 +1139,7 @@ export function ManualLeadModal({
                         aria-invalid={Boolean(fieldErrors.suspectReason)}
                         onChange={(e) => setSuspectReason(e.target.value)}
                         placeholder="Nhập lý do nghi vấn..."
-                        className="w-full h-9 px-3 rounded-lg border border-amber-300 bg-amber-50/40 text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-amber-600"
+                        className="w-full h-9 px-3 rounded-lg border border-amber-300 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-amber-600"
                       />
                       {fieldErrors.suspectReason && (
                         <p className="mt-1 text-xs text-rose-700 font-medium">
@@ -1039,56 +1150,22 @@ export function ManualLeadModal({
                   )}
                 </div>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3 pt-2 border-t border-slate-200/70 items-end">
-                <div>
-                  <label
-                    htmlFor="manual-lead-contacted-at"
-                    className="block text-[12px] font-medium text-slate-600 mb-1"
-                  >
-                    Thời điểm khách liên hệ
-                  </label>
-                  <input
-                    id="manual-lead-contacted-at"
-                    name="contactedAt"
-                    type="datetime-local"
-                    defaultValue={new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
-                      .toISOString()
-                      .slice(0, 16)}
-                    className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="manual-lead-initial-note"
-                    className="block text-[12px] font-medium text-slate-600 mb-1"
-                  >
-                    Ghi chú tư vấn ban đầu
-                  </label>
-                  <input
-                    id="manual-lead-initial-note"
-                    name="initialNote"
-                    type="text"
-                    defaultValue=""
-                    placeholder="VD: Cần báo giá trong chiều nay..."
-                    className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-                  />
-                </div>
-              </div>
             </div>
 
-            {/* Nhóm 1: Khách hàng, nguồn & sản phẩm */}
-            <fieldset className="p-4 sm:p-5 rounded-xl border border-slate-200/90 bg-white space-y-4">
-              <legend className="px-1.5 text-sm font-bold text-slate-900">
-                1. Khách hàng, nguồn &amp; sản phẩm
-              </legend>
+            {/* 1. KHỐI TRÊN: Thông tin Khách hàng & Địa điểm Công trình — đồng bộ 1-1 với Hồ sơ Lead đã tạo */}
+            <div className="p-4 sm:p-5 rounded-xl border border-slate-200/90 bg-white space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <span className="font-bold text-slate-900 text-base">
+                  1. Thông tin Khách hàng &amp; Địa điểm Công trình
+                </span>
+                <span className="text-xs text-slate-400">Hồ sơ mới</span>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3.5">
                 <div>
                   <label
                     htmlFor="manual-lead-phone"
-                    className="block text-[13px] font-medium text-slate-700 mb-1.5"
+                    className="block text-[13px] font-medium text-slate-700 mb-1"
                   >
                     Số điện thoại (10 số) <span className="text-rose-600">*</span>
                   </label>
@@ -1131,7 +1208,7 @@ export function ManualLeadModal({
                 <div>
                   <label
                     htmlFor="manual-lead-contact-name"
-                    className="block text-[13px] font-medium text-slate-700 mb-1.5"
+                    className="block text-[13px] font-medium text-slate-700 mb-1"
                   >
                     Người liên hệ
                   </label>
@@ -1242,6 +1319,26 @@ export function ManualLeadModal({
 
                 <div>
                   <label
+                    htmlFor="manual-lead-project-name"
+                    className="block text-[13px] font-medium text-slate-700 mb-1"
+                  >
+                    Tên công trình / Dự án cụ thể
+                  </label>
+                  <input
+                    id="manual-lead-project-name"
+                    name="projectName"
+                    type="text"
+                    defaultValue=""
+                    placeholder="VD: Hội trường UBND Q.1, Showroom Toyota Thủ Đức..."
+                    className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm font-medium text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
+                  />
+                  <span className="block text-[11px] text-slate-400 mt-1">
+                    Tên công trình dùng kiểm tra trùng dự án; chủng loại SP tick chọn ở khối bên dưới.
+                  </span>
+                </div>
+
+                <div>
+                  <label
                     htmlFor="manual-lead-contact-channel"
                     className="block text-[13px] font-medium text-slate-700 mb-1"
                   >
@@ -1253,9 +1350,51 @@ export function ManualLeadModal({
                     onChange={(val) => {
                       setSelectedSource(val);
                       if (canEditSourceWebsite && val.includes('Website Toàn Trung')) {
-                        setWebsiteSelect((prev) => prev || 'toantrung.com.vn');
+                        setSourceWebsite((prev) => prev || 'toantrung.com.vn');
                       }
                     }}
+                  />
+                </div>
+
+                <VietnamAddressFields
+                  underlineStyle
+                  idPrefix="manual-addr"
+                  province={province}
+                  onProvinceChange={setProvince}
+                  district={district}
+                  onDistrictChange={setDistrict}
+                  ward={ward}
+                  onWardChange={setWard}
+                  installationAddress={installationAddress}
+                  onInstallationAddressChange={setInstallationAddress}
+                  installationAddressName="installationAddress"
+                />
+
+                <div>
+                  <label
+                    htmlFor="manual-lead-contacted-at"
+                    className="block text-[13px] font-medium text-slate-700 mb-1"
+                  >
+                    Thời điểm khách liên hệ{' '}
+                    <span className="text-[11px] font-normal text-slate-400">
+                      (nhập tay · chỉ hiện trong hồ sơ)
+                    </span>
+                  </label>
+                  <input
+                    id="manual-lead-contacted-at"
+                    name="contactedAt"
+                    type="text"
+                    defaultValue={(() => {
+                      const d = new Date();
+                      const dd = String(d.getDate()).padStart(2, '0');
+                      const mm = String(d.getMonth() + 1).padStart(2, '0');
+                      const yyyy = d.getFullYear();
+                      const hh = String(d.getHours()).padStart(2, '0');
+                      const min = String(d.getMinutes()).padStart(2, '0');
+                      return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+                    })()}
+                    placeholder="VD: 08/12/2026 09:30"
+                    className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                   />
                 </div>
 
@@ -1275,96 +1414,37 @@ export function ManualLeadModal({
                     className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                   />
                 </div>
+              </div>
+            </div>
 
-                <VietnamAddressFields
-                  underlineStyle
-                  idPrefix="manual-addr"
-                  province={province}
-                  onProvinceChange={setProvince}
-                  district={district}
-                  onDistrictChange={setDistrict}
-                  ward={ward}
-                  onWardChange={setWard}
-                  installationAddress={installationAddress}
-                  onInstallationAddressChange={setInstallationAddress}
-                  installationAddressName="installationAddress"
-                />
+            {/* 2. KHỐI DƯỚI: Sản phẩm quan tâm & Ghi chú — đồng bộ 1-1 với Hồ sơ Lead đã tạo */}
+            <div className="p-4 sm:p-5 rounded-xl border border-slate-200/90 bg-white space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-[#1E3A8A]" />
+                  <span className="font-bold text-slate-900 text-base">
+                    2. Sản phẩm quan tâm *
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {currentUserRole === 'ADMIN' && onOpenProductCatalogModal && (
+                    <button
+                      type="button"
+                      onClick={onOpenProductCatalogModal}
+                      className="px-2.5 py-1 rounded-md border border-blue-200 bg-white hover:bg-blue-50 text-[#1E3A8A] text-xs font-bold transition"
+                    >
+                      + Quản lý danh mục
+                    </button>
+                  )}
+                  <span className="px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-[#1E3A8A] text-xs font-bold">
+                    Đã chọn {selectedProductIds.length + customServiceItems.length} sản phẩm
+                  </span>
+                </div>
               </div>
 
-              {canEditSourceWebsite && (
-                <div className="space-y-2.5 pt-3 border-t border-slate-100">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label
-                      htmlFor="manual-lead-website-select"
-                      className="text-[13px] font-medium text-slate-700"
-                    >
-                      Từ website nào đổ về <span className="text-slate-400 font-normal">(Team MKT)</span>
-                    </label>
-                    <span className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded font-medium">
-                      Chỉ hiện cho MKT — dùng thống kê cuối tháng
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {[
-                      { v: '', l: 'Chưa gắn web' },
-                      { v: 'toantrung.com.vn', l: 'toantrung.com.vn' },
-                      { v: 'bangled.vn', l: 'bangled.vn' },
-                      { v: 'manhinhled.net.vn', l: 'manhinhled.net.vn' },
-                      { v: 'bangdientu.com.vn', l: 'bangdientu.com.vn' },
-                      { v: 'facebook.com', l: 'facebook.com' },
-                      { v: '__custom__', l: '+ Web khác...' },
-                    ].map((opt) => {
-                      const active = websiteSelect === opt.v;
-                      return (
-                        <button
-                          key={opt.l}
-                          type="button"
-                          onClick={() => setWebsiteSelect(opt.v)}
-                          className={`h-8 px-3 rounded-lg border text-xs font-semibold transition ${active
-                            ? 'bg-[#1E3A8A] border-[#1E3A8A] text-white'
-                            : 'bg-white border-slate-200 text-slate-700 hover:border-blue-300'
-                            }`}
-                        >
-                          {opt.l}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <select
-                    id="manual-lead-website-select"
-                    value={websiteSelect}
-                    onChange={(e) => setWebsiteSelect(e.target.value)}
-                    className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-                  >
-                    <option value="">Chưa gắn website</option>
-                    <option value="toantrung.com.vn">toantrung.com.vn</option>
-                    <option value="bangled.vn">bangled.vn</option>
-                    <option value="manhinhled.net.vn">manhinhled.net.vn</option>
-                    <option value="bangdientu.com.vn">bangdientu.com.vn</option>
-                    <option value="facebook.com">facebook.com / Fanpage</option>
-                    <option value="__custom__">Website khác...</option>
-                  </select>
-
-                  {websiteSelect === '__custom__' && (
-                    <input
-                      id="manual-lead-website-custom"
-                      type="text"
-                      value={customWebsiteInput}
-                      onChange={(e) => setCustomWebsiteInput(e.target.value)}
-                      placeholder="Nhập domain web (VD: manhinhledgiare.vn)..."
-                      className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
-                    />
-                  )}
-                </div>
-              )}
-
-              <div
-                className={`pt-3 border-t border-slate-100 ${fieldErrors.products ? 'rounded-xl ring-1 ring-rose-400 p-1' : ''
-                  }`}
-              >
-                <ProductCheckboxGrid
+              <div className={fieldErrors.products ? 'rounded-xl ring-1 ring-rose-400 p-1' : ''}>
+                <LeadProductAccordionSelector
+                  hideHeader
                   products={products}
                   selectedIds={selectedProductIds}
                   onToggleProduct={handleToggleProduct}
@@ -1379,7 +1459,43 @@ export function ManualLeadModal({
                   </p>
                 )}
               </div>
-            </fieldset>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-slate-100">
+                <div>
+                  <label
+                    htmlFor="manual-lead-custom-product-note"
+                    className="block text-[13px] font-medium text-slate-700 mb-1.5"
+                  >
+                    Ghi chú kích thước / cấu hình kỹ thuật
+                  </label>
+                  <input
+                    id="manual-lead-custom-product-note"
+                    name="customProductNote"
+                    type="text"
+                    defaultValue=""
+                    placeholder="VD: Kích thước 4m x 2.5m, lắp hội trường..."
+                    className="w-full h-10 px-3.5 rounded-lg border border-slate-200 text-slate-800 text-sm focus:outline-none focus:border-[#1E3A8A]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="manual-lead-initial-note"
+                    className="block text-[13px] font-medium text-slate-700 mb-1.5"
+                  >
+                    Ghi chú tư vấn
+                  </label>
+                  <input
+                    id="manual-lead-initial-note"
+                    name="initialNote"
+                    type="text"
+                    defaultValue=""
+                    placeholder="VD: Cần báo giá trong chiều nay..."
+                    className="w-full h-10 px-3.5 rounded-lg border border-slate-200 text-slate-800 text-sm focus:outline-none focus:border-[#1E3A8A]"
+                  />
+                </div>
+              </div>
+            </div>
+
           </div>
         </form>
 

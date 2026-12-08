@@ -71,7 +71,7 @@ export function LedSeoQualityScorerModal({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[75] bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-[75] bg-slate-950/50 flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
@@ -83,9 +83,9 @@ export function LedSeoQualityScorerModal({
             <Sparkles className="w-5 h-5 text-sky-300 shrink-0" />
             <div className="min-w-0">
               <h3 className="font-display font-bold text-sm sm:text-base truncate">
-                Kiểm định Kỹ thuật Bài viết SEO Ngành LED (B2B Scorer)
+                Kiá»ƒm Ä‘á»‹nh Ká»¹ thuáº­t BÃ i viáº¿t SEO NgÃ nh LED (B2B Scorer)
               </h3>
-              <p className="text-[11px] text-sky-100 truncate">{title || `Bài viết #${articleId}`}</p>
+              <p className="text-[11px] text-sky-100 truncate">{title || `BÃ i viáº¿t #${articleId}`}</p>
             </div>
           </div>
           <button
@@ -100,20 +100,20 @@ export function LedSeoQualityScorerModal({
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {loading ? (
             <div className="py-10 text-center text-slate-400">
-              Đang kiểm tra cấu trúc H1–H3 và độ phủ thông số kỹ thuật LED...
+              Äang kiá»ƒm tra cáº¥u trÃºc H1â€“H3 vÃ  Ä‘á»™ phá»§ thÃ´ng sá»‘ ká»¹ thuáº­t LED...
             </div>
           ) : score ? (
             <>
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-4">
                 <div>
                   <span className="text-[11px] font-bold uppercase text-slate-500">
-                    Xếp hạng chuyên môn B2B
+                    Xáº¿p háº¡ng chuyÃªn mÃ´n B2B
                   </span>
                   <div className="text-base font-extrabold text-[#0F275C] mt-0.5">
                     {score.gradeLabel}
                   </div>
                   <div className="text-[11px] text-slate-500 mt-0.5">
-                    {score.wordCount} từ · H1: {score.headingStats.h1} · H2: {score.headingStats.h2} · H3:{' '}
+                    {score.wordCount} tá»« Â· H1: {score.headingStats.h1} Â· H2: {score.headingStats.h2} Â· H3:{' '}
                     {score.headingStats.h3}
                   </div>
                 </div>
@@ -157,10 +157,10 @@ export function LedSeoQualityScorerModal({
               {score.missingSuggestedTerms.length > 0 && (
                 <div className="p-3.5 rounded-xl bg-amber-50/80 border border-amber-200 space-y-1">
                   <strong className="text-amber-950 block">
-                    Gợi ý bổ sung thông số kỹ thuật chuẩn Toàn Trung:
+                    Gá»£i Ã½ bá»• sung thÃ´ng sá»‘ ká»¹ thuáº­t chuáº©n ToÃ n Trung:
                   </strong>
                   <p className="text-amber-900">
-                    Nên đề cập thêm: <strong>{score.missingSuggestedTerms.join(', ')}</strong> để tăng độ tin cậy với kỹ sư / chủ đầu tư B2B.
+                    NÃªn Ä‘á» cáº­p thÃªm: <strong>{score.missingSuggestedTerms.join(', ')}</strong> Ä‘á»ƒ tÄƒng Ä‘á»™ tin cáº­y vá»›i ká»¹ sÆ° / chá»§ Ä‘áº§u tÆ° B2B.
                   </p>
                 </div>
               )}
@@ -168,32 +168,32 @@ export function LedSeoQualityScorerModal({
               <div className="p-3.5 rounded-xl bg-blue-50/60 border border-blue-200 space-y-1.5">
                 <strong className="text-[#0F275C] inline-flex items-center gap-1">
                   <Link2 className="w-3.5 h-3.5" />
-                  Gợi ý Liên kết Nội bộ Chuẩn SEO:
+                  Gá»£i Ã½ LiÃªn káº¿t Ná»™i bá»™ Chuáº©n SEO:
                 </strong>
                 {score.suggestedInternalLinks.map((lnk) => (
                   <div key={lnk.url} className="text-[11px] text-slate-700">
-                    • <strong>{lnk.anchorSuggestion}</strong> →{' '}
+                    â€¢ <strong>{lnk.anchorSuggestion}</strong> â†’{' '}
                     <code className="font-mono text-[#1E3A8A]">{lnk.url}</code>
                   </div>
                 ))}
               </div>
             </>
           ) : (
-            <div className="py-8 text-center text-slate-400">Không thể chấm điểm bài viết này.</div>
+            <div className="py-8 text-center text-slate-400">KhÃ´ng thá»ƒ cháº¥m Ä‘iá»ƒm bÃ i viáº¿t nÃ y.</div>
           )}
         </div>
 
         <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">
           <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
             <ShieldCheck className="w-3.5 h-3.5" />
-            Chấm điểm cục bộ 100% trên Local ($0, không gửi nội dung ra ngoài)
+            Cháº¥m Ä‘iá»ƒm cá»¥c bá»™ 100% trÃªn Local ($0, khÃ´ng gá»­i ná»™i dung ra ngoÃ i)
           </span>
           <button
             type="button"
             onClick={onClose}
             className="h-8 px-4 rounded-xl bg-[#0F275C] text-white font-bold"
           >
-            Đóng
+            ÄÃ³ng
           </button>
         </div>
       </div>

@@ -12,6 +12,7 @@ import {
 } from '@toantrung/contracts';
 import { VietnamAddressFields } from './VietnamAddressFields';
 import { LeadClassificationDropdown } from './LeadClassificationDropdown';
+import { LeadProductAccordionSelector } from './LeadProductAccordionSelector';
 import { LeadReturningHistoryCard } from './LeadReturningHistoryCard';
 import { isVerifiedFormSubmission, resolveLeadSourceBreakdown } from './lead-source-attribution';
 import type { FraudEvaluationResult } from './leads-helpers';
@@ -1054,6 +1055,46 @@ export function LeadDetailInfoTab({
                 installationAddress={editAddress}
                 onInstallationAddressChange={setEditAddress}
               />
+
+              <div>
+                <span className="block text-[13px] font-medium text-slate-700 mb-1">
+                  Thời điểm khách liên hệ{' '}
+                  <span className="text-[11px] font-normal text-slate-400">
+                    (nhập tay · chỉ hiện trong hồ sơ)
+                  </span>
+                </span>
+                <div className="h-9 flex items-center border-b border-slate-200 text-sm font-mono text-slate-800">
+                  {selectedLead.contactedAt
+                    ? new Date(selectedLead.contactedAt).toLocaleString('vi-VN', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : '—'}
+                </div>
+              </div>
+
+              <div>
+                <span className="block text-[13px] font-medium text-slate-700 mb-1">
+                  Ngày nhận hồ sơ{' '}
+                  <span className="text-[11px] font-normal text-slate-400">
+                    (realtime · không chỉnh sửa)
+                  </span>
+                </span>
+                <div className="h-9 flex items-center border-b border-slate-200 text-sm font-mono text-slate-600">
+                  {selectedLead.createdAt
+                    ? new Date(selectedLead.createdAt).toLocaleString('vi-VN', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : '—'}
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1082,263 +1123,28 @@ export function LeadDetailInfoTab({
               </div>
             </div>
 
-            {/* Thanh tìm kiếm sản phẩm + Các thẻ sản phẩm đã chọn */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="relative w-full sm:w-80 shrink-0">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={editProductSearch}
-                  onChange={(e) => setEditProductSearch(e.target.value)}
-                  placeholder="Tìm sản phẩm (ví dụ: Màn hình LED, Bảng điện tử...)"
-                  className="w-full h-8 pl-8 pr-7 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-                />
-                {editProductSearch && (
-                  <button
-                    type="button"
-                    onClick={() => setEditProductSearch('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs font-bold"
-                  >
-                    ×
-                  </button>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                {products
-                  .filter((p) => editProductIds.includes(p.id))
-                  .map((sel) => (
-                    <span
-                      key={sel.id}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-[#1E3A8A] text-xs font-semibold"
-                    >
-                      <span>
-                        {sel.productName
-                          .replace(/^Khác\s*\(([^)]+)\)$/i, '$1 khác')
-                          .replace(/\s*\([^)]*\)/g, '')
-                          .trim()}
-                      </span>
-                      {editProductIds.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setEditProductIds((prev) => prev.filter((id) => id !== sel.id))
-                          }
-                          className="hover:text-rose-600 ml-0.5 font-bold"
-                          title="Bỏ chọn sản phẩm này"
-                        >
-                          ×
-                        </button>
-                      )}
-                    </span>
-                  ))}
-                {editCustomServiceItems.map((item) => (
-                  <span
-                    key={item}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold"
-                  >
-                    <span>{item}</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setEditCustomServiceItems((prev) => prev.filter((x) => x !== item))
-                      }
-                      className="hover:text-rose-600 ml-0.5 font-bold"
-                      title="Xóa mục này"
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            {/* Bố cục 2 cột: Cột trái chọn nhóm -> Cột phải sổ sản phẩm của nhóm */}
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start pt-1">
-              {(() => {
-                const getGroupKey = (p: ProductCatalogDto): string => {
-                  if (p.categoryGroup && p.categoryGroup.trim()) return p.categoryGroup.trim();
-                  if (p.category === 'MAN_HINH_LED') return 'led_screen';
-                  if (p.category === 'BANG_DIEN_TU') return 'electronic_board';
-                  return 'other';
-                };
-                const defaultLabels: Record<string, string> = {
-                  led_screen: 'Màn hình LED',
-                  electronic_board: 'Bảng điện tử & Hiển thị số',
-                  other: 'Dịch vụ / Nhu cầu khác',
-                };
-                const groupMap = new Map<
-                  string,
-                  { groupKey: string; title: string; count: number; selectedCount: number }
-                >();
-                const coreOrder = ['led_screen', 'electronic_board', 'other'];
-                for (const k of coreOrder) {
-                  groupMap.set(k, {
-                    groupKey: k,
-                    title: defaultLabels[k] || k,
-                    count: 0,
-                    selectedCount: 0,
-                  });
-                }
-                for (const p of products) {
-                  const k = getGroupKey(p);
-                  const entry = groupMap.get(k) || {
-                    groupKey: k,
-                    title: p.categoryGroupLabel || defaultLabels[k] || k,
-                    count: 0,
-                    selectedCount: 0,
-                  };
-                  if (p.categoryGroupLabel && p.categoryGroupLabel.trim()) {
-                    entry.title = p.categoryGroupLabel.trim();
-                  }
-                  entry.count += 1;
-                  if (editProductIds.includes(p.id)) entry.selectedCount += 1;
-                  groupMap.set(k, entry);
-                }
-                const groupList = Array.from(groupMap.values()).filter(
-                  (g) => g.count > 0 || coreOrder.includes(g.groupKey),
-                );
-
-                const filteredProducts = products.filter((p) => {
-                  const q = editProductSearch.trim().toLowerCase();
-                  if (q) {
-                    return p.productName.toLowerCase().includes(q);
-                  }
-                  return getGroupKey(p) === editActiveProductGroup;
-                });
-
-                const addCustomService = () => {
-                  const trimmed = editCustomServiceDraft.trim();
-                  if (!trimmed) return;
-                  setEditCustomServiceItems((prev) =>
-                    prev.includes(trimmed) ? prev : [...prev, trimmed],
-                  );
-                  const khacProd = products.find((p) => p.category === 'KHAC');
-                  if (khacProd) {
-                    setEditProductIds((prev) =>
-                      prev.includes(khacProd.id) ? prev : [...prev, khacProd.id],
-                    );
-                  }
-                  setEditCustomServiceDraft('');
-                };
-
-                return (
-                  <>
-                    <div className="sm:col-span-4 flex flex-col gap-1">
-                      {groupList.map((cat) => {
-                        const isActive =
-                          !editProductSearch.trim() && editActiveProductGroup === cat.groupKey;
-                        return (
-                          <button
-                            key={cat.groupKey}
-                            type="button"
-                            onClick={() => {
-                              setEditProductSearch('');
-                              setEditActiveProductGroup(cat.groupKey);
-                            }}
-                            className={`w-full text-left px-3 py-2 rounded-lg text-xs transition flex items-center justify-between gap-1.5 ${
-                              isActive
-                                ? 'bg-blue-50/90 text-[#1E3A8A] font-bold border-l-4 border-l-[#2563EB]'
-                                : 'text-slate-700 hover:bg-slate-50 font-medium'
-                            }`}
-                          >
-                            <span className="truncate">{cat.title}</span>
-                            <span className="inline-flex items-center gap-1 shrink-0">
-                              {cat.selectedCount > 0 && (
-                                <span className="px-1.5 py-0.5 rounded-full bg-[#2563EB] text-white text-[10px] font-bold leading-none">
-                                  {cat.selectedCount}
-                                </span>
-                              )}
-                              <span className="text-[11px] text-slate-400">({cat.count})</span>
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="sm:col-span-8 p-3 rounded-xl border border-slate-200/90 bg-slate-50/40 space-y-2.5">
-                      <div className="text-[11px] text-slate-500">
-                        Tick chọn nhiều sản phẩm cùng lúc (trong cùng nhóm hoặc khác nhóm).
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                        {filteredProducts.length === 0 ? (
-                          <div className="col-span-full p-5 rounded-xl border border-dashed border-slate-300 bg-white text-center space-y-2.5">
-                            <p className="text-sm font-medium text-slate-600">
-                              Không tìm thấy sản phẩm nào khớp với từ khóa &ldquo;{editProductSearch.trim()}&rdquo;.
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => setEditProductSearch('')}
-                              className="h-8 px-3.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[#1E3A8A] text-xs font-bold transition"
-                            >
-                              Xóa từ khóa tìm kiếm
-                            </button>
-                          </div>
-                        ) : (
-                          filteredProducts.map((p) => {
-                            const checked = editProductIds.includes(p.id);
-                            const cleanName = p.productName
-                              .replace(/^Khác\s*\(([^)]+)\)$/i, '$1 khác')
-                              .replace(/\s*\([^)]*\)/g, '')
-                              .trim();
-                            return (
-                              <label
-                                key={p.id}
-                                className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-[13px] leading-snug cursor-pointer select-none transition ${
-                                  checked
-                                    ? 'bg-blue-50/80 border-blue-300 text-[#1E3A8A] font-semibold'
-                                    : 'bg-white border-slate-200/80 text-slate-700 hover:border-slate-300'
-                                }`}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={() => {
-                                    setEditProductIds((prev) =>
-                                      prev.includes(p.id)
-                                        ? prev.length > 1 || editCustomServiceItems.length > 0
-                                          ? prev.filter((id) => id !== p.id)
-                                          : prev
-                                        : [...prev, p.id],
-                                    );
-                                  }}
-                                  className="w-4 h-4 accent-[#2563EB] rounded cursor-pointer shrink-0"
-                                />
-                                <span className="break-words">{cleanName}</span>
-                              </label>
-                            );
-                          })
-                        )}
-                      </div>
-
-                      <div className="pt-2 border-t border-slate-200/80 flex gap-2">
-                        <input
-                          type="text"
-                          value={editCustomServiceDraft}
-                          onChange={(e) => setEditCustomServiceDraft(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                              addCustomService();
-                            }
-                          }}
-                          placeholder="Bổ sung sản phẩm / quy cách chưa có trong danh mục..."
-                          className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-amber-300 bg-white text-sm text-slate-800 focus:border-[#1E3A8A] outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={addCustomService}
-                          className="h-9 px-3.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0 transition"
-                        >
-                          <span>+ Bổ sung</span>
-                        </button>
-                      </div>
-                    </div>
-                  </>
-                );
-              })()}
-            </div>
+            {/* Bộ chọn 33 sản phẩm dạng bấm sổ xuống theo 3 nhóm — đồng bộ 100% với Tạo Hồ sơ Lead */}
+            <LeadProductAccordionSelector
+              hideHeader
+              products={products}
+              selectedIds={editProductIds}
+              onToggleProduct={(id) =>
+                setEditProductIds((prev) =>
+                  prev.includes(id)
+                    ? prev.length > 1 || editCustomServiceItems.length > 0
+                      ? prev.filter((x) => x !== id)
+                      : prev
+                    : [...prev, id],
+                )
+              }
+              customItems={editCustomServiceItems}
+              onAddCustomItem={(item) =>
+                setEditCustomServiceItems((prev) => (prev.includes(item) ? prev : [...prev, item]))
+              }
+              onRemoveCustomItem={(item) =>
+                setEditCustomServiceItems((prev) => prev.filter((x) => x !== item))
+              }
+            />
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-slate-100">
               <div>

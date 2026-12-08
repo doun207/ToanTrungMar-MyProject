@@ -91,11 +91,11 @@ export function LedTechnicalSpecSheetModal({
 
   useEffect(() => {
     if (!open) return;
-    setProjectTitle(lead?.projectName || 'Hệ thống Màn hình LED Trình chiếu Trung tâm');
+    setProjectTitle(lead?.projectName || 'Há»‡ thá»‘ng MÃ n hÃ¬nh LED TrÃ¬nh chiáº¿u Trung tÃ¢m');
     setCustomerOrg(
       lead && !lead.isAnonymized
-        ? lead.companyName || lead.contactName || 'Quý Khách hàng Doanh nghiệp'
-        : 'Khách hàng Doanh nghiệp Toàn Trung',
+        ? lead.companyName || lead.contactName || 'QuÃ½ KhÃ¡ch hÃ ng Doanh nghiá»‡p'
+        : 'KhÃ¡ch hÃ ng Doanh nghiá»‡p ToÃ n Trung',
     );
     setToastMsg(null);
   }, [open, lead]);
@@ -195,7 +195,7 @@ export function LedTechnicalSpecSheetModal({
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
-        setToastMsg(`Đã tải xuống Phiếu Đề xuất Kỹ thuật Word (${res.specCode}).`);
+        setToastMsg(`ÄÃ£ táº£i xuá»‘ng Phiáº¿u Äá» xuáº¥t Ká»¹ thuáº­t Word (${res.specCode}).`);
       }
     } finally {
       setExportingDoc(false);
@@ -223,7 +223,7 @@ export function LedTechnicalSpecSheetModal({
           screenStyle,
         },
       });
-      const msg = `Đã lưu cấu hình kỹ thuật ${res.specCode} vào lịch sử hồ sơ ${lead.leadCode}.`;
+      const msg = `ÄÃ£ lÆ°u cáº¥u hÃ¬nh ká»¹ thuáº­t ${res.specCode} vÃ o lá»‹ch sá»­ há»“ sÆ¡ ${lead.leadCode}.`;
       setToastMsg(msg);
       onSavedToLead?.(msg);
     } finally {
@@ -234,7 +234,7 @@ export function LedTechnicalSpecSheetModal({
   const ev = specData?.evaluation;
 
   return (
-    <div className="fixed inset-0 z-[70] bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-[70] bg-slate-950/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
       <div className="bg-white w-full max-w-5xl max-h-[92vh] rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden text-xs sm:text-sm">
         {/* Header */}
         <div className="px-5 py-4 bg-gradient-to-r from-[#0B1D48] to-[#1E3A8A] text-white flex items-center justify-between gap-3 shrink-0">
@@ -245,7 +245,7 @@ export function LedTechnicalSpecSheetModal({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="font-display font-bold text-base sm:text-lg">
-                  Phiếu Đề Xuất Cấu Hình Kỹ Thuật Màn Hình LED B2B
+                  Phiáº¿u Äá» Xuáº¥t Cáº¥u HÃ¬nh Ká»¹ Thuáº­t MÃ n HÃ¬nh LED B2B
                 </h2>
                 {specData?.specCode && (
                   <span className="px-2 py-0.5 rounded-md bg-white/15 font-mono text-[11px] font-bold">
@@ -254,7 +254,7 @@ export function LedTechnicalSpecSheetModal({
                 )}
               </div>
               <p className="text-xs text-sky-100/90 mt-0.5">
-                Chuẩn hóa thông số Cabinet, Pixel Pitch, Độ phân giải &amp; Nguồn điện (Không chứa đơn giá thương mại theo chuẩn BA)
+                Chuáº©n hÃ³a thÃ´ng sá»‘ Cabinet, Pixel Pitch, Äá»™ phÃ¢n giáº£i &amp; Nguá»“n Ä‘iá»‡n (KhÃ´ng chá»©a Ä‘Æ¡n giÃ¡ thÆ°Æ¡ng máº¡i theo chuáº©n BA)
               </p>
             </div>
           </div>
@@ -273,7 +273,7 @@ export function LedTechnicalSpecSheetModal({
             <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center justify-between">
               <span>{toastMsg}</span>
               <button type="button" onClick={() => setToastMsg(null)} className="font-bold">
-                ×
+                Ã—
               </button>
             </div>
           )}
@@ -282,13 +282,13 @@ export function LedTechnicalSpecSheetModal({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div className="lg:col-span-5 rounded-2xl bg-white border border-slate-200 p-4 space-y-3 shadow-2xs">
               <div className="font-bold text-slate-900 text-sm border-b border-slate-100 pb-2">
-                1. Thông số Khảo sát Mặt bằng
+                1. ThÃ´ng sá»‘ Kháº£o sÃ¡t Máº·t báº±ng
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Chiều ngang (m)
+                    Chiá»u ngang (m)
                   </label>
                   <input
                     type="number"
@@ -301,7 +301,7 @@ export function LedTechnicalSpecSheetModal({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Chiều cao (m)
+                    Chiá»u cao (m)
                   </label>
                   <input
                     type="number"
@@ -317,7 +317,7 @@ export function LedTechnicalSpecSheetModal({
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Môi trường lắp đặt
+                    MÃ´i trÆ°á»ng láº¯p Ä‘áº·t
                   </label>
                   <select
                     value={environment}
@@ -328,14 +328,14 @@ export function LedTechnicalSpecSheetModal({
                     }}
                     className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
                   >
-                    <option value="indoor">Trong nhà (Indoor)</option>
-                    <option value="outdoor">Ngoài trời (Outdoor IP65)</option>
-                    <option value="semi_outdoor">Bán ngoài trời</option>
+                    <option value="indoor">Trong nhÃ  (Indoor)</option>
+                    <option value="outdoor">NgoÃ i trá»i (Outdoor IP65)</option>
+                    <option value="semi_outdoor">BÃ¡n ngoÃ i trá»i</option>
                   </select>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Tầm nhìn gần nhất (m)
+                    Táº§m nhÃ¬n gáº§n nháº¥t (m)
                   </label>
                   <input
                     type="number"
@@ -351,7 +351,7 @@ export function LedTechnicalSpecSheetModal({
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Dòng Pixel Pitch
+                    DÃ²ng Pixel Pitch
                   </label>
                   <select
                     value={pixelPitch}
@@ -359,7 +359,7 @@ export function LedTechnicalSpecSheetModal({
                     className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
                   >
                     <option value="AUTO">
-                      ✨ Tự động tối ưu ({specData?.recommendedPitch || 'P2.5'})
+                      âœ¨ Tá»± Ä‘á»™ng tá»‘i Æ°u ({specData?.recommendedPitch || 'P2.5'})
                     </option>
                     {['P1.25', 'P1.53', 'P1.86', 'P2.0', 'P2.5', 'P3.076', 'P4.0', 'P5.0', 'P8.0', 'P10.0'].map(
                       (p) => (
@@ -372,19 +372,19 @@ export function LedTechnicalSpecSheetModal({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Chuẩn Cabinet / Khung
+                    Chuáº©n Cabinet / Khung
                   </label>
                   <select
                     value={cabinetModelCode}
                     onChange={(e) => setCabinetModelCode(e.target.value)}
                     className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
                   >
-                    <option value="AUTO">✨ Tự động chuẩn hãng</option>
-                    <option value="CAB_640_480">Cabinet 640×480mm (Indoor 4:3)</option>
-                    <option value="CAB_600_3375">Cabinet 600×337.5mm (UHD 16:9)</option>
-                    <option value="CAB_960_960">Cabinet 960×960mm (Outdoor IP65)</option>
-                    <option value="CAB_500_500">Cabinet 500×500mm (Sự kiện)</option>
-                    <option value="MODULE_320_160_FRAME">Khung sắt ghép Module 320×160mm</option>
+                    <option value="AUTO">âœ¨ Tá»± Ä‘á»™ng chuáº©n hÃ£ng</option>
+                    <option value="CAB_640_480">Cabinet 640Ã—480mm (Indoor 4:3)</option>
+                    <option value="CAB_600_3375">Cabinet 600Ã—337.5mm (UHD 16:9)</option>
+                    <option value="CAB_960_960">Cabinet 960Ã—960mm (Outdoor IP65)</option>
+                    <option value="CAB_500_500">Cabinet 500Ã—500mm (Sá»± kiá»‡n)</option>
+                    <option value="MODULE_320_160_FRAME">Khung sáº¯t ghÃ©p Module 320Ã—160mm</option>
                   </select>
                 </div>
               </div>
@@ -392,21 +392,21 @@ export function LedTechnicalSpecSheetModal({
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Kiểu mặt phẳng
+                    Kiá»ƒu máº·t pháº³ng
                   </label>
                   <select
                     value={screenStyle}
                     onChange={(e) => setScreenStyle(e.target.value as typeof screenStyle)}
                     className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
                   >
-                    <option value="flat">Phẳng tiêu chuẩn</option>
-                    <option value="curved">Vách cong (Curved)</option>
-                    <option value="corner_90">Vuông góc 90° (3D)</option>
+                    <option value="flat">Pháº³ng tiÃªu chuáº©n</option>
+                    <option value="curved">VÃ¡ch cong (Curved)</option>
+                    <option value="corner_90">VuÃ´ng gÃ³c 90Â° (3D)</option>
                   </select>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Hạng mục dự án
+                    Háº¡ng má»¥c dá»± Ã¡n
                   </label>
                   <input
                     type="text"
@@ -422,19 +422,19 @@ export function LedTechnicalSpecSheetModal({
             <div className="lg:col-span-7 rounded-2xl bg-white border border-slate-200 p-4 space-y-3 shadow-2xs">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                 <span className="font-bold text-slate-900 text-sm">
-                  2. Kết quả Tính toán Kỹ thuật Chính xác
+                  2. Káº¿t quáº£ TÃ­nh toÃ¡n Ká»¹ thuáº­t ChÃ­nh xÃ¡c
                 </span>
                 {loading ? (
-                  <span className="text-xs text-slate-400">Đang tính toán...</span>
+                  <span className="text-xs text-slate-400">Äang tÃ­nh toÃ¡n...</span>
                 ) : ev?.feasibilityStatus === 'exact_match' ? (
                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold inline-flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    Khớp chẵn 100% Cabinet
+                    Khá»›p cháºµn 100% Cabinet
                   </span>
                 ) : (
                   <span className="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold inline-flex items-center gap-1">
                     <AlertTriangle className="w-3.5 h-3.5" />
-                    Có gợi ý chỉnh chẵn Cabinet
+                    CÃ³ gá»£i Ã½ chá»‰nh cháºµn Cabinet
                   </span>
                 )}
               </div>
@@ -442,23 +442,23 @@ export function LedTechnicalSpecSheetModal({
               {specData && ev && (
                 <>
                   <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-200 text-xs text-slate-800">
-                    <strong className="text-[#0F275C]">Tư vấn dòng {ev.pixelPitch}:</strong>{' '}
+                    <strong className="text-[#0F275C]">TÆ° váº¥n dÃ²ng {ev.pixelPitch}:</strong>{' '}
                     {specData.pitchReason}
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-                      <div className="text-[11px] text-slate-500">Phương án ghép</div>
+                      <div className="text-[11px] text-slate-500">PhÆ°Æ¡ng Ã¡n ghÃ©p</div>
                       <div className="text-sm font-extrabold text-[#0F275C] mt-0.5 tabular-nums">
-                        {ev.cabinetCols} × {ev.cabinetRows} = {ev.cabinetCount} bộ
+                        {ev.cabinetCols} Ã— {ev.cabinetRows} = {ev.cabinetCount} bá»™
                       </div>
-                      <div className="text-[10.5px] text-slate-500">{ev.moduleCount} tấm module</div>
+                      <div className="text-[10.5px] text-slate-500">{ev.moduleCount} táº¥m module</div>
                     </div>
 
                     <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-                      <div className="text-[11px] text-slate-500">Độ phân giải thực</div>
+                      <div className="text-[11px] text-slate-500">Äá»™ phÃ¢n giáº£i thá»±c</div>
                       <div className="text-sm font-extrabold text-slate-900 mt-0.5 tabular-nums">
-                        {ev.theoreticalResolutionWidthPx} × {ev.theoreticalResolutionHeightPx}
+                        {ev.theoreticalResolutionWidthPx} Ã— {ev.theoreticalResolutionHeightPx}
                       </div>
                       <div className="text-[10.5px] text-emerald-700 font-semibold truncate">
                         {specData.hdComparisonLabel}
@@ -466,18 +466,18 @@ export function LedTechnicalSpecSheetModal({
                     </div>
 
                     <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-                      <div className="text-[11px] text-slate-500">Công suất nguồn</div>
+                      <div className="text-[11px] text-slate-500">CÃ´ng suáº¥t nguá»“n</div>
                       <div className="text-sm font-extrabold text-slate-900 mt-0.5 tabular-nums inline-flex items-center gap-1">
                         <Zap className="w-3.5 h-3.5 text-amber-500" />
                         {specData.avgKw} / {specData.maxKw} kW
                       </div>
-                      <div className="text-[10.5px] text-slate-500">TB / Cực đại</div>
+                      <div className="text-[10.5px] text-slate-500">TB / Cá»±c Ä‘áº¡i</div>
                     </div>
 
                     <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-                      <div className="text-[11px] text-slate-500">Diện tích &amp; Tải trọng</div>
+                      <div className="text-[11px] text-slate-500">Diá»‡n tÃ­ch &amp; Táº£i trá»ng</div>
                       <div className="text-sm font-extrabold text-slate-900 mt-0.5 tabular-nums">
-                        {ev.areaM2} m² · ~{ev.estimatedWeightKg} kg
+                        {ev.areaM2} mÂ² Â· ~{ev.estimatedWeightKg} kg
                       </div>
                       <div className="text-[10.5px] text-slate-500 truncate">{specData.breakerNote}</div>
                     </div>
@@ -486,7 +486,7 @@ export function LedTechnicalSpecSheetModal({
                   {ev.warnings.length > 0 && (
                     <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200 space-y-1 text-xs text-amber-950">
                       {ev.warnings.map((w, idx) => (
-                        <div key={idx}>• {w}</div>
+                        <div key={idx}>â€¢ {w}</div>
                       ))}
                     </div>
                   )}
@@ -496,10 +496,10 @@ export function LedTechnicalSpecSheetModal({
                     <table className="w-full text-xs border-collapse">
                       <thead className="bg-slate-100 text-slate-700">
                         <tr>
-                          <th className="py-2 px-3 text-left font-bold">Vật tư kỹ thuật đồng bộ</th>
+                          <th className="py-2 px-3 text-left font-bold">Váº­t tÆ° ká»¹ thuáº­t Ä‘á»“ng bá»™</th>
                           <th className="py-2 px-2.5 text-right font-bold">SL</th>
-                          <th className="py-2 px-2.5 text-left font-bold">ĐVT</th>
-                          <th className="py-2 px-3 text-left font-bold">Ghi chú tiêu chuẩn</th>
+                          <th className="py-2 px-2.5 text-left font-bold">ÄVT</th>
+                          <th className="py-2 px-3 text-left font-bold">Ghi chÃº tiÃªu chuáº©n</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -509,7 +509,7 @@ export function LedTechnicalSpecSheetModal({
                               {item.itemName}
                             </td>
                             <td className="py-2 px-2.5 text-right font-extrabold text-[#0F275C] tabular-nums">
-                              {item.quantity ?? '—'}
+                              {item.quantity ?? 'â€”'}
                             </td>
                             <td className="py-2 px-2.5 text-slate-500">{item.unit}</td>
                             <td className="py-2 px-3 text-slate-600 text-[11px]">{item.notes}</td>
@@ -535,7 +535,7 @@ export function LedTechnicalSpecSheetModal({
                 className="h-9 px-3.5 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-bold inline-flex items-center gap-1.5 transition"
               >
                 <Save className="w-3.5 h-3.5" />
-                <span>{savingLead ? 'Đang lưu...' : `Gắn vào hồ sơ ${lead.leadCode}`}</span>
+                <span>{savingLead ? 'Äang lÆ°u...' : `Gáº¯n vÃ o há»“ sÆ¡ ${lead.leadCode}`}</span>
               </button>
             )}
 
@@ -552,7 +552,7 @@ export function LedTechnicalSpecSheetModal({
                 className="h-9 px-3.5 rounded-xl border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-900 text-xs font-bold inline-flex items-center gap-1.5 transition"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Đẩy thông số sang Thiết kế Phối cảnh M05</span>
+                <span>Äáº©y thÃ´ng sá»‘ sang Thiáº¿t káº¿ Phá»‘i cáº£nh M05</span>
               </button>
             )}
           </div>
@@ -565,7 +565,7 @@ export function LedTechnicalSpecSheetModal({
               className="h-9 px-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 transition"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>In / Xuất PDF chuẩn A4</span>
+              <span>In / Xuáº¥t PDF chuáº©n A4</span>
             </button>
             <button
               type="button"
@@ -575,7 +575,7 @@ export function LedTechnicalSpecSheetModal({
             >
               <FileText className="w-3.5 h-3.5" />
               <Download className="w-3.5 h-3.5" />
-              <span>Xuất Phiếu Kỹ Thuật Word (.doc)</span>
+              <span>Xuáº¥t Phiáº¿u Ká»¹ Thuáº­t Word (.doc)</span>
             </button>
           </div>
         </div>

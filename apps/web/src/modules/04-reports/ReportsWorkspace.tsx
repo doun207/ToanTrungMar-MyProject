@@ -216,11 +216,11 @@ export function ReportsWorkspace() {
   const [activeTab, setActiveTab] = useState<ReconcileTabKey>(() => {
     if (typeof window !== 'undefined') {
       const t = new URLSearchParams(window.location.search).get('tab');
-      if (t === 'channel' || t === 'campaign') return t;
+      if (t === 'website' || t === 'channel' || t === 'campaign') return t;
       const saved = loadRouteState<{ activeTab?: ReconcileTabKey }>('reports');
-      if (saved?.activeTab === 'channel' || saved?.activeTab === 'campaign') return saved.activeTab;
+      if (saved?.activeTab === 'website' || saved?.activeTab === 'channel' || saved?.activeTab === 'campaign') return saved.activeTab;
     }
-    return 'channel';
+    return 'website';
   });
   const [sortCol, setSortCol] = useState<string>(
     () => loadRouteState<{ sortCol?: string }>('reports')?.sortCol || 'valid',
@@ -478,15 +478,20 @@ export function ReportsWorkspace() {
       void loadReports({ forceFresh: false, silent: Boolean(cached), signal: controller.signal });
     }
 
+    let syncTimer: number | null = null;
     const unsubscribe = subscribeDataSync(
       ['reports', 'leads', 'tracking', 'ads', 'seo_articles', 'seo_reports', 'design', 'websites', 'auth'],
       () => {
-        void loadReports({ forceFresh: true, silent: true });
+        if (syncTimer) window.clearTimeout(syncTimer);
+        syncTimer = window.setTimeout(() => {
+          void loadReports({ forceFresh: true, silent: true });
+        }, 900);
       },
     );
 
     return () => {
       controller.abort();
+      if (syncTimer) window.clearTimeout(syncTimer);
       unsubscribe();
     };
   }, [hydrated, queryUrl, scope.preset, scope.from, scope.to, loadReports]);
@@ -1616,16 +1621,18 @@ export function ReportsWorkspace() {
         onClose={() => setBriefModalOpen(false)}
       />
 
-      <KpiAuditLineageDrawer
-        open={Boolean(auditLineageMetric)}
-        onClose={() => setAuditLineageMetric(null)}
-        metric={auditLineageMetric}
-        websiteId={scope.websiteId || 'all'}
-        fromDate={data?.scope.startDate}
-        toDate={data?.scope.endDate}
-      />
+      {auditLineageMetric && (
+        <KpiAuditLineageDrawer
+          open={Boolean(auditLineageMetric)}
+          onClose={() => setAuditLineageMetric(null)}
+          metric={auditLineageMetric}
+          websiteId={scope.websiteId || 'all'}
+          fromDate={data?.scope.startDate}
+          toDate={data?.scope.endDate}
+        />
+      )}
 
-      {canExport && (
+      {canExport && importModalOpen && (
         <ReportExcelImportModal
           open={importModalOpen}
           onClose={() => setImportModalOpen(false)}

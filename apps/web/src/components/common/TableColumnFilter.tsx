@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Filter, Search, X } from 'lucide-react';
+
+const VI_COLLATOR = new Intl.Collator('vi');
 
 export interface ColumnFilterValue {
   searchText?: string;
@@ -15,10 +17,21 @@ export function useTableColumnFilters<T>(
   accessors: Record<string, (row: T) => string | number | null | undefined>,
 ) {
   const [filters, setFilters] = useState<ColumnFilterMap>({});
+  // Giữ accessors trong ref để tránh việc truyền inline object làm vỡ useMemo ở mọi render
+  const accessorsRef = useRef(accessors);
+  accessorsRef.current = accessors;
+
+  // Cache kết quả unique options theo từng cột, chỉ reset khi tham chiếu `rows` đổi
+  const uniqueOptionsCache = useMemo(
+    () => new Map<string, Array<{ value: string; count: number }>>(),
+    [rows],
+  );
 
   const getUniqueOptions = useCallback(
     (colKey: string): Array<{ value: string; count: number }> => {
-      const accessor = accessors[colKey];
+      const cached = uniqueOptionsCache.get(colKey);
+      if (cached) return cached;
+      const accessor = accessorsRef.current[colKey];
       if (!accessor) return [];
       const counts = new Map<string, number>();
       for (const row of rows) {
@@ -29,11 +42,13 @@ export function useTableColumnFilters<T>(
             : String(raw).trim();
         counts.set(val, (counts.get(val) || 0) + 1);
       }
-      return Array.from(counts.entries())
+      const computed = Array.from(counts.entries())
         .map(([value, count]) => ({ value, count }))
-        .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value, 'vi'));
+        .sort((a, b) => b.count - a.count || VI_COLLATOR.compare(a.value, b.value));
+      uniqueOptionsCache.set(colKey, computed);
+      return computed;
     },
-    [rows, accessors],
+    [rows, uniqueOptionsCache],
   );
 
   const filteredRows = useMemo(() => {
@@ -44,9 +59,10 @@ export function useTableColumnFilters<T>(
     });
     if (activeEntries.length === 0) return rows;
 
+    const currentAccessors = accessorsRef.current;
     return rows.filter((row) => {
       for (const [colKey, fv] of activeEntries) {
-        const accessor = accessors[colKey];
+        const accessor = currentAccessors[colKey];
         if (!accessor) continue;
         const raw = accessor(row);
         const val =
@@ -66,26 +82,30 @@ export function useTableColumnFilters<T>(
       }
       return true;
     });
-  }, [rows, filters, accessors]);
+  }, [rows, filters]);
 
   const setColumnFilter = useCallback((colKey: string, next: ColumnFilterValue | null) => {
-    setFilters((prev) => {
-      const copy = { ...prev };
-      if (
-        !next ||
-        ((!next.searchText || !next.searchText.trim()) &&
-          (!next.selectedValues || next.selectedValues.length === 0))
-      ) {
-        delete copy[colKey];
-      } else {
-        copy[colKey] = next;
-      }
-      return copy;
+    startTransition(() => {
+      setFilters((prev) => {
+        const copy = { ...prev };
+        if (
+          !next ||
+          ((!next.searchText || !next.searchText.trim()) &&
+            (!next.selectedValues || next.selectedValues.length === 0))
+        ) {
+          delete copy[colKey];
+        } else {
+          copy[colKey] = next;
+        }
+        return copy;
+      });
     });
   }, []);
 
   const clearAllFilters = useCallback(() => {
-    setFilters({});
+    startTransition(() => {
+      setFilters({});
+    });
   }, []);
 
   const activeFilterCount = useMemo(
@@ -119,7 +139,7 @@ export interface ColumnFilterHeaderProps {
   onChangeFilter: (colKey: string, next: ColumnFilterValue | null) => void;
 }
 
-export function ColumnFilterHeader({
+export const ColumnFilterHeader = memo(function ColumnFilterHeader({
   colKey,
   label,
   align = 'left',
@@ -305,7 +325,7 @@ export function ColumnFilterHeader({
       )}
     </div>
   );
-}
+});
 
 export function ActiveColumnFiltersBar({
   filters,

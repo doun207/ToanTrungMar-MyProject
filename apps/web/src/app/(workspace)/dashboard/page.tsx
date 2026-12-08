@@ -1282,11 +1282,13 @@ export default function DashboardPage() {
           </div>
         </section>
       </div>
-      <KpiAuditLineageDrawer
-        open={Boolean(auditLineageMetric)}
-        onClose={() => setAuditLineageMetric(null)}
-        metric={auditLineageMetric}
-      />
+      {auditLineageMetric && (
+        <KpiAuditLineageDrawer
+          open={Boolean(auditLineageMetric)}
+          onClose={() => setAuditLineageMetric(null)}
+          metric={auditLineageMetric}
+        />
+      )}
     </div>
   );
 }

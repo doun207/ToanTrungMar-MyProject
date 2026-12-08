@@ -47,16 +47,18 @@ import {
 
 type ExcelColKey = 'product' | 'sales' | 'date';
 
+const VN_YMD_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
 function toVnYmd(iso?: string | null): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(d);
+  return VN_YMD_FMT.format(d);
 }
 
 function formatYmdToVi(ymd: string): string {
@@ -934,19 +936,19 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
                 <tr className="bg-white/95 shadow-2xs">
                   <th
                     scope="col"
-                    className={`py-3 px-3.5 ${showLostReasonCol ? 'w-[21%]' : 'w-[25%]'} bg-white/95 border-y border-l border-slate-200 rounded-l-xl`}
+                    className={`py-3 px-3.5 ${showLostReasonCol ? 'w-[19%]' : 'w-[22%]'} bg-white/95 border-y border-l border-slate-200 rounded-l-xl`}
                   >
                     Khách hàng / dự án
                   </th>
                   <th
                     scope="col"
-                    className={`py-3 px-2.5 ${showLostReasonCol ? 'w-[13%]' : 'w-[15%]'} bg-white/95 border-y border-slate-200`}
+                    className={`py-3 px-2.5 ${showLostReasonCol ? 'w-[12%]' : 'w-[13%]'} bg-white/95 border-y border-slate-200`}
                   >
                     <span>Liên hệ &amp; nguồn</span>
                   </th>
                   <th
                     scope="col"
-                    className={`py-3 px-2.5 ${showLostReasonCol ? 'w-[13%]' : 'w-[15%]'} bg-white/95 border-y border-slate-200 relative`}
+                    className={`py-3 px-2.5 ${showLostReasonCol ? 'w-[12%]' : 'w-[13%]'} bg-white/95 border-y border-slate-200 relative`}
                   >
                     {renderColHeaderBtn(
                       'product',
@@ -1005,18 +1007,24 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
                   </th>
                   <th
                     scope="col"
-                    className={`py-3 px-2.5 ${showLostReasonCol ? 'w-[15%]' : 'w-[17%]'} bg-white/95 border-y border-slate-200`}
+                    className={`py-3 px-2.5 ${showLostReasonCol ? 'w-[8%]' : 'w-[9%]'} bg-white/95 border-y border-slate-200`}
+                  >
+                    <span>Hãng</span>
+                  </th>
+                  <th
+                    scope="col"
+                    className={`py-3 px-2.5 ${showLostReasonCol ? 'w-[14%]' : 'w-[16%]'} bg-white/95 border-y border-slate-200`}
                   >
                     <span>Trạng thái / lịch theo dõi</span>
                   </th>
                   {showLostReasonCol && (
-                    <th scope="col" className="py-3 px-2.5 w-[14%] bg-white/95 border-y border-slate-200">
+                    <th scope="col" className="py-3 px-2.5 w-[13%] bg-white/95 border-y border-slate-200">
                       <span>Lý do thất bại</span>
                     </th>
                   )}
                   <th
                     scope="col"
-                    className={`py-3 px-2.5 ${showLostReasonCol ? 'w-[14%]' : 'w-[16%]'} bg-white/95 border-y border-slate-200 relative`}
+                    className={`py-3 px-2.5 ${showLostReasonCol ? 'w-[12%]' : 'w-[14%]'} bg-white/95 border-y border-slate-200 relative`}
                   >
                     {renderColHeaderBtn(
                       'sales',
@@ -1118,7 +1126,7 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
                 {activePaginatedLeads.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={showLostReasonCol ? 8 : 7}
+                      colSpan={showLostReasonCol ? 9 : 8}
                       className="py-12 px-4 text-center text-slate-500 text-sm bg-white rounded-xl border border-slate-200"
                     >
                       Không có hồ sơ Lead nào khớp bộ lọc đang chọn.
@@ -1212,7 +1220,7 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
                       <tr
                         key={lead.id}
                         onClick={() => onOpenLeadDetail(lead.id)}
-                        className="group cursor-pointer transition-all shadow-[0_1px_3px_rgba(15,23,42,0.07)] hover:shadow-md rounded-xl"
+                        className="group cursor-pointer transition-colors rounded-xl"
                       >
                         {/* Cột 1: Khách hàng / dự án + dấu hiệu Nghi trùng / Quay lại ngay tại tên khách & mã gọn */}
                         <th scope="row" className={`sticky start-0 z-[1] bg-white group-hover:bg-blue-50/50 border-y border-slate-200/90 rounded-l-xl py-4 px-3.5 align-middle font-normal ${STATUS_ROW_ACCENTS[lead.pipelineStatus].replace('border-l-2', 'border-l-4')}`}>
@@ -1274,24 +1282,72 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
                           </div>
                         </td>
 
-                        {/* Cột 3: Sản phẩm ("Chưa phân loại" thay câu dài lặp) */}
+                        {/* Cột 3: Sản phẩm + Chủng loại con (Indoor/Outdoor) */}
                         <td className="py-4 px-3 align-middle bg-white group-hover:bg-blue-50/50 border-y border-slate-200/90">
-                          {primaryProduct ? (
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="px-2.5 py-1 rounded-md bg-blue-50 text-[#1E3A8A] border border-blue-200/80 text-xs font-medium truncate max-w-full">
-                                {primaryProduct.productName}
-                              </span>
-                              {extraProducts.length > 0 && (
-                                <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
-                                  +{extraProducts.length}
+                          {(() => {
+                            const note = lead.customProductNote || '';
+                            const extractedTags = Array.from(
+                              note.matchAll(/\[Dịch vụ khác:\s*([^\]]+)\]/gi),
+                              (m) => m[1].trim(),
+                            );
+                            const pitchTags = extractedTags.filter(
+                              (t) => !/^Hãng LED:/i.test(t) && /\bP\d+(?:\.\d+)?\b/i.test(t),
+                            );
+
+                            if (!primaryProduct && pitchTags.length === 0) {
+                              return (
+                                <span className="text-xs text-slate-400">
+                                  {UI_VOCABULARY.fallbacks.unclassified}
                                 </span>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-xs text-slate-400">
-                              {UI_VOCABULARY.fallbacks.unclassified}
-                            </span>
-                          )}
+                              );
+                            }
+
+                            const displayProductLabel =
+                              pitchTags.length > 0
+                                ? pitchTags[0]
+                                : primaryProduct?.productName || UI_VOCABULARY.fallbacks.unclassified;
+                            const extraCount =
+                              Math.max(0, pitchTags.length - 1) + extraProducts.length;
+
+                            return (
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="px-2.5 py-1 rounded-md bg-blue-50 text-[#1E3A8A] border border-blue-200/80 text-xs font-semibold truncate max-w-full">
+                                  {displayProductLabel}
+                                </span>
+                                {extraCount > 0 && (
+                                  <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                                    +{extraCount}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })()}
+                        </td>
+
+                        {/* Cột 4: Hãng LED / Nhà sản xuất (cột riêng) */}
+                        <td className="py-4 px-2.5 align-middle bg-white group-hover:bg-blue-50/50 border-y border-slate-200/90">
+                          {(() => {
+                            const note = lead.customProductNote || '';
+                            const brandTags = Array.from(
+                              note.matchAll(/\[Dịch vụ khác:\s*Hãng LED:\s*([^\]]+)\]/gi),
+                              (m) => m[1].trim(),
+                            ).filter(Boolean);
+                            if (brandTags.length === 0) {
+                              return <span className="text-xs text-slate-400">—</span>;
+                            }
+                            return (
+                              <div className="flex flex-wrap items-center gap-1">
+                                {brandTags.map((b) => (
+                                  <span
+                                    key={b}
+                                    className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold whitespace-nowrap"
+                                  >
+                                    {b}
+                                  </span>
+                                ))}
+                              </div>
+                            );
+                          })()}
                         </td>
 
                         {/* Cột 4: Trạng thái / lịch theo dõi + thời gian hoàn thành realtime (chỉ đọc) */}

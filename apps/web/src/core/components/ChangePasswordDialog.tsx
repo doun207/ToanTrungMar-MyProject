@@ -29,7 +29,7 @@ function evaluatePasswordStrength(pw: string): {
   if (!pw) {
     return {
       score: 0,
-      label: 'Chưa nhập',
+      label: 'ChÆ°a nháº­p',
       colorClass: 'bg-slate-200',
       textClass: 'text-slate-400',
     };
@@ -43,7 +43,7 @@ function evaluatePasswordStrength(pw: string): {
   if (score <= 1) {
     return {
       score: 1,
-      label: 'Yếu (Cần tối thiểu 8 ký tự)',
+      label: 'Yáº¿u (Cáº§n tá»‘i thiá»ƒu 8 kÃ½ tá»±)',
       colorClass: 'bg-red-500',
       textClass: 'text-red-600',
     };
@@ -51,7 +51,7 @@ function evaluatePasswordStrength(pw: string): {
   if (score === 2) {
     return {
       score: 2,
-      label: 'Trung bình',
+      label: 'Trung bÃ¬nh',
       colorClass: 'bg-amber-500',
       textClass: 'text-amber-600',
     };
@@ -59,14 +59,14 @@ function evaluatePasswordStrength(pw: string): {
   if (score === 3) {
     return {
       score: 3,
-      label: 'Khá mạnh',
+      label: 'KhÃ¡ máº¡nh',
       colorClass: 'bg-blue-600',
       textClass: 'text-blue-600',
     };
   }
   return {
     score: 4,
-    label: 'Rất mạnh',
+    label: 'Ráº¥t máº¡nh',
     colorClass: 'bg-emerald-600',
     textClass: 'text-emerald-600',
   };
@@ -123,15 +123,15 @@ export function ChangePasswordDialog({
     setErrorMsg(null);
 
     if (!currentPassword) {
-      setErrorMsg('Vui lòng nhập mật khẩu hiện tại.');
+      setErrorMsg('Vui lÃ²ng nháº­p máº­t kháº©u hiá»‡n táº¡i.');
       return;
     }
     if (newPassword.length < 8) {
-      setErrorMsg('Mật khẩu mới phải có tối thiểu 8 ký tự.');
+      setErrorMsg('Máº­t kháº©u má»›i pháº£i cÃ³ tá»‘i thiá»ƒu 8 kÃ½ tá»±.');
       return;
     }
     if (newPassword !== confirmPassword) {
-      setErrorMsg('Mật khẩu xác nhận không trùng khớp với mật khẩu mới.');
+      setErrorMsg('Máº­t kháº©u xÃ¡c nháº­n khÃ´ng trÃ¹ng khá»›p vá»›i máº­t kháº©u má»›i.');
       return;
     }
 
@@ -147,14 +147,14 @@ export function ChangePasswordDialog({
         },
       });
       const successText =
-        'Đã cập nhật mật khẩu thành công. Toàn bộ các phiên đăng nhập cũ trên thiết bị khác đã được thu hồi.';
+        'ÄÃ£ cáº­p nháº­t máº­t kháº©u thÃ nh cÃ´ng. ToÃ n bá»™ cÃ¡c phiÃªn Ä‘Äƒng nháº­p cÅ© trÃªn thiáº¿t bá»‹ khÃ¡c Ä‘Ã£ Ä‘Æ°á»£c thu há»“i.';
       onSuccess?.(successText);
       onClose();
     } catch (err) {
       setErrorMsg(
         err instanceof ApiClientError
           ? err.message
-          : 'Không thể cập nhật mật khẩu lúc này. Vui lòng kiểm tra lại.',
+          : 'KhÃ´ng thá»ƒ cáº­p nháº­t máº­t kháº©u lÃºc nÃ y. Vui lÃ²ng kiá»ƒm tra láº¡i.',
       );
     } finally {
       setSubmitting(false);
@@ -166,7 +166,7 @@ export function ChangePasswordDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="change-password-dialog-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-[2px] animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 animate-in fade-in duration-150"
       onClick={() => {
         if (!submitting) onClose();
       }}
@@ -186,10 +186,10 @@ export function ChangePasswordDialog({
                 id="change-password-dialog-title"
                 className="font-display text-base font-bold text-slate-900"
               >
-                Đổi mật khẩu đăng nhập
+                Äá»•i máº­t kháº©u Ä‘Äƒng nháº­p
               </h2>
               <p className="text-xs text-slate-500">
-                Bảo vệ tài khoản nội bộ Toàn Trung CRM
+                Báº£o vá»‡ tÃ i khoáº£n ná»™i bá»™ ToÃ n Trung CRM
               </p>
             </div>
           </div>
@@ -197,7 +197,7 @@ export function ChangePasswordDialog({
             type="button"
             disabled={submitting}
             onClick={onClose}
-            aria-label="Đóng hộp thoại đổi mật khẩu"
+            aria-label="ÄÃ³ng há»™p thoáº¡i Ä‘á»•i máº­t kháº©u"
             className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 grid place-items-center transition-colors"
           >
             <X className="w-4 h-4" />
@@ -210,8 +210,8 @@ export function ChangePasswordDialog({
           <div className="p-3.5 rounded-xl bg-amber-50/90 border border-amber-200/90 flex items-start gap-2.5 text-xs text-amber-900 leading-relaxed">
             <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <span>
-              Khi đổi mật khẩu mới, toàn bộ các phiên đăng nhập cũ trên thiết bị khác sẽ tự động
-              thu hồi để bảo mật.
+              Khi Ä‘á»•i máº­t kháº©u má»›i, toÃ n bá»™ cÃ¡c phiÃªn Ä‘Äƒng nháº­p cÅ© trÃªn thiáº¿t bá»‹ khÃ¡c sáº½ tá»± Ä‘á»™ng
+              thu há»“i Ä‘á»ƒ báº£o máº­t.
             </span>
           </div>
 
@@ -225,13 +225,13 @@ export function ChangePasswordDialog({
             </div>
           )}
 
-          {/* 1. Mật khẩu hiện tại */}
+          {/* 1. Máº­t kháº©u hiá»‡n táº¡i */}
           <div>
             <label
               htmlFor="dialog-current-password"
               className="block text-xs font-bold text-slate-700 mb-1.5"
             >
-              Mật khẩu hiện tại <span className="text-red-500">*</span>
+              Máº­t kháº©u hiá»‡n táº¡i <span className="text-red-500">*</span>
             </label>
             <div className="relative flex items-center">
               <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
@@ -242,13 +242,13 @@ export function ChangePasswordDialog({
                 autoComplete="current-password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="Nhập mật khẩu đang sử dụng"
+                placeholder="Nháº­p máº­t kháº©u Ä‘ang sá»­ dá»¥ng"
                 className="w-full h-10 pl-10 pr-10 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => setShowCurrent((v) => !v)}
-                aria-label={showCurrent ? 'Ẩn mật khẩu hiện tại' : 'Hiện mật khẩu hiện tại'}
+                aria-label={showCurrent ? 'áº¨n máº­t kháº©u hiá»‡n táº¡i' : 'Hiá»‡n máº­t kháº©u hiá»‡n táº¡i'}
                 className="absolute right-3 p-1 text-slate-400 hover:text-slate-700 rounded"
               >
                 {showCurrent ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -256,17 +256,17 @@ export function ChangePasswordDialog({
             </div>
           </div>
 
-          {/* 2. Mật khẩu mới + Strength Meter */}
+          {/* 2. Máº­t kháº©u má»›i + Strength Meter */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label
                 htmlFor="dialog-new-password"
                 className="block text-xs font-bold text-slate-700"
               >
-                Mật khẩu mới <span className="text-red-500">*</span>
+                Máº­t kháº©u má»›i <span className="text-red-500">*</span>
               </label>
               <span className={`text-[11px] font-bold ${strength.textClass}`}>
-                Độ mạnh: {strength.label}
+                Äá»™ máº¡nh: {strength.label}
               </span>
             </div>
             <div className="relative flex items-center">
@@ -278,13 +278,13 @@ export function ChangePasswordDialog({
                 autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Tối thiểu 8 ký tự (chữ hoa, chữ thường, số)"
+                placeholder="Tá»‘i thiá»ƒu 8 kÃ½ tá»± (chá»¯ hoa, chá»¯ thÆ°á»ng, sá»‘)"
                 className="w-full h-10 pl-10 pr-10 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => setShowNew((v) => !v)}
-                aria-label={showNew ? 'Ẩn mật khẩu mới' : 'Hiện mật khẩu mới'}
+                aria-label={showNew ? 'áº¨n máº­t kháº©u má»›i' : 'Hiá»‡n máº­t kháº©u má»›i'}
                 className="absolute right-3 p-1 text-slate-400 hover:text-slate-700 rounded"
               >
                 {showNew ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -304,14 +304,14 @@ export function ChangePasswordDialog({
             </div>
           </div>
 
-          {/* 3. Xác nhận mật khẩu mới + Instant Matching Validation */}
+          {/* 3. XÃ¡c nháº­n máº­t kháº©u má»›i + Instant Matching Validation */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label
                 htmlFor="dialog-confirm-password"
                 className="block text-xs font-bold text-slate-700"
               >
-                Xác nhận mật khẩu mới <span className="text-red-500">*</span>
+                XÃ¡c nháº­n máº­t kháº©u má»›i <span className="text-red-500">*</span>
               </label>
               {isConfirmTouched && (
                 <span
@@ -322,12 +322,12 @@ export function ChangePasswordDialog({
                   {isConfirmMatch ? (
                     <>
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Trùng khớp</span>
+                      <span>TrÃ¹ng khá»›p</span>
                     </>
                   ) : (
                     <>
                       <AlertCircle className="w-3.5 h-3.5" />
-                      <span>Chưa khớp</span>
+                      <span>ChÆ°a khá»›p</span>
                     </>
                   )}
                 </span>
@@ -342,7 +342,7 @@ export function ChangePasswordDialog({
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Nhập lại mật khẩu mới để xác nhận"
+                placeholder="Nháº­p láº¡i máº­t kháº©u má»›i Ä‘á»ƒ xÃ¡c nháº­n"
                 className={`w-full h-10 pl-10 pr-10 rounded-xl border bg-white text-xs text-slate-900 focus:outline-none ${
                   !isConfirmTouched
                     ? 'border-slate-200 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15'
@@ -354,7 +354,7 @@ export function ChangePasswordDialog({
               <button
                 type="button"
                 onClick={() => setShowConfirm((v) => !v)}
-                aria-label={showConfirm ? 'Ẩn mật khẩu xác nhận' : 'Hiện mật khẩu xác nhận'}
+                aria-label={showConfirm ? 'áº¨n máº­t kháº©u xÃ¡c nháº­n' : 'Hiá»‡n máº­t kháº©u xÃ¡c nháº­n'}
                 className="absolute right-3 p-1 text-slate-400 hover:text-slate-700 rounded"
               >
                 {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -370,7 +370,7 @@ export function ChangePasswordDialog({
               onClick={onClose}
               className="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors disabled:opacity-50"
             >
-              Hủy
+              Há»§y
             </button>
             <button
               type="submit"
@@ -378,7 +378,7 @@ export function ChangePasswordDialog({
               className="h-10 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-2 shadow-sm transition-colors disabled:opacity-60"
             >
               <KeyRound className="w-4 h-4" />
-              <span>{submitting ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}</span>
+              <span>{submitting ? 'Äang cáº­p nháº­t...' : 'Cáº­p nháº­t máº­t kháº©u'}</span>
             </button>
           </div>
         </form>

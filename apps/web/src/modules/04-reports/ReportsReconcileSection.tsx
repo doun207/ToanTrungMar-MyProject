@@ -60,6 +60,7 @@ export interface RatioMetricOption {
 }
 
 export const RECONCILE_TABS: Array<{ key: ReconcileTabKey; label: string }> = [
+  { key: 'website', label: 'Theo Website' },
   { key: 'channel', label: 'Theo Kênh Marketing' },
   { key: 'campaign', label: 'Theo Chiến dịch' },
 ];

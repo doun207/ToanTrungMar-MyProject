@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { memo, startTransition, useState } from 'react';
 import { ChevronDown, ChevronUp, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 
 export interface VerticalNavItem {
@@ -34,7 +34,7 @@ export interface VerticalSectionNavProps {
  * - Trên mobile/tablet (< lg): hiển thị dải cuộn ngang.
  * - Trên desktop (>= lg): hiển thị thanh dọc có thể đóng/mở nhóm, hỗ trợ thu gọn.
  */
-export function VerticalSectionNav({
+export const VerticalSectionNav = memo(function VerticalSectionNav({
   ariaLabel,
   activeId,
   onSelect,
@@ -89,10 +89,10 @@ export function VerticalSectionNav({
         type="button"
         title={item.title || item.label}
         aria-current={active ? 'page' : undefined}
-        onClick={() => onSelect(item.id)}
+        onClick={() => startTransition(() => onSelect(item.id))}
         className={`w-full flex items-center ${
-          collapsed ? 'justify-center px-0' : 'justify-between px-3.5'
-        } gap-2 min-h-9 py-2 rounded-full text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1A73E8] ${
+          collapsed ? 'justify-center px-0' : 'justify-between px-3'
+        } gap-2 min-h-9 py-2 rounded-xl text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1A73E8] ${
           active
             ? 'bg-[#1A73E8] text-white font-semibold shadow-xs'
             : 'text-slate-700 hover:bg-slate-100/90 font-medium'
@@ -106,7 +106,7 @@ export function VerticalSectionNav({
               }`}
             />
           )}
-          {!collapsed && <span className="truncate">{item.label}</span>}
+          {!collapsed && <span className="text-left leading-snug break-words">{item.label}</span>}
         </span>
         {!collapsed && renderBadge(item, active)}
       </button>
@@ -128,7 +128,7 @@ export function VerticalSectionNav({
               key={item.id}
               type="button"
               aria-current={active ? 'page' : undefined}
-              onClick={() => onSelect(item.id)}
+              onClick={() => startTransition(() => onSelect(item.id))}
               className={`flex-none inline-flex items-center gap-1.5 min-h-9 px-3.5 py-1.5 rounded-full text-xs transition-colors ${
                 active
                   ? 'bg-[#1A73E8] text-white font-semibold shadow-xs'
@@ -151,7 +151,7 @@ export function VerticalSectionNav({
       <aside
         aria-label={ariaLabel}
         className={`hidden lg:flex flex-col shrink-0 lg:sticky lg:top-2 lg:self-start bg-white border border-slate-200/90 rounded-2xl shadow-2xs p-2.5 transition-[width] duration-200 ${
-          collapsed ? 'w-[58px]' : 'w-[228px]'
+          collapsed ? 'w-[58px]' : 'w-[258px]'
         }`}
       >
         {collapsible && (
@@ -228,4 +228,4 @@ export function VerticalSectionNav({
       </aside>
     </>
   );
-}
+});

@@ -450,7 +450,7 @@ export type ReassignLeadDto = z.infer<typeof ReassignLeadSchema>;
 
 export const MarkLeadSpamSchema = z.object({
   expectedVersion: z.number().int().positive(),
-  spamReason: z.enum(SPAM_REASONS),
+  spamReason: z.string().trim().min(2, 'Vui lòng nhập lý do đánh dấu Spam.').max(240),
   noteContent: z.string().trim().max(500).optional().nullable(),
 });
 

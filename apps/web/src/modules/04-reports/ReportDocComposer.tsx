@@ -59,10 +59,10 @@ interface ReportDocComposerProps {
 }
 
 const DEPARTMENTS = [
-  { id: 'KINH_DOANH', label: 'Phòng Kinh doanh' },
+  { id: 'KINH_DOANH', label: 'PhÃ²ng Kinh doanh' },
   { id: 'MARKETING_SEO', label: 'Marketing & SEO' },
-  { id: 'ADS', label: 'Quảng cáo (Ads)' },
-  { id: 'KY_THUAT_THIET_KE', label: 'Kỹ thuật & Thiết kế' },
+  { id: 'ADS', label: 'Quáº£ng cÃ¡o (Ads)' },
+  { id: 'KY_THUAT_THIET_KE', label: 'Ká»¹ thuáº­t & Thiáº¿t káº¿' },
 ] as const;
 
 function getRoleDefaultDepartment(roleCode?: string): string {
@@ -115,7 +115,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
     isDirectorOrAdmin ? ['KINH_DOANH', 'MARKETING_SEO'] : [lockedDeptId],
   );
   const [docTitle, setDocTitle] = useState(
-    'BÁO CÁO HIỆU QUẢ KINH DOANH & MARKETING TOÀN TRUNG',
+    'BÃO CÃO HIá»†U QUáº¢ KINH DOANH & MARKETING TOÃ€N TRUNG',
   );
   const [fontScale, setFontScale] = useState<number>(100);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -129,7 +129,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
 
   const periodStart = m04Data?.scope.startDate || data.fromDate;
   const periodEnd = m04Data?.scope.endDate || data.toDate;
-  const scopeSiteLabel = m04Data?.scope.websiteLabel || data.websiteLabel || 'Tất cả website';
+  const scopeSiteLabel = m04Data?.scope.websiteLabel || data.websiteLabel || 'Táº¥t cáº£ website';
 
   const buildMonthlyMatrixHtml = useCallback(() => {
     const matrix = m04Data?.tables?.monthlySummaryMatrix;
@@ -139,11 +139,11 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
         const p1 = periodStart.split('-');
         const p2 = periodEnd.split('-');
         if (p1.length === 3 && p2.length === 3 && p1[0] === p2[0] && p1[1] === p2[1]) {
-          return `THÁNG ${Number(p1[1])}/${p1[0].slice(-2)}`;
+          return `THÃNG ${Number(p1[1])}/${p1[0].slice(-2)}`;
         }
-        return `KỲ ${periodStart} → ${periodEnd}`;
+        return `Ká»² ${periodStart} â†’ ${periodEnd}`;
       }
-      return 'BÁO CÁO THÁNG';
+      return 'BÃO CÃO THÃNG';
     })();
 
     const rows =
@@ -152,7 +152,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
         : [
             {
               groupKey: 'bdt' as const,
-              groupLabel: 'BĐT',
+              groupLabel: 'BÄT',
               newCustomers: 0,
               noResponseCount: 0,
               noResponsePct: 0,
@@ -218,39 +218,39 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
     const noResponseHtml =
       details.noResponseNotes.length > 0
         ? renderLines(details.noResponseNotes)
-        : '<p class="text-slate-400">—</p>';
+        : '<p class="text-slate-400">â€”</p>';
 
     const workingHtml =
       details.workingNotes.length > 0
         ? renderLines(details.workingNotes)
-        : '<p class="text-slate-400">—</p>';
+        : '<p class="text-slate-400">â€”</p>';
 
     const pausedHtmlParts: string[] = [];
     if (details.pausedOrLostBdt.length > 0) {
-      pausedHtmlParts.push('<p class="font-bold text-red-600 mb-0.5">Bảng điện tử:</p>');
+      pausedHtmlParts.push('<p class="font-bold text-red-600 mb-0.5">Báº£ng Ä‘iá»‡n tá»­:</p>');
       pausedHtmlParts.push(renderLines(details.pausedOrLostBdt));
     }
     if (details.pausedOrLostLed.length > 0) {
       pausedHtmlParts.push(
-        `<p class="font-bold text-red-600 ${pausedHtmlParts.length > 0 ? 'mt-2 ' : ''}mb-0.5">Màn hình LED:</p>`,
+        `<p class="font-bold text-red-600 ${pausedHtmlParts.length > 0 ? 'mt-2 ' : ''}mb-0.5">MÃ n hÃ¬nh LED:</p>`,
       );
       pausedHtmlParts.push(renderLines(details.pausedOrLostLed));
     }
     if (details.pausedOrLostOther.length > 0) {
       pausedHtmlParts.push(
-        `<p class="font-bold text-slate-700 ${pausedHtmlParts.length > 0 ? 'mt-2 ' : ''}mb-0.5">Nhóm khác:</p>`,
+        `<p class="font-bold text-slate-700 ${pausedHtmlParts.length > 0 ? 'mt-2 ' : ''}mb-0.5">NhÃ³m khÃ¡c:</p>`,
       );
       pausedHtmlParts.push(renderLines(details.pausedOrLostOther));
     }
     const pausedHtml =
       pausedHtmlParts.length > 0
         ? pausedHtmlParts.join('')
-        : '<p class="text-slate-400">—</p>';
+        : '<p class="text-slate-400">â€”</p>';
 
     const wonHtml =
       details.wonItems.length > 0
         ? renderLines(details.wonItems)
-        : '<p class="text-slate-400">—</p>';
+        : '<p class="text-slate-400">â€”</p>';
 
     const bodyRowsHtml = rows
       .map(
@@ -275,25 +275,25 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
         <table class="w-full min-w-[820px] border-collapse border border-slate-700 text-[12px] text-slate-900">
           <thead>
             <tr>
-              <th rowspan="2" class="border border-slate-700 bg-slate-100 px-2.5 py-2 text-center font-extrabold text-slate-900 w-24">Nhóm SP</th>
+              <th rowspan="2" class="border border-slate-700 bg-slate-100 px-2.5 py-2 text-center font-extrabold text-slate-900 w-24">NhÃ³m SP</th>
               <th colspan="9" class="border border-slate-700 bg-sky-100 px-3 py-1.5 text-center font-extrabold text-sm text-slate-900">${escapeHtmlText(periodHeading)}</th>
             </tr>
             <tr class="bg-rose-100/80 text-slate-900 font-bold">
-              <th class="border border-slate-700 px-2 py-1.5 text-center">Khách hàng mới</th>
-              <th class="border border-slate-700 px-2 py-1.5 text-center">Không phản hồi</th>
-              <th class="border border-slate-700 px-2 py-1.5 text-center">Tỷ lệ</th>
-              <th class="border border-slate-700 px-2 py-1.5 text-center">Đang làm việc</th>
-              <th class="border border-slate-700 px-2 py-1.5 text-center">Tỷ lệ</th>
-              <th class="border border-slate-700 px-2 py-1.5 text-center">Dừng làm việc/ Tạm hoãn</th>
-              <th class="border border-slate-700 px-2 py-1.5 text-center">Tỷ lệ</th>
-              <th class="border border-slate-700 px-2 py-1.5 text-center">Đã chốt</th>
-              <th class="border border-slate-700 px-2 py-1.5 text-center">Tỷ lệ</th>
+              <th class="border border-slate-700 px-2 py-1.5 text-center">KhÃ¡ch hÃ ng má»›i</th>
+              <th class="border border-slate-700 px-2 py-1.5 text-center">KhÃ´ng pháº£n há»“i</th>
+              <th class="border border-slate-700 px-2 py-1.5 text-center">Tá»· lá»‡</th>
+              <th class="border border-slate-700 px-2 py-1.5 text-center">Äang lÃ m viá»‡c</th>
+              <th class="border border-slate-700 px-2 py-1.5 text-center">Tá»· lá»‡</th>
+              <th class="border border-slate-700 px-2 py-1.5 text-center">Dá»«ng lÃ m viá»‡c/ Táº¡m hoÃ£n</th>
+              <th class="border border-slate-700 px-2 py-1.5 text-center">Tá»· lá»‡</th>
+              <th class="border border-slate-700 px-2 py-1.5 text-center">ÄÃ£ chá»‘t</th>
+              <th class="border border-slate-700 px-2 py-1.5 text-center">Tá»· lá»‡</th>
             </tr>
           </thead>
           <tbody>
             ${bodyRowsHtml}
             <tr class="bg-white align-top text-[11px]">
-              <td class="border border-slate-400 bg-rose-50 px-2.5 py-3 text-center font-bold align-middle text-slate-900">Chi Tiết</td>
+              <td class="border border-slate-400 bg-rose-50 px-2.5 py-3 text-center font-bold align-middle text-slate-900">Chi Tiáº¿t</td>
               <td class="border border-slate-400 px-2 py-2.5"></td>
               <td class="border border-slate-400 px-2.5 py-2.5 text-left">${noResponseHtml}</td>
               <td class="border border-slate-400 px-2 py-2.5"></td>
@@ -307,7 +307,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
           </tbody>
           <tfoot>
             <tr class="bg-white border-t-2 border-slate-700 font-extrabold text-slate-900">
-              <td class="border border-slate-700 bg-rose-50 px-2.5 py-2 text-center">Tổng</td>
+              <td class="border border-slate-700 bg-rose-50 px-2.5 py-2 text-center">Tá»•ng</td>
               <td class="border border-slate-700 px-2 py-2 text-center tabular-nums">${totals.newCustomers}</td>
               <td class="border border-slate-700 px-2 py-2 text-center tabular-nums">${totals.noResponseCount}</td>
               <td class="border border-slate-700 px-2 py-2 text-center tabular-nums">${formatMatrixPct(totals.noResponsePct)}</td>
@@ -339,22 +339,22 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
     const cpl = m04Data?.metrics.costPerValidAdLead ?? null;
     const adCostLine =
       adCost !== null
-        ? `<li><strong>Chi phí quảng cáo:</strong> ${Math.round(adCost).toLocaleString('vi-VN')} ₫${cpl !== null ? ` (CPL: ${Math.round(cpl).toLocaleString('vi-VN')} ₫)` : ''}</li>`
+        ? `<li><strong>Chi phÃ­ quáº£ng cÃ¡o:</strong> ${Math.round(adCost).toLocaleString('vi-VN')} â‚«${cpl !== null ? ` (CPL: ${Math.round(cpl).toLocaleString('vi-VN')} â‚«)` : ''}</li>`
         : '';
 
     return `
-      <h2>1. Bảng tổng hợp hiệu quả xử lý theo nhóm sản phẩm</h2>
-      <p>Kỳ báo cáo: <strong>${periodStart} → ${periodEnd}</strong> · Phạm vi: <strong>${scopeSiteLabel}</strong>.</p>
+      <h2>1. Báº£ng tá»•ng há»£p hiá»‡u quáº£ xá»­ lÃ½ theo nhÃ³m sáº£n pháº©m</h2>
+      <p>Ká»³ bÃ¡o cÃ¡o: <strong>${periodStart} â†’ ${periodEnd}</strong> Â· Pháº¡m vi: <strong>${scopeSiteLabel}</strong>.</p>
       ${buildMonthlyMatrixHtml()}
-      <h2>2. Chỉ số điều hành &amp; Đề xuất hành động</h2>
+      <h2>2. Chá»‰ sá»‘ Ä‘iá»u hÃ nh &amp; Äá» xuáº¥t hÃ nh Ä‘á»™ng</h2>
       <ul>
         ${adCostLine}
-        <li><strong>Tổng tiếp nhận / Lead hợp lệ:</strong> ${receivedCount} / ${validCount} hồ sơ</li>
-        <li><strong>Chốt thành công:</strong> ${wonCount} dự án (Tỷ lệ chốt: ${winRateText})</li>
-        <li><strong>Báo giá chờ phản hồi quá 7 ngày:</strong> ${overdueCount} hồ sơ</li>
+        <li><strong>Tá»•ng tiáº¿p nháº­n / Lead há»£p lá»‡:</strong> ${receivedCount} / ${validCount} há»“ sÆ¡</li>
+        <li><strong>Chá»‘t thÃ nh cÃ´ng:</strong> ${wonCount} dá»± Ã¡n (Tá»· lá»‡ chá»‘t: ${winRateText})</li>
+        <li><strong>BÃ¡o giÃ¡ chá» pháº£n há»“i quÃ¡ 7 ngÃ y:</strong> ${overdueCount} há»“ sÆ¡</li>
       </ul>
-      <p>- Đội ngũ Kinh doanh ưu tiên bám sát nhóm hồ sơ đã gửi báo giá chưa phản hồi và làm rõ nguyên nhân các dự án tạm hoãn/dừng.</p>
-      <p>- Bộ phận Marketing &amp; Ads rà soát ngân sách theo nhóm sản phẩm BĐT / Indoor / Outdoor có tỷ lệ chốt tốt nhất.</p>
+      <p>- Äá»™i ngÅ© Kinh doanh Æ°u tiÃªn bÃ¡m sÃ¡t nhÃ³m há»“ sÆ¡ Ä‘Ã£ gá»­i bÃ¡o giÃ¡ chÆ°a pháº£n há»“i vÃ  lÃ m rÃµ nguyÃªn nhÃ¢n cÃ¡c dá»± Ã¡n táº¡m hoÃ£n/dá»«ng.</p>
+      <p>- Bá»™ pháº­n Marketing &amp; Ads rÃ  soÃ¡t ngÃ¢n sÃ¡ch theo nhÃ³m sáº£n pháº©m BÄT / Indoor / Outdoor cÃ³ tá»· lá»‡ chá»‘t tá»‘t nháº¥t.</p>
     `.trim();
   }, [buildMonthlyMatrixHtml, data, m04Data, periodStart, periodEnd, scopeSiteLabel]);
 
@@ -436,7 +436,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
     if (editorRef.current) {
       editorRef.current.innerHTML = nextHtml;
     }
-    setDispatchToast(`Đã nạp số liệu kỳ ${periodStart} → ${periodEnd} (${scopeSiteLabel}).`);
+    setDispatchToast(`ÄÃ£ náº¡p sá»‘ liá»‡u ká»³ ${periodStart} â†’ ${periodEnd} (${scopeSiteLabel}).`);
   };
 
   const handleSaveDraft = async () => {
@@ -466,10 +466,10 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
           action: 'save_draft',
           draftId: activeDraftId,
           title: docTitle,
-          summary: `Bản nháp lưu lúc ${new Date().toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`,
+          summary: `Báº£n nhÃ¡p lÆ°u lÃºc ${new Date().toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`,
           contentHtml: currentContent,
           targetDepartments: targetDeptList,
-          reportingPeriod: `${periodStart} → ${periodEnd}`,
+          reportingPeriod: `${periodStart} â†’ ${periodEnd}`,
         },
       });
       isDirtyDraftRef.current = false;
@@ -479,9 +479,9 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
         reportCode: res.reportCode,
         status: 'DRAFT',
         title: docTitle,
-        summary: 'Bản nháp đang chỉnh sửa',
+        summary: 'Báº£n nhÃ¡p Ä‘ang chá»‰nh sá»­a',
         contentHtml: currentContent,
-        authorName: user?.fullName || 'Điều hành',
+        authorName: user?.fullName || 'Äiá»u hÃ nh',
         authorRole: user?.roleName || '',
         createdAt: res.updatedAt,
       };
@@ -489,9 +489,9 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
         draftEntry,
         ...prev.filter((r) => r.id !== res.id),
       ]);
-      setDispatchToast(`Đã lưu bản nháp "${docTitle}" (${res.reportCode}).`);
+      setDispatchToast(`ÄÃ£ lÆ°u báº£n nhÃ¡p "${docTitle}" (${res.reportCode}).`);
     } catch (err) {
-      setDispatchError(err instanceof Error ? err.message : 'Không thể lưu bản nháp báo cáo.');
+      setDispatchError(err instanceof Error ? err.message : 'KhÃ´ng thá»ƒ lÆ°u báº£n nhÃ¡p bÃ¡o cÃ¡o.');
     } finally {
       setSavingDraft(false);
     }
@@ -515,7 +515,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
         },
         body: JSON.stringify({
           title: docTitle,
-          reportingPeriod: `${periodStart} → ${periodEnd}`,
+          reportingPeriod: `${periodStart} â†’ ${periodEnd}`,
           contentHtml: currentContent,
           websiteId: scope.websiteId || 'all',
           preset: scope.preset || 'CUSTOM',
@@ -524,7 +524,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
         }),
       });
       if (!res.ok) {
-        throw new Error('Không thể tạo tệp Word (.docx).');
+        throw new Error('KhÃ´ng thá»ƒ táº¡o tá»‡p Word (.docx).');
       }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -537,7 +537,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
       URL.revokeObjectURL(url);
     } catch (err) {
       setDispatchError(
-        err instanceof Error ? err.message : 'Không thể xuất tệp Word (.docx).',
+        err instanceof Error ? err.message : 'KhÃ´ng thá»ƒ xuáº¥t tá»‡p Word (.docx).',
       );
     } finally {
       setExportingDocx(false);
@@ -569,14 +569,14 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
       adCost !== null
         ? `
           <tr>
-            <td style="border:1px solid #cbd5e1; padding:8px;">Chi phí quảng cáo</td>
-            <td style="border:1px solid #cbd5e1; padding:8px; text-align:right; font-weight:bold;">${Math.round(adCost).toLocaleString('vi-VN')} ₫</td>
-            <td style="border:1px solid #cbd5e1; padding:8px;">Chi phí thực tế trong phạm vi chọn</td>
+            <td style="border:1px solid #cbd5e1; padding:8px;">Chi phÃ­ quáº£ng cÃ¡o</td>
+            <td style="border:1px solid #cbd5e1; padding:8px; text-align:right; font-weight:bold;">${Math.round(adCost).toLocaleString('vi-VN')} â‚«</td>
+            <td style="border:1px solid #cbd5e1; padding:8px;">Chi phÃ­ thá»±c táº¿ trong pháº¡m vi chá»n</td>
           </tr>
           <tr style="background:#f8fafc;">
-            <td style="border:1px solid #cbd5e1; padding:8px;">CPL quảng cáo hợp lệ</td>
-            <td style="border:1px solid #cbd5e1; padding:8px; text-align:right; font-weight:bold;">${cpl !== null ? `${Math.round(cpl).toLocaleString('vi-VN')} ₫` : 'Chưa đủ dữ liệu'}</td>
-            <td style="border:1px solid #cbd5e1; padding:8px;">Chi phí trên mỗi Lead hợp lệ từ quảng cáo</td>
+            <td style="border:1px solid #cbd5e1; padding:8px;">CPL quáº£ng cÃ¡o há»£p lá»‡</td>
+            <td style="border:1px solid #cbd5e1; padding:8px; text-align:right; font-weight:bold;">${cpl !== null ? `${Math.round(cpl).toLocaleString('vi-VN')} â‚«` : 'ChÆ°a Ä‘á»§ dá»¯ liá»‡u'}</td>
+            <td style="border:1px solid #cbd5e1; padding:8px;">Chi phÃ­ trÃªn má»—i Lead há»£p lá»‡ tá»« quáº£ng cÃ¡o</td>
           </tr>`
         : '';
 
@@ -584,27 +584,27 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
       <table style="width:100%; border-collapse:collapse; margin: 14px 0; font-size: 13px;">
         <thead>
           <tr style="background:#1E3A8A; color:#ffffff;">
-            <th style="border:1px solid #cbd5e1; padding:8px; text-align:left;">Chỉ tiêu</th>
-            <th style="border:1px solid #cbd5e1; padding:8px; text-align:right;">Giá trị</th>
-            <th style="border:1px solid #cbd5e1; padding:8px; text-align:left;">Diễn giải</th>
+            <th style="border:1px solid #cbd5e1; padding:8px; text-align:left;">Chá»‰ tiÃªu</th>
+            <th style="border:1px solid #cbd5e1; padding:8px; text-align:right;">GiÃ¡ trá»‹</th>
+            <th style="border:1px solid #cbd5e1; padding:8px; text-align:left;">Diá»…n giáº£i</th>
           </tr>
         </thead>
         <tbody>
           ${adRows}
           <tr>
-            <td style="border:1px solid #cbd5e1; padding:8px;">Lead tiếp nhận</td>
+            <td style="border:1px solid #cbd5e1; padding:8px;">Lead tiáº¿p nháº­n</td>
             <td style="border:1px solid #cbd5e1; padding:8px; text-align:right; font-weight:bold;">${receivedCount}</td>
-            <td style="border:1px solid #cbd5e1; padding:8px;">Tổng hồ sơ tạo trong kỳ</td>
+            <td style="border:1px solid #cbd5e1; padding:8px;">Tá»•ng há»“ sÆ¡ táº¡o trong ká»³</td>
           </tr>
           <tr style="background:#f8fafc;">
-            <td style="border:1px solid #cbd5e1; padding:8px;">Lead hợp lệ</td>
+            <td style="border:1px solid #cbd5e1; padding:8px;">Lead há»£p lá»‡</td>
             <td style="border:1px solid #cbd5e1; padding:8px; text-align:right; font-weight:bold;">${validCount}</td>
-            <td style="border:1px solid #cbd5e1; padding:8px;">Đã loại trừ thư rác</td>
+            <td style="border:1px solid #cbd5e1; padding:8px;">ÄÃ£ loáº¡i trá»« thÆ° rÃ¡c</td>
           </tr>
           <tr>
-            <td style="border:1px solid #cbd5e1; padding:8px;">Chốt thành công</td>
+            <td style="border:1px solid #cbd5e1; padding:8px;">Chá»‘t thÃ nh cÃ´ng</td>
             <td style="border:1px solid #cbd5e1; padding:8px; text-align:right; font-weight:bold;">${wonCount} (${winRateText})</td>
-            <td style="border:1px solid #cbd5e1; padding:8px;">Số hồ sơ chốt / Tỷ lệ chốt trên Lead hợp lệ</td>
+            <td style="border:1px solid #cbd5e1; padding:8px;">Sá»‘ há»“ sÆ¡ chá»‘t / Tá»· lá»‡ chá»‘t trÃªn Lead há»£p lá»‡</td>
           </tr>
         </tbody>
       </table>
@@ -629,12 +629,12 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
     const sigHtml = `
       <div style="margin-top:28px; display:flex; justify-content:space-between; font-size:12px;">
         <div>
-          <strong>NGƯỜI LẬP BÁO CÁO</strong>
-          <p style="margin-top:36px;">${user?.fullName || 'Nhân sự Toàn Trung'} (${user?.roleName || ''})</p>
+          <strong>NGÆ¯á»œI Láº¬P BÃO CÃO</strong>
+          <p style="margin-top:36px;">${user?.fullName || 'NhÃ¢n sá»± ToÃ n Trung'} (${user?.roleName || ''})</p>
         </div>
         <div style="text-align:right;">
-          <strong>PHÊ DUYỆT</strong>
-          <p style="margin-top:36px;">Ban Giám đốc Công ty Toàn Trung</p>
+          <strong>PHÃŠ DUYá»†T</strong>
+          <p style="margin-top:36px;">Ban GiÃ¡m Ä‘á»‘c CÃ´ng ty ToÃ n Trung</p>
         </div>
       </div>
     `;
@@ -658,14 +658,14 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
     setDispatchError(null);
     const targetNames =
       isDirectorOrAdmin && dispatchScope === 'BROADCAST_ALL'
-        ? 'Toàn công ty'
+        ? 'ToÃ n cÃ´ng ty'
         : DEPARTMENTS.filter((d) =>
             (isDirectorOrAdmin ? selectedDepts : [lockedDeptId]).includes(d.id),
           )
             .map((d) => d.label)
-            .join(', ') || 'Phòng ban';
+            .join(', ') || 'PhÃ²ng ban';
 
-    const toastMessage = `Đã gửi báo cáo tới ${targetNames}`;
+    const toastMessage = `ÄÃ£ gá»­i bÃ¡o cÃ¡o tá»›i ${targetNames}`;
 
     try {
       const currentHtml = editorRef.current ? editorRef.current.innerHTML : docHtml;
@@ -684,10 +684,10 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
         method: 'POST',
         csrfToken: user?.csrfToken,
         body: {
-          title: `Báo cáo mới: ${docTitle}`,
-          summary: `${toastMessage} · Người lập: ${user?.fullName || 'Điều hành'}.`,
-          category: 'Báo cáo & Điều hành',
-          actionLabel: 'Mở đọc báo cáo',
+          title: `BÃ¡o cÃ¡o má»›i: ${docTitle}`,
+          summary: `${toastMessage} Â· NgÆ°á»i láº­p: ${user?.fullName || 'Äiá»u hÃ nh'}.`,
+          category: 'BÃ¡o cÃ¡o & Äiá»u hÃ nh',
+          actionLabel: 'Má»Ÿ Ä‘á»c bÃ¡o cÃ¡o',
           actionUrl: '/reports?section=composer',
           contentHtml: currentHtml,
           targetDepartments: targetDeptList,
@@ -705,7 +705,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
         title: docTitle,
         summary: toastMessage,
         contentHtml: currentHtml,
-        authorName: user?.fullName || 'Điều hành',
+        authorName: user?.fullName || 'Äiá»u hÃ nh',
         authorRole: user?.roleName || '',
         createdAt: new Date().toISOString(),
       };
@@ -714,7 +714,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
       setPreviewOpen(false);
     } catch (err) {
       setDispatchError(
-        err instanceof Error ? err.message : 'Không thể phát hành báo cáo. Vui lòng thử lại.',
+        err instanceof Error ? err.message : 'KhÃ´ng thá»ƒ phÃ¡t hÃ nh bÃ¡o cÃ¡o. Vui lÃ²ng thá»­ láº¡i.',
       );
     } finally {
       setDispatching(false);
@@ -731,7 +731,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
             onClick={() => setDispatchError(null)}
             className="font-bold hover:underline"
           >
-            Đóng
+            ÄÃ³ng
           </button>
         </div>
       )}
@@ -749,7 +749,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
                   href="/notifications"
                   className="text-xs font-semibold text-blue-400 hover:text-blue-300 inline-flex items-center gap-1"
                 >
-                  <span>Xem trong Thông báo</span>
+                  <span>Xem trong ThÃ´ng bÃ¡o</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
@@ -759,20 +759,20 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
             type="button"
             onClick={() => setDispatchToast(null)}
             className="text-slate-400 hover:text-white p-1"
-            aria-label="Đóng thông báo"
+            aria-label="ÄÃ³ng thÃ´ng bÃ¡o"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* Khối phát hành & xuất văn bản */}
+      {/* Khá»‘i phÃ¡t hÃ nh & xuáº¥t vÄƒn báº£n */}
       <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-slate-900">Phát hành báo cáo nội bộ</h2>
+            <h2 className="text-sm font-bold text-slate-900">PhÃ¡t hÃ nh bÃ¡o cÃ¡o ná»™i bá»™</h2>
             <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
-              {scopeSiteLabel} · {periodStart} → {periodEnd}
+              {scopeSiteLabel} Â· {periodStart} â†’ {periodEnd}
             </p>
           </div>
 
@@ -784,7 +784,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
               className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 transition"
             >
               <FileText className="w-3.5 h-3.5 text-[#1E3A8A]" />
-              <span>{savingDraft ? 'Đang lưu...' : 'Lưu nháp'}</span>
+              <span>{savingDraft ? 'Äang lÆ°u...' : 'LÆ°u nhÃ¡p'}</span>
             </button>
             <button
               type="button"
@@ -793,7 +793,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
               className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 transition disabled:opacity-50"
             >
               <Download className="w-3.5 h-3.5 text-emerald-700" />
-              <span>{exportingDocx ? 'Đang xuất Word...' : 'Tải Word (.docx)'}</span>
+              <span>{exportingDocx ? 'Äang xuáº¥t Word...' : 'Táº£i Word (.docx)'}</span>
             </button>
             <button
               type="button"
@@ -801,7 +801,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
               className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
             >
               <Eye className="w-3.5 h-3.5 text-blue-700" />
-              <span>Xem bản in</span>
+              <span>Xem báº£n in</span>
             </button>
             <button
               type="button"
@@ -810,7 +810,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
               className="h-9 px-3.5 rounded-lg bg-[#0B1D48] hover:bg-[#172D6E] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>{dispatching ? 'Đang gửi...' : 'Phát hành'}</span>
+              <span>{dispatching ? 'Äang gá»­i...' : 'PhÃ¡t hÃ nh'}</span>
             </button>
           </div>
         </div>
@@ -824,7 +824,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
                   checked={dispatchScope === 'BROADCAST_ALL'}
                   onChange={() => setDispatchScope('BROADCAST_ALL')}
                 />
-                <span>Toàn công ty</span>
+                <span>ToÃ n cÃ´ng ty</span>
               </label>
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
@@ -832,7 +832,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
                   checked={dispatchScope === 'CUSTOM_DEPARTMENTS'}
                   onChange={() => setDispatchScope('CUSTOM_DEPARTMENTS')}
                 />
-                <span>Chọn phòng ban nhận</span>
+                <span>Chá»n phÃ²ng ban nháº­n</span>
               </label>
             </div>
 
@@ -864,15 +864,15 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
         )}
       </div>
 
-      {/* Báo cáo đã lưu & phát hành */}
+      {/* BÃ¡o cÃ¡o Ä‘Ã£ lÆ°u & phÃ¡t hÃ nh */}
       {archivedReports.length > 0 && (
         <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs space-y-2 text-xs">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 font-bold text-slate-900">
               <History className="w-4 h-4 text-[#1E3A8A]" />
-              <span>Báo cáo đã lưu &amp; phát hành ({archivedReports.length})</span>
+              <span>BÃ¡o cÃ¡o Ä‘Ã£ lÆ°u &amp; phÃ¡t hÃ nh ({archivedReports.length})</span>
             </div>
-            <span className="text-slate-500">Chọn để mở lại nội dung</span>
+            <span className="text-slate-500">Chá»n Ä‘á»ƒ má»Ÿ láº¡i ná»™i dung</span>
           </div>
           <div className="flex gap-2 overflow-x-auto pb-1">
             {archivedReports.map((item) => (
@@ -895,21 +895,21 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
                   </span>
                 </div>
                 <p className="font-semibold text-xs text-slate-900 truncate mt-0.5">{item.title}</p>
-                <p className="text-[11px] text-slate-500 truncate">Người lập: {item.authorName}</p>
+                <p className="text-[11px] text-slate-500 truncate">NgÆ°á»i láº­p: {item.authorName}</p>
               </button>
             ))}
           </div>
         </div>
       )}
 
-      {/* Thanh công cụ soạn thảo */}
+      {/* Thanh cÃ´ng cá»¥ soáº¡n tháº£o */}
       <div className="sticky top-2 z-20 max-w-5xl mx-auto bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl px-3 py-1.5 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
             onClick={() => applyCommand('formatBlock', 'H2')}
             className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-700"
-            title="Tiêu đề mục lớn"
+            title="TiÃªu Ä‘á» má»¥c lá»›n"
           >
             <Heading1 className="w-4 h-4" />
           </button>
@@ -917,7 +917,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
             type="button"
             onClick={() => applyCommand('formatBlock', 'H3')}
             className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-700"
-            title="Tiêu đề mục con"
+            title="TiÃªu Ä‘á» má»¥c con"
           >
             <Heading2 className="w-4 h-4" />
           </button>
@@ -926,7 +926,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
             type="button"
             onClick={() => applyCommand('bold')}
             className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-700"
-            title="In đậm"
+            title="In Ä‘áº­m"
           >
             <Bold className="w-4 h-4" />
           </button>
@@ -934,7 +934,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
             type="button"
             onClick={() => applyCommand('italic')}
             className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-700"
-            title="In nghiêng"
+            title="In nghiÃªng"
           >
             <Italic className="w-4 h-4" />
           </button>
@@ -942,7 +942,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
             type="button"
             onClick={() => applyCommand('underline')}
             className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-700"
-            title="Gạch chân"
+            title="Gáº¡ch chÃ¢n"
           >
             <Underline className="w-4 h-4" />
           </button>
@@ -950,7 +950,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
             type="button"
             onClick={() => applyCommand('insertUnorderedList')}
             className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-700"
-            title="Danh sách"
+            title="Danh sÃ¡ch"
           >
             <List className="w-4 h-4" />
           </button>
@@ -961,7 +961,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
             className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold inline-flex items-center gap-1"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            <span>Nạp số liệu kỳ này</span>
+            <span>Náº¡p sá»‘ liá»‡u ká»³ nÃ y</span>
           </button>
           <button
             type="button"
@@ -969,7 +969,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
             className="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#0B1D48] border border-sky-200 font-semibold inline-flex items-center gap-1"
           >
             <Table className="w-3.5 h-3.5 text-sky-700" />
-            <span>Chèn bảng mẫu tháng</span>
+            <span>ChÃ¨n báº£ng máº«u thÃ¡ng</span>
           </button>
           <button
             type="button"
@@ -977,7 +977,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
             className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1E3A8A] font-semibold inline-flex items-center gap-1"
           >
             <Table className="w-3.5 h-3.5" />
-            <span>Chèn bảng chỉ số</span>
+            <span>ChÃ¨n báº£ng chá»‰ sá»‘</span>
           </button>
           <button
             type="button"
@@ -985,7 +985,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
             className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold inline-flex items-center gap-1"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Chèn chữ ký</span>
+            <span>ChÃ¨n chá»¯ kÃ½</span>
           </button>
         </div>
 
@@ -994,7 +994,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
             type="button"
             onClick={() => setFontScale((s) => Math.max(85, s - 10))}
             className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600"
-            title="Thu nhỏ cỡ chữ"
+            title="Thu nhá» cá»¡ chá»¯"
           >
             <ZoomOut className="w-4 h-4" />
           </button>
@@ -1005,7 +1005,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
             type="button"
             onClick={() => setFontScale((s) => Math.min(135, s + 10))}
             className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600"
-            title="Phóng to cỡ chữ"
+            title="PhÃ³ng to cá»¡ chá»¯"
           >
             <ZoomIn className="w-4 h-4" />
           </button>
@@ -1033,21 +1033,21 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
               </div>
               <div>
                 <p className="font-bold text-xs uppercase tracking-wider text-[#1E3A8A]">
-                  CÔNG TY CỔ PHẦN ĐIỆN TỬ VIỄN THÔNG TOÀN TRUNG
+                  CÃ”NG TY Cá»” PHáº¦N ÄIá»†N Tá»¬ VIá»„N THÃ”NG TOÃ€N TRUNG
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  Mã văn bản: TT-RPT-{getVnYmdDate()} · {scopeSiteLabel}
+                  MÃ£ vÄƒn báº£n: TT-RPT-{getVnYmdDate()} Â· {scopeSiteLabel}
                 </p>
               </div>
             </div>
             <div className="text-left sm:text-right text-[11px] text-slate-500">
               <p>
-                TP. Hồ Chí Minh, ngày{' '}
+                TP. Há»“ ChÃ­ Minh, ngÃ y{' '}
                 {new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }).format(
                   new Date(),
                 )}
               </p>
-              <p className="font-semibold text-slate-700">Người lập: {user?.fullName}</p>
+              <p className="font-semibold text-slate-700">NgÆ°á»i láº­p: {user?.fullName}</p>
             </div>
           </div>
 
@@ -1058,7 +1058,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
               isDirtyDraftRef.current = true;
               setDocTitle(e.target.value);
             }}
-            aria-label="Tiêu đề báo cáo"
+            aria-label="TiÃªu Ä‘á» bÃ¡o cÃ¡o"
             className="w-full font-display font-extrabold text-lg sm:text-xl text-center text-[#1E3A8A] mb-5 pb-2 border-b border-dashed border-slate-200 focus:border-[#2563EB] outline-none"
           />
 
@@ -1075,7 +1075,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
         </div>
       </div>
 
-      {/* Xem trước bản in A4 (Native <dialog> modal) */}
+      {/* Xem trÆ°á»›c báº£n in A4 (Native <dialog> modal) */}
       {previewOpen && (
         <dialog
           open
@@ -1092,20 +1092,20 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
             e.preventDefault();
             setPreviewOpen(false);
           }}
-          aria-label="Xem trước bản in báo cáo"
-          className="fixed inset-0 z-50 m-0 h-full w-full max-h-none max-w-none bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          aria-label="Xem trÆ°á»›c báº£n in bÃ¡o cÃ¡o"
+          className="fixed inset-0 z-50 m-0 h-full w-full max-h-none max-w-none bg-slate-900/60 flex items-center justify-center p-4"
         >
           <div className="bg-white w-full max-w-4xl max-h-[90vh] rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
             <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
               <div className="flex items-center gap-2 font-bold text-slate-900 text-sm">
                 <FileText className="w-4 h-4 text-[#2563EB]" />
-                <span>Xem trước bản in A4</span>
+                <span>Xem trÆ°á»›c báº£n in A4</span>
               </div>
               <button
                 type="button"
                 onClick={() => setPreviewOpen(false)}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
-                aria-label="Đóng xem trước"
+                aria-label="ÄÃ³ng xem trÆ°á»›c"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1129,7 +1129,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
                 onClick={() => setPreviewOpen(false)}
                 className="h-9 px-3.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
               >
-                Quay lại
+                Quay láº¡i
               </button>
               <button
                 type="button"
@@ -1138,7 +1138,7 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
                 className="h-9 px-4 rounded-lg bg-[#0B1D48] hover:bg-[#172D6E] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>{dispatching ? 'Đang gửi...' : 'Xác nhận & Phát hành'}</span>
+                <span>{dispatching ? 'Äang gá»­i...' : 'XÃ¡c nháº­n & PhÃ¡t hÃ nh'}</span>
               </button>
             </div>
           </div>

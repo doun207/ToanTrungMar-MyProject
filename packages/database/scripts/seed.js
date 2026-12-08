@@ -67,36 +67,44 @@ const BA_ROLES = [
 ];
 
 const BA_PRODUCTS_AUTHORITATIVE = [
-  // I. Màn hình LED (8 mục: id 1..8)
+  // I. Màn hình LED (9 mục: id 1..8, 26)
   { id: 1, categoryGroup: 'led_screen', productCode: 'LED_INDOOR', legacyCode: 'LED_INDOOR', productName: 'Màn hình LED Indoor', unit: 'm2' },
   { id: 2, categoryGroup: 'led_screen', productCode: 'LED_OUTDOOR', legacyCode: 'LED_OUTDOOR', productName: 'Màn hình LED Outdoor', unit: 'm2' },
   { id: 3, categoryGroup: 'led_screen', productCode: 'LED_CURVED', legacyCode: 'LED_HALL', productName: 'Màn hình LED Cong', unit: 'm2' },
-  { id: 4, categoryGroup: 'led_screen', productCode: 'LED_MESH', legacyCode: 'LED_MEETING', productName: 'Màn hình LED lưới', unit: 'm2' },
-  { id: 5, categoryGroup: 'led_screen', productCode: 'LED_GOB', legacyCode: 'LED_STAGE_EVENT', productName: 'Màn hình GOB', unit: 'm2' },
-  { id: 6, categoryGroup: 'led_screen', productCode: 'LED_COB', legacyCode: 'LED_ADS_3D', productName: 'Màn hình COB', unit: 'm2' },
+  { id: 4, categoryGroup: 'led_screen', productCode: 'LED_TRANSPARENT', legacyCode: 'LED_MESH', productName: 'Màn hình LED trong suốt', unit: 'm2' },
+  { id: 5, categoryGroup: 'led_screen', productCode: 'LED_GOB', legacyCode: 'LED_STAGE_EVENT', productName: 'Màn hình LED GOB', unit: 'm2' },
+  { id: 6, categoryGroup: 'led_screen', productCode: 'LED_COB', legacyCode: 'LED_ADS_3D', productName: 'Màn hình LED COB', unit: 'm2' },
   { id: 7, categoryGroup: 'led_screen', productCode: 'LED_LCD', legacyCode: 'LED_TRANSPARENT_FLEX', productName: 'Màn hình LCD', unit: 'bộ' },
-  { id: 8, categoryGroup: 'led_screen', productCode: 'LED_OTHER', legacyCode: 'LED_STANDEE_POSTER', productName: 'Khác (Màn hình LED)', unit: 'yêu cầu' },
+  { id: 8, categoryGroup: 'led_screen', productCode: 'LED_SOLAR', legacyCode: 'LED_OTHER', productName: 'Màn hình LED năng lượng mặt trời', unit: 'bộ' },
+  { id: 26, categoryGroup: 'led_screen', productCode: 'LED_WELCOME_GATE', legacyCode: 'LED_WELCOME_GATE', productName: 'Màn hình LED cổng chào', unit: 'bộ' },
 
-  // II. Bảng Điện Tử (12 mục: id 9..20)
-  { id: 9, categoryGroup: 'electronic_board', productCode: 'BOARD_PRODUCTIVITY', legacyCode: 'BOARD_MATRIX', productName: 'Bảng Năng suất', unit: 'bộ' },
+  // II. Bảng Điện Tử (19 mục: id 9..20, 27..33)
+  { id: 9, categoryGroup: 'electronic_board', productCode: 'BOARD_PRODUCTIVITY', legacyCode: 'BOARD_MATRIX', productName: 'Bảng năng suất nhà máy', unit: 'bộ' },
   { id: 10, categoryGroup: 'electronic_board', productCode: 'BOARD_SPORTS', legacyCode: 'BOARD_PRODUCTION', productName: 'Bảng thi đấu thể thao', unit: 'bộ' },
-  { id: 11, categoryGroup: 'electronic_board', productCode: 'BOARD_MARATHON', legacyCode: 'BOARD_SAFETY', productName: 'Bảng Marathon', unit: 'bộ' },
-  { id: 12, categoryGroup: 'electronic_board', productCode: 'BOARD_SHOTLOCK', legacyCode: 'BOARD_FINANCE_GOLD', productName: 'Bảng Shotlock', unit: 'bộ' },
-  { id: 13, categoryGroup: 'electronic_board', productCode: 'BOARD_SAFETY', legacyCode: 'BOARD_WELCOME_GATE', productName: 'Bảng An toàn lao động', unit: 'bộ' },
-  { id: 14, categoryGroup: 'electronic_board', productCode: 'BOARD_AIRPORT_BUS', legacyCode: 'BOARD_TRAFFIC_VMS', productName: 'Bảng LED xe buýt sân bay', unit: 'bộ' },
-  { id: 15, categoryGroup: 'electronic_board', productCode: 'BOARD_MODBUS', legacyCode: 'BOARD_SCOREBOARD', productName: 'Bảng LED Modbus', unit: 'bộ' },
-  { id: 16, categoryGroup: 'electronic_board', productCode: 'BOARD_BUS', legacyCode: 'BOARD_PARKING', productName: 'Bảng LED xe buýt', unit: 'bộ' },
+  { id: 11, categoryGroup: 'electronic_board', productCode: 'BOARD_MARATHON', legacyCode: 'BOARD_SAFETY', productName: 'Bảng marathon', unit: 'bộ' },
+  { id: 12, categoryGroup: 'electronic_board', productCode: 'BOARD_SHOTCLOCK', legacyCode: 'BOARD_SHOTLOCK', productName: 'Bảng shotclock', unit: 'bộ' },
+  { id: 13, categoryGroup: 'electronic_board', productCode: 'BOARD_SAFETY', legacyCode: 'BOARD_WELCOME_GATE', productName: 'Bảng an toàn lao động', unit: 'bộ' },
+  { id: 14, categoryGroup: 'electronic_board', productCode: 'BOARD_AIRPORT_BUS', legacyCode: 'BOARD_TRAFFIC_VMS', productName: 'Bảng xe buýt sân bay', unit: 'bộ' },
+  { id: 15, categoryGroup: 'electronic_board', productCode: 'BOARD_MODBUS', legacyCode: 'BOARD_SCOREBOARD', productName: 'Bảng modbus', unit: 'bộ' },
+  { id: 16, categoryGroup: 'electronic_board', productCode: 'BOARD_BUS_STOP', legacyCode: 'BOARD_BUS', productName: 'Bảng LED nhà chờ xe buýt', unit: 'bộ' },
   { id: 17, categoryGroup: 'electronic_board', productCode: 'BOARD_CLOCK', legacyCode: 'BOARD_QMS', productName: 'Đồng hồ LED', unit: 'bộ' },
-  { id: 18, categoryGroup: 'electronic_board', productCode: 'BOARD_TEMP_HUMIDITY', legacyCode: 'BOARD_ANDON', productName: 'Bảng hiển thị nhiệt độ độ ẩm', unit: 'bộ' },
-  { id: 19, categoryGroup: 'electronic_board', productCode: 'BOARD_GOLD_PRICE', legacyCode: 'BOARD_CLOCK', productName: 'Bảng LED giá vàng', unit: 'bộ' },
-  { id: 20, categoryGroup: 'electronic_board', productCode: 'BOARD_PARKING_FEE', legacyCode: 'BOARD_ENV_SENSOR', productName: 'Bảng LED thu phí giữ xe', unit: 'bộ' },
+  { id: 18, categoryGroup: 'electronic_board', productCode: 'BOARD_TEMP_HUMIDITY', legacyCode: 'BOARD_ANDON', productName: 'Bảng nhiệt độ độ ẩm', unit: 'bộ' },
+  { id: 19, categoryGroup: 'electronic_board', productCode: 'BOARD_GOLD_PRICE', legacyCode: 'BOARD_CLOCK', productName: 'Bảng giá vàng', unit: 'bộ' },
+  { id: 20, categoryGroup: 'electronic_board', productCode: 'BOARD_PARKING_FEE', legacyCode: 'BOARD_ENV_SENSOR', productName: 'Bảng hiển thị phí giữ xe', unit: 'bộ' },
+  { id: 27, categoryGroup: 'electronic_board', productCode: 'BOARD_GARMENT_PROD', legacyCode: 'BOARD_GARMENT_PROD', productName: 'Bảng năng suất may', unit: 'bộ' },
+  { id: 28, categoryGroup: 'electronic_board', productCode: 'BOARD_ENV_MONITOR', legacyCode: 'BOARD_ENV_MONITOR', productName: 'Bảng điện tử quan trắc', unit: 'bộ' },
+  { id: 29, categoryGroup: 'electronic_board', productCode: 'BOARD_DISPLAY', legacyCode: 'BOARD_DISPLAY', productName: 'Bảng hiển thị', unit: 'bộ' },
+  { id: 30, categoryGroup: 'electronic_board', productCode: 'BOARD_MODBUS_TCPIP', legacyCode: 'BOARD_MODBUS_TCPIP', productName: 'Bảng Modbus TCP/IP', unit: 'bộ' },
+  { id: 31, categoryGroup: 'electronic_board', productCode: 'BOARD_PARKING_SLOT', legacyCode: 'BOARD_PARKING_SLOT', productName: 'Bảng LED hiển thị chỗ trống bãi giữ xe', unit: 'bộ' },
+  { id: 32, categoryGroup: 'electronic_board', productCode: 'BOARD_QUEUE_STT', legacyCode: 'BOARD_QUEUE_STT', productName: 'Bảng LED STT tự động', unit: 'bộ' },
+  { id: 33, categoryGroup: 'electronic_board', productCode: 'BOARD_7SEG', legacyCode: 'BOARD_7SEG', productName: 'Bảng LED 7 đoạn', unit: 'bộ' },
 
   // III. Nhu cầu Khác (5 mục: id 21..25)
-  { id: 21, categoryGroup: 'other', productCode: 'OTHER_REPAIR', legacyCode: 'OTHER_REPAIR_MAINT', productName: 'Hỏi sửa chữa', unit: 'yêu cầu' },
-  { id: 22, categoryGroup: 'other', productCode: 'OTHER_NO_INFO', legacyCode: 'OTHER_RENTAL', productName: 'Không cung cấp thông tin', unit: 'yêu cầu' },
-  { id: 23, categoryGroup: 'other', productCode: 'OTHER_SPECIAL', legacyCode: 'OTHER_PARTS', productName: 'Hỏi sản phẩm đặc biệt', unit: 'yêu cầu' },
-  { id: 24, categoryGroup: 'other', productCode: 'OTHER_RENTAL', legacyCode: 'OTHER_UNDECIDED', productName: 'Hỏi thuê', unit: 'yêu cầu' },
-  { id: 25, categoryGroup: 'other', productCode: 'OTHER_MISMATCH', legacyCode: 'OTHER_CUSTOM', productName: 'Không đúng nhu cầu', unit: 'yêu cầu' },
+  { id: 21, categoryGroup: 'other', productCode: 'OTHER_REPAIR', legacyCode: 'OTHER_REPAIR_MAINT', productName: 'Sửa chữa, bảo hành', unit: 'yêu cầu' },
+  { id: 22, categoryGroup: 'other', productCode: 'OTHER_PARTS', legacyCode: 'OTHER_NO_INFO', productName: 'Hỏi mua linh kiện, vật tư', unit: 'yêu cầu' },
+  { id: 23, categoryGroup: 'other', productCode: 'OTHER_SPECIAL', legacyCode: 'OTHER_SPECIAL', productName: 'Sản phẩm đặc biệt', unit: 'yêu cầu' },
+  { id: 24, categoryGroup: 'other', productCode: 'OTHER_RENTAL', legacyCode: 'OTHER_RENTAL', productName: 'Hỏi thuê', unit: 'yêu cầu' },
+  { id: 25, categoryGroup: 'other', productCode: 'OTHER_RELOCATE', legacyCode: 'OTHER_MISMATCH', productName: 'Di dời màn hình', unit: 'yêu cầu' },
 ];
 
 const UNAPPROVED_SLA_KEYS = [

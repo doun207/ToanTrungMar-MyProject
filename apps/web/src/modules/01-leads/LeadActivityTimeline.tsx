@@ -238,40 +238,46 @@ function statusLabel(status: string | null): string | null {
   return PIPELINE_STATUS_LABELS[status as PipelineStatus] || status;
 }
 
+const TIMELINE_VN_YMD_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+const TIMELINE_VN_DATE_FMT = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+const TIMELINE_VN_TIME_FMT = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+let cachedTimelineDayRef = { ts: 0, todayKey: '', yesterdayKey: '' };
+function getTimelineTodayYesterday() {
+  const now = Date.now();
+  if (now - cachedTimelineDayRef.ts > 60_000 || !cachedTimelineDayRef.todayKey) {
+    cachedTimelineDayRef = {
+      ts: now,
+      todayKey: TIMELINE_VN_YMD_FMT.format(new Date(now)),
+      yesterdayKey: TIMELINE_VN_YMD_FMT.format(new Date(now - 86400000)),
+    };
+  }
+  return cachedTimelineDayRef;
+}
+
 function getVnDateGroupInfo(iso: string): { dayKey: string; dayLabel: string; timeOnly: string } {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) {
     return { dayKey: 'unknown', dayLabel: 'Khác', timeOnly: '—' };
   }
-  const dayKey = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(d);
-  const todayKey = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
-  const yesterdayKey = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date(Date.now() - 86400000));
-  const dateDisplay = new Intl.DateTimeFormat('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(d);
-  const timeOnly = new Intl.DateTimeFormat('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(d);
+  const dayKey = TIMELINE_VN_YMD_FMT.format(d);
+  const { todayKey, yesterdayKey } = getTimelineTodayYesterday();
+  const dateDisplay = TIMELINE_VN_DATE_FMT.format(d);
+  const timeOnly = TIMELINE_VN_TIME_FMT.format(d);
   let dayLabel = dateDisplay;
   if (dayKey === todayKey) dayLabel = `Hôm nay · ${dateDisplay}`;
   else if (dayKey === yesterdayKey) dayLabel = `Hôm qua · ${dateDisplay}`;

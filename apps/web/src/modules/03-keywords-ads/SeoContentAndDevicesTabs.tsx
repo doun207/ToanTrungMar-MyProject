@@ -10,6 +10,11 @@ import {
   MktSpreadsheetCalcBar,
   type useMktExcelSelection,
 } from '@/components/common/MktSpreadsheetCalcBar';
+import {
+  ActiveColumnFiltersBar,
+  ColumnFilterHeader,
+  useTableColumnFilters,
+} from '@/components/common/TableColumnFilter';
 
 type SeoSpecTables = M03AdsSeoDashboardDto['seo']['tables'];
 
@@ -308,7 +313,7 @@ export function SeoPagesTabSection({
   const [pageQuery, setPageQuery] = useState('');
   const [onlyWithClicks, setOnlyWithClicks] = useState(false);
 
-  const displayPages = useMemo(() => {
+  const baseDisplayPages = useMemo(() => {
     const q = pageQuery.trim().toLowerCase();
     return pageRowsFiltered.filter((r) => {
       if (onlyWithClicks && r.clicks <= 0) return false;
@@ -316,6 +321,24 @@ export function SeoPagesTabSection({
       return true;
     });
   }, [pageRowsFiltered, pageQuery, onlyWithClicks]);
+
+  const pageColAccessors = useMemo(
+    () => ({
+      url: (r: SeoSpecTables['pages']['rows'][number]) => r.key,
+      clicks: (r: SeoSpecTables['pages']['rows'][number]) => r.clicks,
+      impressions: (r: SeoSpecTables['pages']['rows'][number]) => r.impressions,
+      ctr: (r: SeoSpecTables['pages']['rows'][number]) =>
+        r.ctrPct !== null ? `${r.ctrPct.toFixed(2)}%` : '—',
+      position: (r: SeoSpecTables['pages']['rows'][number]) =>
+        r.averagePosition !== null ? r.averagePosition.toFixed(1) : '—',
+      change: (r: SeoSpecTables['pages']['rows'][number]) =>
+        formatSafePeriodComparison(r.clicks, r.previousClicks).label,
+    }),
+    [],
+  );
+
+  const pageColFilter = useTableColumnFilters(baseDisplayPages, pageColAccessors);
+  const displayPages = pageColFilter.filteredRows;
 
   const baseDomain = (websiteDomain || 'toantrung.com.vn')
     .trim()
@@ -374,6 +397,21 @@ export function SeoPagesTabSection({
         stats={seoExcelCalc.stats}
         onClear={seoExcelCalc.clearSelection}
       />
+      <div className="px-3 py-1.5">
+        <ActiveColumnFiltersBar
+          filters={pageColFilter.filters}
+          labels={{
+            url: 'URL trang đích',
+            clicks: 'Click tìm kiếm',
+            impressions: 'Hiển thị tìm kiếm',
+            ctr: 'CTR',
+            position: 'Vị trí trung bình',
+            change: 'So kỳ trước',
+          }}
+          onClearOne={(k) => pageColFilter.setColumnFilter(k, null)}
+          onClearAll={pageColFilter.clearAllFilters}
+        />
+      </div>
       <div
         tabIndex={0}
         role="region"
@@ -394,22 +432,63 @@ export function SeoPagesTabSection({
             </tr>
             <tr className="border-b border-slate-200">
               <th scope="col" className="py-2.5 px-4 text-left font-semibold">
-                URL trang đích
+                <ColumnFilterHeader
+                  colKey="url"
+                  label="URL trang đích"
+                  filters={pageColFilter.filters}
+                  options={pageColFilter.getUniqueOptions('url')}
+                  onChangeFilter={pageColFilter.setColumnFilter}
+                />
               </th>
               <th scope="col" className="py-2.5 px-3 text-right font-semibold">
-                Click tìm kiếm
+                <ColumnFilterHeader
+                  colKey="clicks"
+                  label="Click tìm kiếm"
+                  align="right"
+                  filters={pageColFilter.filters}
+                  options={pageColFilter.getUniqueOptions('clicks')}
+                  onChangeFilter={pageColFilter.setColumnFilter}
+                />
               </th>
               <th scope="col" className="py-2.5 px-3 text-right font-semibold">
-                Hiển thị tìm kiếm
+                <ColumnFilterHeader
+                  colKey="impressions"
+                  label="Hiển thị tìm kiếm"
+                  align="right"
+                  filters={pageColFilter.filters}
+                  options={pageColFilter.getUniqueOptions('impressions')}
+                  onChangeFilter={pageColFilter.setColumnFilter}
+                />
               </th>
               <th scope="col" className="py-2.5 px-3 text-right font-semibold">
-                CTR
+                <ColumnFilterHeader
+                  colKey="ctr"
+                  label="CTR"
+                  align="right"
+                  filters={pageColFilter.filters}
+                  options={pageColFilter.getUniqueOptions('ctr')}
+                  onChangeFilter={pageColFilter.setColumnFilter}
+                />
               </th>
               <th scope="col" className="py-2.5 px-3 text-right font-semibold">
-                Vị trí trung bình
+                <ColumnFilterHeader
+                  colKey="position"
+                  label="Vị trí trung bình"
+                  align="right"
+                  filters={pageColFilter.filters}
+                  options={pageColFilter.getUniqueOptions('position')}
+                  onChangeFilter={pageColFilter.setColumnFilter}
+                />
               </th>
               <th scope="col" className="py-2.5 px-3 text-right font-semibold">
-                So kỳ trước
+                <ColumnFilterHeader
+                  colKey="change"
+                  label="So kỳ trước"
+                  align="right"
+                  filters={pageColFilter.filters}
+                  options={pageColFilter.getUniqueOptions('change')}
+                  onChangeFilter={pageColFilter.setColumnFilter}
+                />
               </th>
               {queryPageLinksCount > 0 && (
                 <th scope="col" className="py-2.5 px-4 text-right font-semibold">

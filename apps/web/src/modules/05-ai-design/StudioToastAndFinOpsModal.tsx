@@ -34,7 +34,7 @@ export function StudioToastsAndMobileSwitcher(props: {
                 <CheckCircle2 className="h-4 w-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold text-slate-900">Đã cập nhật thành công</div>
+                <div className="text-xs font-bold text-slate-900">ÄÃ£ cáº­p nháº­t thÃ nh cÃ´ng</div>
                 <div className="mt-0.5 text-xs text-slate-600 leading-relaxed">{successToast}</div>
               </div>
               <button
@@ -42,7 +42,7 @@ export function StudioToastsAndMobileSwitcher(props: {
                 onClick={() => setSuccessToast(null)}
                 className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
-                Đóng
+                ÄÃ³ng
               </button>
             </div>
           )}
@@ -56,7 +56,7 @@ export function StudioToastsAndMobileSwitcher(props: {
                 <ShieldAlert className="h-4 w-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold text-red-900">Thông báo hệ thống</div>
+                <div className="text-xs font-bold text-red-900">ThÃ´ng bÃ¡o há»‡ thá»‘ng</div>
                 <div className="mt-0.5 text-xs text-red-700 leading-relaxed">{error}</div>
               </div>
               <button
@@ -64,7 +64,7 @@ export function StudioToastsAndMobileSwitcher(props: {
                 onClick={() => setError(null)}
                 className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
-                Đóng
+                ÄÃ³ng
               </button>
             </div>
           )}
@@ -74,9 +74,9 @@ export function StudioToastsAndMobileSwitcher(props: {
       {/* Mobile Switcher (<768px) */}
       <div className="md:hidden grid grid-cols-3 gap-1 bg-white border-b border-slate-200 px-3 py-1.5 shrink-0 text-xs font-bold">
         {[
-          { id: 'projects' as const, label: 'Dự án & Kho ảnh' },
-          { id: 'canvas' as const, label: 'Phối cảnh' },
-          { id: 'assistant' as const, label: 'Trợ lý & Thông số' },
+          { id: 'projects' as const, label: 'Dá»± Ã¡n & Kho áº£nh' },
+          { id: 'canvas' as const, label: 'Phá»‘i cáº£nh' },
+          { id: 'assistant' as const, label: 'Trá»£ lÃ½ & ThÃ´ng sá»‘' },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -109,7 +109,7 @@ export function StudioTokenFinOpsModal(props: {
       {showTokenFinOpsModal && (
         <div
           data-testid="m05-token-finops-modal"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-3 sm:p-6"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-3 sm:p-6"
           onClick={() => setShowTokenFinOpsModal(false)}
         >
           <div
@@ -120,7 +120,7 @@ export function StudioTokenFinOpsModal(props: {
               <div className="flex items-center gap-2">
                 <Coins className="w-4 h-4 text-purple-700" />
                 <span className="font-bold text-sm text-slate-900">
-                  Bảng Theo Dõi Tiêu Thụ Token &amp; Chi Phí AI — Studio Thiết Kế M05
+                  Báº£ng Theo DÃµi TiÃªu Thá»¥ Token &amp; Chi PhÃ­ AI â€” Studio Thiáº¿t Káº¿ M05
                 </span>
               </div>
               <button
@@ -129,7 +129,7 @@ export function StudioTokenFinOpsModal(props: {
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100"
               >
                 <X className="w-3.5 h-3.5" />
-                <span>Đóng</span>
+                <span>ÄÃ³ng</span>
               </button>
             </div>
             <AiFinOpsControlPanel

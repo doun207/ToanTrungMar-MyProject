@@ -101,7 +101,7 @@ const LEAD_FIELD_LABELS: Record<string, string> = {
   district: 'Quận / Huyện',
   installationAddress: 'Địa chỉ lắp đặt',
   products: 'Sản phẩm quan tâm',
-  customProductNote: 'Ghi chú kỹ thuật',
+  customProductNote: 'Khách hàng yêu cầu',
 };
 
 const LEAD_PII_CHANGE_KEYS = new Set([
@@ -161,6 +161,13 @@ function formatLeadChangeValue(key: string, val: unknown, isAnonymized: boolean)
   if (isAnonymized && LEAD_PII_CHANGE_KEYS.has(key)) return '***';
   if (key === 'pipelineStatus' && typeof val === 'string') {
     return (PIPELINE_STATUS_LABELS as Record<string, string>)[val] || val;
+  }
+  if (key === 'customProductNote' && typeof val === 'string') {
+    const cleaned = val
+      .replace(/\[Dịch vụ khác:\s*([^\]]+)\]/gi, '$1')
+      .replace(/\s*·\s*/g, ' · ')
+      .trim();
+    return cleaned ? cleaned.slice(0, 160) : 'Trống';
   }
   return String(val).slice(0, 120);
 }
@@ -1524,9 +1531,27 @@ export async function updateLeadInformation(
     let newProductsText = oldProductsText;
     if (input.productIds) {
       await tx.leadProduct.deleteMany({ where: { leadId } });
-      if (input.productIds.length > 0) {
+      let effectiveProductIds = [...input.productIds];
+      // Đảm bảo ghi chú kích thước / cấu hình kỹ thuật luôn được lưu vào DB ngay cả khi hồ sơ chưa chọn SP nào
+      if (effectiveProductIds.length === 0 && input.customProductNote?.trim()) {
+        const fallbackProd =
+          (await tx.product.findFirst({
+            where: { productCode: 'OTHER_SPECIAL', isActive: true },
+            select: { id: true },
+          })) ||
+          (await tx.product.findFirst({
+            where: { isActive: true },
+            orderBy: { id: 'asc' },
+            select: { id: true },
+          }));
+        if (fallbackProd) {
+          effectiveProductIds = [fallbackProd.id];
+        }
+      }
+
+      if (effectiveProductIds.length > 0) {
         const selectedCatalog = await tx.product.findMany({
-          where: { id: { in: input.productIds } },
+          where: { id: { in: effectiveProductIds } },
           select: { id: true, productName: true },
           orderBy: { id: 'asc' },
         });
@@ -1536,7 +1561,7 @@ export async function updateLeadInformation(
             .filter(Boolean)
             .join(', ') || null;
         await Promise.all(
-          input.productIds.map((productId) =>
+          effectiveProductIds.map((productId) =>
             tx.leadProduct.create({
               data: {
                 leadId,

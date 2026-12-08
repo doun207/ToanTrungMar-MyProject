@@ -1335,29 +1335,33 @@ export function AiDesignWorkspace() {
         />
       )}
 
-      <StudioTokenFinOpsModal
-        showTokenFinOpsModal={showTokenFinOpsModal}
-        setShowTokenFinOpsModal={setShowTokenFinOpsModal}
-        user={user}
-        setLiveTokenSummary={setLiveTokenSummary}
-      />
+      {showTokenFinOpsModal && (
+        <StudioTokenFinOpsModal
+          showTokenFinOpsModal={showTokenFinOpsModal}
+          setShowTokenFinOpsModal={setShowTokenFinOpsModal}
+          user={user}
+          setLiveTokenSummary={setLiveTokenSummary}
+        />
+      )}
 
-      <ModelRegistryModal
-        open={showModelRegistryModal}
-        onClose={() => setShowModelRegistryModal(false)}
-        snapshot={providerStatus?.modelRegistry}
-        canAdminRefresh={Boolean(user && hasBaPermission(user.roleCode, 'SYSTEM_USER_ADMIN'))}
-        canProbe={Boolean(
-          user &&
-            (hasBaPermission(user.roleCode, 'AI_DESIGN') ||
-              hasBaPermission(user.roleCode, 'SYSTEM_USER_ADMIN')),
-        )}
-        onRegistryUpdated={(nextSnapshot) => {
-          setProviderStatus((prev) =>
-            prev ? { ...prev, modelRegistry: nextSnapshot } : prev,
-          );
-        }}
-      />
+      {showModelRegistryModal && (
+        <ModelRegistryModal
+          open={showModelRegistryModal}
+          onClose={() => setShowModelRegistryModal(false)}
+          snapshot={providerStatus?.modelRegistry}
+          canAdminRefresh={Boolean(user && hasBaPermission(user.roleCode, 'SYSTEM_USER_ADMIN'))}
+          canProbe={Boolean(
+            user &&
+              (hasBaPermission(user.roleCode, 'AI_DESIGN') ||
+                hasBaPermission(user.roleCode, 'SYSTEM_USER_ADMIN')),
+          )}
+          onRegistryUpdated={(nextSnapshot) => {
+            setProviderStatus((prev) =>
+              prev ? { ...prev, modelRegistry: nextSnapshot } : prev,
+            );
+          }}
+        />
+      )}
     </div>
   );
 }

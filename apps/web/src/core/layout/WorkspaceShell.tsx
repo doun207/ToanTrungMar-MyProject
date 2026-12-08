@@ -180,9 +180,9 @@ const ROUTE_REQUIRED_PERMISSION: Record<string, BaPermissionKey> = {
 const BREADCRUMB_LABELS: Record<string, string> = {
   '/dashboard': UI_VOCABULARY.menu.dashboard,
   '/leads': UI_VOCABULARY.menu.leads,
-  '/leads/preview': `${UI_VOCABULARY.menu.leads} (Xem trước)`,
+  '/leads/preview': `${UI_VOCABULARY.menu.leads} (Xem trÆ°á»›c)`,
   '/sales': UI_VOCABULARY.menu.sales,
-  '/sales/preview': `${UI_VOCABULARY.menu.sales} (Xem trước)`,
+  '/sales/preview': `${UI_VOCABULARY.menu.sales} (Xem trÆ°á»›c)`,
   '/tracking': UI_VOCABULARY.menu.campaigns,
   '/ads': UI_VOCABULARY.menu.seo,
   '/reports': UI_VOCABULARY.menu.reports,
@@ -201,12 +201,12 @@ export function getInitials(name: string): string {
 }
 
 export function formatWaitingDuration(minutes: number): string {
-  if (minutes < 1) return 'Vừa xong';
-  if (minutes < 60) return `${minutes} phút trước`;
+  if (minutes < 1) return 'Vá»«a xong';
+  if (minutes < 60) return `${minutes} phÃºt trÆ°á»›c`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} giờ trước`;
+  if (hours < 24) return `${hours} giá» trÆ°á»›c`;
   const days = Math.floor(hours / 24);
-  return `${days} ngày trước`;
+  return `${days} ngÃ y trÆ°á»›c`;
 }
 
 export function WorkspaceShell({ children }: { children: React.ReactNode }) {
@@ -345,8 +345,10 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     return () => unsub();
   }, [user, fetchIncomingHandovers]);
 
-  // Background Idle Pre-Warmer: warm Next.js route chunks + primary API data for all permitted tabs
-  // so clicking between Tổng quan / Lead / Chiến dịch / Từ khóa & SEO / Báo cáo / Thiết kế AI opens in 0ms.
+  // Background Idle Pre-Warmer: chá»‰ warm 1 láº§n sau khi trang hiá»‡n táº¡i Ä‘Ã£ á»•n Ä‘á»‹nh (khÃ´ng tranh cháº¥p CPU khi báº¥m chuyá»ƒn tab)
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
+
   useEffect(() => {
     if (!user || typeof window === 'undefined') return;
     const candidateRoutes = ['/dashboard', '/leads', '/sales', '/tracking', '/ads', '/reports', '/design'].filter((href) => {
@@ -358,38 +360,39 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     const scheduleWarmup = (initialDelayMs: number) => {
       for (const id of timers) window.clearTimeout(id);
       timers = [];
+      const currentPath = pathnameRef.current;
       const targets = candidateRoutes.filter(
-        (href) => !(pathname === href || pathname.startsWith(`${href}/`)),
+        (href) => !(currentPath === href || currentPath.startsWith(`${href}/`)),
       );
       targets.forEach((href, idx) => {
         const timerId = window.setTimeout(() => {
           if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
           router.prefetch(href);
           prefetchRouteApiData(href);
-        }, initialDelayMs + idx * 220);
+        }, initialDelayMs + idx * 450);
         timers.push(timerId);
       });
     };
 
-    scheduleWarmup(450);
+    scheduleWarmup(2200);
 
-    const onScopeChange = () => scheduleWarmup(500);
+    const onScopeChange = () => scheduleWarmup(1800);
     window.addEventListener('tt-dashboard-scope-change', onScopeChange);
     return () => {
       for (const id of timers) window.clearTimeout(id);
       window.removeEventListener('tt-dashboard-scope-change', onScopeChange);
     };
-  }, [user, pathname, router]);
+  }, [user, router]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const pendingCount = incomingHandovers.length;
     if (pendingCount > 0) {
-      document.title = `(${pendingCount} chờ nhận) Toàn Trung CRM`;
+      document.title = `(${pendingCount} chá» nháº­n) ToÃ n Trung CRM`;
     } else if (unreadCount > 0) {
-      document.title = `(${unreadCount}) Toàn Trung CRM`;
+      document.title = `(${unreadCount}) ToÃ n Trung CRM`;
     } else {
-      document.title = 'Toàn Trung CRM';
+      document.title = 'ToÃ n Trung CRM';
     }
   }, [incomingHandovers.length, unreadCount]);
 
@@ -496,14 +499,14 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     {
       href: '/dashboard',
       label: UI_VOCABULARY.menu.dashboard,
-      shortLabel: 'Tổng quan',
+      shortLabel: 'Tá»•ng quan',
       icon: LayoutGrid,
       requiredPermission: 'DASHBOARD_VIEW',
     },
     {
       href: '/leads',
       label: UI_VOCABULARY.menu.leads,
-      shortLabel: 'Quản lí khách',
+      shortLabel: 'Quáº£n lÃ­ khÃ¡ch',
       icon: FileSpreadsheet,
       badge: incomingHandovers.length > 0 ? incomingHandovers.length : undefined,
       requiredPermission: 'LEAD_VIEW_OWN',
@@ -518,7 +521,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     {
       href: '/tracking',
       label: UI_VOCABULARY.menu.campaigns,
-      shortLabel: 'Chiến dịch',
+      shortLabel: 'Chiáº¿n dá»‹ch',
       icon: Crosshair,
       requiredPermission: 'TRACKING_ADS_OPTIMIZE',
     },
@@ -532,14 +535,14 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     {
       href: '/reports',
       label: UI_VOCABULARY.menu.reports,
-      shortLabel: 'Báo cáo',
+      shortLabel: 'BÃ¡o cÃ¡o',
       icon: BarChart3,
       requiredPermission: 'DASHBOARD_VIEW',
     },
     {
       href: '/design',
       label: UI_VOCABULARY.menu.design,
-      shortLabel: 'Thiết kế AI',
+      shortLabel: 'Thiáº¿t káº¿ AI',
       icon: Sparkles,
       requiredPermission: 'AI_DESIGN',
     },
@@ -549,7 +552,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     {
       href: '/admin/users',
       label: UI_VOCABULARY.menu.users,
-      shortLabel: 'Nhân sự',
+      shortLabel: 'NhÃ¢n sá»±',
       icon: Users,
       adminOnly: true,
       requiredPermission: 'SYSTEM_USER_ADMIN',
@@ -557,7 +560,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     {
       href: '/settings',
       label: UI_VOCABULARY.menu.settings,
-      shortLabel: 'Cài đặt',
+      shortLabel: 'CÃ i Ä‘áº·t',
       icon: Settings,
       adminOnly: true,
       requiredPermission: 'SYSTEM_USER_ADMIN',
@@ -574,8 +577,8 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
 
   const topbarSearchPlaceholder =
     pathname === '/leads' || pathname.startsWith('/leads/')
-      ? 'Tìm SĐT, khách, mã Lead...'
-      : `Tìm nhanh trong ${currentBreadcrumb}...`;
+      ? 'TÃ¬m SÄT, khÃ¡ch, mÃ£ Lead...'
+      : `TÃ¬m nhanh trong ${currentBreadcrumb}...`;
 
   if (loading) {
     return (
@@ -638,20 +641,20 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         href="#main-workspace-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-[10px] focus:bg-[#0B1D48] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:shadow-lg"
       >
-        Chuyển đến nội dung chính
+        Chuyá»ƒn Ä‘áº¿n ná»™i dung chÃ­nh
       </a>
 
-      {/* Drawer điều hướng chỉ dành cho tablet / mobile (< lg) */}
+      {/* Drawer Ä‘iá»u hÆ°á»›ng chá»‰ dÃ nh cho tablet / mobile (< lg) */}
       {mobileOpen && (
         <>
           <button
             type="button"
-            aria-label="Đóng thanh điều hướng"
+            aria-label="ÄÃ³ng thanh Ä‘iá»u hÆ°á»›ng"
             onClick={() => setMobileOpen(false)}
-            className="fixed inset-0 z-40 bg-slate-900/45 backdrop-blur-xs lg:hidden"
+            className="fixed inset-0 z-40 bg-slate-900/45 lg:hidden"
           />
           <aside
-            aria-label="Menu điều hướng di động"
+            aria-label="Menu Ä‘iá»u hÆ°á»›ng di Ä‘á»™ng"
             className="fixed inset-y-0 left-0 z-50 w-[264px] bg-gradient-to-b from-[#071128] via-[#0B1938] to-[#0E224A] text-white shadow-2xl flex flex-col lg:hidden"
           >
             <div className="h-[54px] px-4 flex items-center justify-between border-b border-white/10">
@@ -663,12 +666,12 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-sky-500 to-blue-700 text-white font-extrabold text-xs grid place-items-center">
                   TT
                 </span>
-                <span className="font-display font-bold text-sm text-white">Toàn Trung CRM</span>
+                <span className="font-display font-bold text-sm text-white">ToÃ n Trung CRM</span>
               </Link>
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
-                aria-label="Đóng menu"
+                aria-label="ÄÃ³ng menu"
                 className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10"
               >
                 <X className="w-5 h-5" />
@@ -707,7 +710,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
               {visibleSystemNav.length > 0 && (
                 <div className="pt-3 border-t border-white/10">
                   <div className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    Quản trị hệ thống
+                    Quáº£n trá»‹ há»‡ thá»‘ng
                   </div>
                   <ul role="list" className="space-y-1">
                     {visibleSystemNav.map((item) => {
@@ -758,7 +761,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 className="w-full h-9 px-3 rounded-xl bg-white/5 hover:bg-rose-500/20 text-rose-200 text-xs font-semibold inline-flex items-center justify-center gap-2"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                <span>Đăng xuất</span>
+                <span>ÄÄƒng xuáº¥t</span>
               </button>
             </div>
           </aside>
@@ -766,16 +769,16 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* ===================================================================== */}
-      {/* TOPBAR TINH GIẢN CHUẨN LINEAR / STRIPE (54px, không khung hộp thô)     */}
-      {/* Chỉ 3 điểm chạm bên phải: Tìm nhanh mềm · Chuông mảnh · Menu Avatar   */}
+      {/* TOPBAR TINH GIáº¢N CHUáº¨N LINEAR / STRIPE (54px, khÃ´ng khung há»™p thÃ´)     */}
+      {/* Chá»‰ 3 Ä‘iá»ƒm cháº¡m bÃªn pháº£i: TÃ¬m nhanh má»m Â· ChuÃ´ng máº£nh Â· Menu Avatar   */}
       {/* ===================================================================== */}
       <header className="sticky top-0 z-30 h-[54px] shrink-0 bg-white/98 border-b border-slate-200/75 px-3 sm:px-5 flex items-center justify-between gap-3">
-        {/* Trái: Thương hiệu thanh thoát + Menu 6 phân hệ có vạch nhấn mảnh */}
+        {/* TrÃ¡i: ThÆ°Æ¡ng hiá»‡u thanh thoÃ¡t + Menu 6 phÃ¢n há»‡ cÃ³ váº¡ch nháº¥n máº£nh */}
         <div className="flex items-center gap-2.5 lg:gap-4 min-w-0 h-full">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
-            aria-label="Mở menu điều hướng"
+            aria-label="Má»Ÿ menu Ä‘iá»u hÆ°á»›ng"
             className="lg:hidden w-8 h-8 rounded-full text-slate-600 hover:text-slate-900 hover:bg-slate-100 grid place-items-center shrink-0"
           >
             <Menu aria-hidden="true" className="w-4 h-4" />
@@ -789,7 +792,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
               TT
             </span>
             <span className="hidden sm:inline font-display font-bold tracking-tight text-[14px] text-slate-900">
-              Toàn Trung
+              ToÃ n Trung
             </span>
           </Link>
 
@@ -799,9 +802,9 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             {currentBreadcrumb}
           </span>
 
-          {/* Menu chính: nền dịu khi active + vạch nhấn 2px thanh lịch dưới mép */}
+          {/* Menu chÃ­nh: ná»n dá»‹u khi active + váº¡ch nháº¥n 2px thanh lá»‹ch dÆ°á»›i mÃ©p */}
           <nav
-            aria-label="Điều hướng chính"
+            aria-label="Äiá»u hÆ°á»›ng chÃ­nh"
             className="hidden lg:flex items-center gap-0.5 xl:gap-1 h-full min-w-0"
           >
             {visibleWorkNav.map((item) => {
@@ -835,7 +838,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                     <span className="2xl:hidden">{item.shortLabel || item.label}</span>
                     {item.badge !== undefined && item.badge > 0 && (
                       <span
-                        title={`${item.badge} Lead chờ xác nhận tiếp nhận`}
+                        title={`${item.badge} Lead chá» xÃ¡c nháº­n tiáº¿p nháº­n`}
                         className="ml-0.5 inline-flex items-center justify-center min-w-[17px] h-[17px] px-1 rounded-full bg-amber-500/15 text-amber-800 ring-1 ring-amber-400/50 text-[10px] font-bold tabular-nums"
                       >
                         {item.badge}
@@ -854,7 +857,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
 
-        {/* Phải: Chỉ 3 điểm chạm tinh tế — Tìm kiếm mềm · Chuông không viền · Menu Avatar hợp nhất */}
+        {/* Pháº£i: Chá»‰ 3 Ä‘iá»ƒm cháº¡m tinh táº¿ â€” TÃ¬m kiáº¿m má»m Â· ChuÃ´ng khÃ´ng viá»n Â· Menu Avatar há»£p nháº¥t */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {showTopbarSearch && (
             <div className="hidden md:flex w-44 xl:w-56 2xl:w-64 items-center gap-2 h-8 px-3 rounded-full bg-slate-100/80 hover:bg-slate-100 focus-within:bg-white border border-transparent focus-within:border-[#1E3A8A]/35 focus-within:ring-4 focus-within:ring-blue-500/10 text-xs text-slate-800 transition-all">
@@ -891,7 +894,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
               {globalSearchText ? (
                 <button
                   type="button"
-                  aria-label="Xóa từ khóa tìm kiếm"
+                  aria-label="XÃ³a tá»« khÃ³a tÃ¬m kiáº¿m"
                   onClick={() => {
                     setGlobalSearchText('');
                     if (typeof window !== 'undefined') {
@@ -900,13 +903,13 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                   }}
                   className="w-4 h-4 rounded-full hover:bg-slate-200 text-slate-500 text-xs font-bold grid place-items-center shrink-0"
                 >
-                  ×
+                  Ã—
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => setCommandPaletteOpen(true)}
-                  title="Mở Thanh Lệnh Toàn Cục (Ctrl + K)"
+                  title="Má»Ÿ Thanh Lá»‡nh ToÃ n Cá»¥c (Ctrl + K)"
                   className="text-[10px] font-mono text-slate-500 hover:text-[#1E3A8A] bg-white/90 hover:bg-blue-50 px-1.5 py-0.5 rounded-md shadow-[0_1px_0_rgba(15,23,42,0.08)] shrink-0 transition"
                 >
                   Ctrl K
@@ -919,11 +922,11 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setCommandPaletteOpen(true)}
-              title="Mở Thanh Lệnh Toàn Cục (Ctrl + K)"
+              title="Má»Ÿ Thanh Lá»‡nh ToÃ n Cá»¥c (Ctrl + K)"
               className="hidden md:inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-slate-100/80 hover:bg-slate-200/70 text-xs font-medium text-slate-600 transition"
             >
               <Search aria-hidden="true" className="w-3.5 h-3.5 text-slate-400" />
-              <span>Tìm &amp; Lệnh nhanh</span>
+              <span>TÃ¬m &amp; Lá»‡nh nhanh</span>
               <kbd className="text-[10px] font-mono text-slate-500 bg-white px-1.5 py-0.5 rounded-md">
                 Ctrl K
               </kbd>
@@ -934,7 +937,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setMobileSearchOpen(!mobileSearchOpen)}
-              aria-label="Mở ô tìm kiếm"
+              aria-label="Má»Ÿ Ã´ tÃ¬m kiáº¿m"
               aria-expanded={mobileSearchOpen}
               className="md:hidden w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 grid place-items-center"
             >
@@ -942,7 +945,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             </button>
           )}
 
-          {/* Chuông thông báo không viền hộp */}
+          {/* ChuÃ´ng thÃ´ng bÃ¡o khÃ´ng viá»n há»™p */}
           <div ref={bellRef} className="relative">
             <button
               type="button"
@@ -950,7 +953,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 setAccountMenuOpen(false);
                 setBellOpen((prev) => !prev);
               }}
-              aria-label={unreadCount > 0 ? `Thông báo (${unreadCount} chưa đọc)` : 'Thông báo'}
+              aria-label={unreadCount > 0 ? `ThÃ´ng bÃ¡o (${unreadCount} chÆ°a Ä‘á»c)` : 'ThÃ´ng bÃ¡o'}
               aria-expanded={bellOpen}
               aria-haspopup="dialog"
               className={`relative w-8 h-8 rounded-full grid place-items-center transition-colors focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${
@@ -970,15 +973,15 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             {bellOpen && (
               <div
                 role="dialog"
-                aria-label="Thông báo gần đây"
+                aria-label="ThÃ´ng bÃ¡o gáº§n Ä‘Ã¢y"
                 className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white border border-slate-200/90 shadow-2xl shadow-slate-900/10 z-50 overflow-hidden"
               >
                 <div className="px-4 py-3 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-slate-900">Thông báo</span>
+                    <span className="text-xs font-bold text-slate-900">ThÃ´ng bÃ¡o</span>
                     {unreadCount > 0 && (
                       <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#1E3A8A] text-[11px] font-semibold">
-                        {unreadCount} mới
+                        {unreadCount} má»›i
                       </span>
                     )}
                   </div>
@@ -989,7 +992,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                       className="text-xs font-semibold text-[#1E3A8A] hover:underline inline-flex items-center gap-1"
                     >
                       <CheckCheck aria-hidden="true" className="w-3.5 h-3.5" />
-                      <span>Đọc hết</span>
+                      <span>Äá»c háº¿t</span>
                     </button>
                   )}
                 </div>
@@ -997,31 +1000,31 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 {desktopNotifPermission !== 'unsupported' && desktopNotifPermission === 'default' && (
                   <div className="px-4 py-2 bg-blue-50/50 border-b border-blue-100/80 flex items-center justify-between gap-2">
                     <span className="text-[11px] text-slate-700 font-medium">
-                      Nhận báo Lead im lặng khi mở tab khác:
+                      Nháº­n bÃ¡o Lead im láº·ng khi má»Ÿ tab khÃ¡c:
                     </span>
                     <button
                       type="button"
                       onClick={() => void requestDesktopNotifPermission()}
                       className="shrink-0 px-2.5 py-1 rounded-lg bg-[#0F275C] text-white text-[11px] font-semibold hover:bg-[#1E3A8A] transition"
                     >
-                      Bật ngay
+                      Báº­t ngay
                     </button>
                   </div>
                 )}
 
                 <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
                   {loadingBell ? (
-                    <div className="p-6 text-center text-xs text-slate-400">Đang tải...</div>
+                    <div className="p-6 text-center text-xs text-slate-400">Äang táº£i...</div>
                   ) : recentNotifications.length === 0 ? (
                     <div className="p-6 text-center text-xs text-slate-400">
-                      Không có thông báo mới.
+                      KhÃ´ng cÃ³ thÃ´ng bÃ¡o má»›i.
                     </div>
                   ) : (
                     recentNotifications.map((item) => {
                       const isWarn =
-                        item.category.toLowerCase().includes('cảnh báo') ||
-                        item.category.toLowerCase().includes('quá hạn') ||
-                        item.category.toLowerCase().includes('nhắc');
+                        item.category.toLowerCase().includes('cáº£nh bÃ¡o') ||
+                        item.category.toLowerCase().includes('quÃ¡ háº¡n') ||
+                        item.category.toLowerCase().includes('nháº¯c');
                       return (
                         <Link
                           key={item.id}
@@ -1075,7 +1078,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                     onClick={() => setBellOpen(false)}
                     className="w-full h-8 rounded-xl hover:bg-slate-200/60 text-[#1E3A8A] text-xs font-semibold inline-flex items-center justify-center gap-1 transition"
                   >
-                    <span>Xem tất cả thông báo</span>
+                    <span>Xem táº¥t cáº£ thÃ´ng bÃ¡o</span>
                     <ArrowUpRight aria-hidden="true" className="w-3.5 h-3.5" />
                   </Link>
                 </div>
@@ -1085,7 +1088,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
 
           <span className="hidden sm:block h-4 w-px bg-slate-200/80" aria-hidden="true" />
 
-          {/* 1 Nút Avatar hợp nhất: Hồ sơ · Nhân sự · Cài đặt · Đăng xuất (không còn khung hộp rời rạc) */}
+          {/* 1 NÃºt Avatar há»£p nháº¥t: Há»“ sÆ¡ Â· NhÃ¢n sá»± Â· CÃ i Ä‘áº·t Â· ÄÄƒng xuáº¥t (khÃ´ng cÃ²n khung há»™p rá»i ráº¡c) */}
           <div ref={accountMenuRef} className="relative">
             <button
               type="button"
@@ -1093,7 +1096,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 setBellOpen(false);
                 setAccountMenuOpen((prev) => !prev);
               }}
-              aria-label={`Tài khoản ${user.fullName}`}
+              aria-label={`TÃ i khoáº£n ${user.fullName}`}
               aria-expanded={accountMenuOpen}
               aria-haspopup="menu"
               className={`h-8 pl-1 pr-2 rounded-full inline-flex items-center gap-2 transition-colors focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${
@@ -1142,7 +1145,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             {accountMenuOpen && (
               <div
                 role="menu"
-                aria-label="Menu tài khoản và hệ thống"
+                aria-label="Menu tÃ i khoáº£n vÃ  há»‡ thá»‘ng"
                 className="absolute right-0 mt-2 w-60 rounded-2xl bg-white border border-slate-200/90 shadow-2xl shadow-slate-900/10 py-1.5 z-50"
               >
                 <div className="px-3.5 py-2.5 border-b border-slate-100">
@@ -1165,7 +1168,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                     }`}
                   >
                     <UserCircle2 className="w-4 h-4 text-slate-400" />
-                    <span>Hồ sơ cá nhân</span>
+                    <span>Há»“ sÆ¡ cÃ¡ nhÃ¢n</span>
                   </Link>
                   <Link
                     href="/notifications"
@@ -1179,7 +1182,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                   >
                     <span className="inline-flex items-center gap-2.5">
                       <Bell className="w-4 h-4 text-slate-400" />
-                      <span>Trung tâm thông báo</span>
+                      <span>Trung tÃ¢m thÃ´ng bÃ¡o</span>
                     </span>
                     {unreadCount > 0 && (
                       <span className="px-1.5 py-0.5 rounded-full bg-blue-100 text-[#1E3A8A] text-[10px] font-bold">
@@ -1192,7 +1195,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 {visibleSystemNav.length > 0 && (
                   <div className="py-1 border-t border-slate-100">
                     <div className="px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Quản trị hệ thống
+                      Quáº£n trá»‹ há»‡ thá»‘ng
                     </div>
                     {visibleSystemNav.map((item) => {
                       const Icon = item.icon;
@@ -1228,7 +1231,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                     className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50/80 transition text-left"
                   >
                     <LogOut className="w-4 h-4" />
-                    <span>Đăng xuất</span>
+                    <span>ÄÄƒng xuáº¥t</span>
                   </button>
                 </div>
               </div>
@@ -1237,26 +1240,26 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      {/* Dải nhắc Chuyển giao Lead im lặng trên toàn hệ thống (chỉ hiện ngoài trang Tổng quan & Lead) */}
+      {/* Dáº£i nháº¯c Chuyá»ƒn giao Lead im láº·ng trÃªn toÃ n há»‡ thá»‘ng (chá»‰ hiá»‡n ngoÃ i trang Tá»•ng quan & Lead) */}
       {showGlobalHandoverStrip && firstHandover && (
         <div
           role="region"
-          aria-label="Lead chuyển giao chờ tiếp nhận"
+          aria-label="Lead chuyá»ƒn giao chá» tiáº¿p nháº­n"
           className="relative z-20 bg-amber-50/90 border-b border-amber-200/80 px-3 sm:px-5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs"
         >
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-900 ring-1 ring-amber-400/40 text-[11px] font-bold shrink-0">
               <ArrowRightLeft className="w-3 h-3" />
-              <span>Chờ tiếp nhận ({incomingHandovers.length})</span>
+              <span>Chá» tiáº¿p nháº­n ({incomingHandovers.length})</span>
             </span>
             <span className="text-slate-800 font-medium truncate">
               <strong className="font-mono text-[#0F275C]" title={firstHandover.leadCode}>
                 {formatCompactLeadCode(firstHandover.leadCode)}
               </strong>{' '}
-              · <strong>{firstHandover.customerLabel}</strong>
-              {firstHandover.fromSalesName ? ` (từ ${firstHandover.fromSalesName})` : ''}
+              Â· <strong>{firstHandover.customerLabel}</strong>
+              {firstHandover.fromSalesName ? ` (tá»« ${firstHandover.fromSalesName})` : ''}
               <span className="ml-1.5 text-amber-800">
-                · {formatWaitingDuration(firstHandover.waitingMinutes)}
+                Â· {formatWaitingDuration(firstHandover.waitingMinutes)}
               </span>
             </span>
           </div>
@@ -1269,7 +1272,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
               className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold inline-flex items-center gap-1 transition disabled:opacity-50"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>{confirmingLeadId === firstHandover.leadId ? 'Đang lưu...' : 'Xác nhận nhận'}</span>
+              <span>{confirmingLeadId === firstHandover.leadId ? 'Äang lÆ°u...' : 'XÃ¡c nháº­n nháº­n'}</span>
             </button>
             {incomingHandovers.length > 1 && (
               <button
@@ -1277,7 +1280,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 onClick={() => setHandoverPopoverOpen((p) => !p)}
                 className="h-7 px-2.5 rounded-lg bg-white hover:bg-amber-100/70 border border-amber-200 text-amber-950 font-semibold inline-flex items-center gap-1 transition"
               >
-                <span>Tất cả ({incomingHandovers.length})</span>
+                <span>Táº¥t cáº£ ({incomingHandovers.length})</span>
                 <ChevronDown className="w-3.5 h-3.5" />
               </button>
             )}
@@ -1285,7 +1288,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
               href={`/leads?highlight=${firstHandover.leadId}`}
               className="h-7 px-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold inline-flex items-center"
             >
-              Mở hồ sơ
+              Má»Ÿ há»“ sÆ¡
             </Link>
           </div>
 
@@ -1293,7 +1296,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             <div className="absolute right-5 top-full mt-1 w-[min(460px,calc(100vw-2rem))] rounded-2xl bg-white border border-slate-200 shadow-2xl p-3 space-y-2 z-50">
               <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
                 <span className="font-bold text-slate-900">
-                  {incomingHandovers.length} Lead chuyển giao chờ bạn xác nhận
+                  {incomingHandovers.length} Lead chuyá»ƒn giao chá» báº¡n xÃ¡c nháº­n
                 </span>
                 <button
                   type="button"
@@ -1319,7 +1322,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                         </span>
                       </div>
                       <div className="text-[11px] text-slate-500 mt-0.5">
-                        {item.fromSalesName ? `Từ: ${item.fromSalesName} · ` : ''}
+                        {item.fromSalesName ? `Tá»«: ${item.fromSalesName} Â· ` : ''}
                         <span
                           className={
                             item.slaLevel === 'overdue'
@@ -1340,7 +1343,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                       className="shrink-0 h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold inline-flex items-center gap-1 disabled:opacity-50"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Xác nhận</span>
+                      <span>XÃ¡c nháº­n</span>
                     </button>
                   </div>
                 ))}
@@ -1354,7 +1357,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         <div className="md:hidden bg-white border-b border-slate-200 px-4 py-2.5 flex items-center gap-2 shrink-0">
           <Search aria-hidden="true" className="w-4 h-4 text-slate-400 shrink-0" />
           <label htmlFor="tt-mobile-search-input" className="sr-only">
-            Tìm kiếm trong {currentBreadcrumb}
+            TÃ¬m kiáº¿m trong {currentBreadcrumb}
           </label>
           <input
             id="tt-mobile-search-input"
@@ -1368,7 +1371,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 window.dispatchEvent(new CustomEvent('tt-global-search', { detail: val }));
               }
             }}
-            placeholder={`Tìm kiếm trong ${currentBreadcrumb}...`}
+            placeholder={`TÃ¬m kiáº¿m trong ${currentBreadcrumb}...`}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 if (e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -1382,12 +1385,12 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             onClick={() => setMobileSearchOpen(false)}
             className="text-xs text-slate-500 px-2 py-1"
           >
-            Đóng
+            ÄÃ³ng
           </button>
         </div>
       )}
 
-      {/* Vùng nội dung chính rộng 100% có cô lập lỗi SectionErrorBoundary */}
+      {/* VÃ¹ng ná»™i dung chÃ­nh rá»™ng 100% cÃ³ cÃ´ láº­p lá»—i SectionErrorBoundary */}
       <main
         id="main-workspace-content"
         tabIndex={-1}
@@ -1410,9 +1413,9 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         />
       )}
 
-      {/* Thanh điều hướng di động (< 768px) */}
+      {/* Thanh Ä‘iá»u hÆ°á»›ng di Ä‘á»™ng (< 768px) */}
       <nav
-        aria-label="Điều hướng di động"
+        aria-label="Äiá»u hÆ°á»›ng di Ä‘á»™ng"
         className="md:hidden fixed bottom-0 inset-x-0 z-30 min-h-14 backdrop-blur-md bg-white/95 border-t border-slate-200 px-2 flex items-center justify-around shadow-md"
       >
         {[
@@ -1457,7 +1460,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         </button>
       </nav>
 
-      {/* Thông báo nổi im lặng (không âm thanh) */}
+      {/* ThÃ´ng bÃ¡o ná»•i im láº·ng (khÃ´ng Ã¢m thanh) */}
       {latestAlertNotification && (
         <div
           role="alert"
@@ -1471,12 +1474,12 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#1E3A8A]">
-                  {latestAlertNotification.category || 'Thông báo mới'}
+                  {latestAlertNotification.category || 'ThÃ´ng bÃ¡o má»›i'}
                 </span>
                 <button
                   type="button"
                   onClick={dismissLatestAlert}
-                  aria-label="Đóng thông báo nổi"
+                  aria-label="ÄÃ³ng thÃ´ng bÃ¡o ná»•i"
                   className="text-slate-400 hover:text-slate-700 p-0.5"
                 >
                   <X className="w-4 h-4" />
@@ -1508,7 +1511,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                   }}
                   className="px-3 py-1.5 rounded-lg bg-[#0F275C] hover:bg-[#1E3A8A] text-white text-xs font-semibold inline-flex items-center gap-1 transition"
                 >
-                  <span>{latestAlertNotification.actionLabel || 'Mở hồ sơ ngay'}</span>
+                  <span>{latestAlertNotification.actionLabel || 'Má»Ÿ há»“ sÆ¡ ngay'}</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
                 </button>
                 <button
@@ -1516,7 +1519,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                   onClick={dismissLatestAlert}
                   className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:bg-slate-100"
                 >
-                  Để sau
+                  Äá»ƒ sau
                 </button>
               </div>
             </div>

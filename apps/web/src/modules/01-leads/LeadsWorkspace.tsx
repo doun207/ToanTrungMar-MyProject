@@ -339,7 +339,7 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
   const [reassignCategory, setReassignCategory] = useState<(typeof REASSIGN_REASONS)[number]>('Bận');
   const [reassignDetail, setReassignDetail] = useState('');
 
-  const [spamReason, setSpamReason] = useState<(typeof SPAM_REASONS)[number]>(SPAM_REASONS[0]);
+  const [spamReason, setSpamReason] = useState<string>('');
   const [priceCheckReason, setPriceCheckReason] = useState('');
   const [priceCheckFile, setPriceCheckFile] = useState<File | null>(null);
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
@@ -746,6 +746,7 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
           cleanCustomNote = cleanCustomNote.replace(legacyTag, '').trim();
         }
       }
+      cleanCustomNote = cleanCustomNote.replace(/^[\s·\-–—]+/, '').trim();
       setEditCustomProductNote(cleanCustomNote);
       const detectedHorizon = getB2bFollowUpHorizon(selectedLead);
       setEditB2bHorizon(detectedHorizon.key);
@@ -808,7 +809,7 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
       setCreateAddress('');
       setCreateInitialNote('');
       setFeedbackMsg('Đã tiếp nhận hồ sơ Lead mới và kiểm tra trùng lặp / dò giá thành công.');
-      await fetchLeads();
+      await fetchLeads(true);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Không thể tạo Lead mới.');
     } finally {
@@ -830,7 +831,7 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
         },
       });
       setFeedbackMsg(`Đã xác nhận tiếp nhận Lead ${lead.leadCode} (giữ trạng thái Vừa nhận thông tin theo UC01).`);
-      await fetchLeads();
+      await fetchLeads(true);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Lỗi xác nhận tiếp nhận.');
     } finally {
@@ -859,13 +860,14 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
       });
       setEditSourceWebsite(normalized);
       isDetailDirtyRef.current = false;
+      setEditUpdateNote('');
       setFeedbackTone('success');
       setFeedbackMsg(
         normalized
           ? `Đã lưu website nguồn "${normalized}" cho hồ sơ ${selectedLead.leadCode} và ghi nhận vào Lịch sử.`
           : `Đã gỡ website nguồn khỏi hồ sơ ${selectedLead.leadCode}.`,
       );
-      await fetchLeads();
+      await fetchLeads(true);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Lỗi cập nhật website nguồn.');
     } finally {
@@ -879,15 +881,37 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
     setSubmitting(true);
     setErrorMsg(null);
     try {
-      const horizonOpt = B2B_HORIZON_OPTIONS.find((o) => o.key === editB2bHorizon);
-      const composedCustomNote = [
-        horizonOpt ? horizonOpt.tag : '',
-        ...editCustomServiceItems.map((i) => `[Dịch vụ khác: ${i}]`),
-        editCustomProductNote.trim(),
-      ]
-        .filter(Boolean)
-        .join(' · ')
+      const prevHorizon = getB2bFollowUpHorizon(selectedLead);
+      const rawPrevCustom = selectedLead.customProductNote || '';
+      const prevServices = Array.from(
+        rawPrevCustom.matchAll(/\[Dịch vụ khác:\s*([^\]]+)\]/g),
+      ).map((m) => m[1].trim());
+      let prevCleanTechNote = rawPrevCustom
+        .replace(/\[HẸN LIÊN HỆ:\s*[^\]]+\]/g, '')
+        .replace(/\[Dịch vụ khác:\s*[^\]]+\]\s*·?\s*/g, '')
         .trim();
+      for (const opt of B2B_HORIZON_OPTIONS) {
+        prevCleanTechNote = prevCleanTechNote.replace(opt.tag, '').trim();
+        for (const legacyTag of opt.legacyTags) {
+          prevCleanTechNote = prevCleanTechNote.replace(legacyTag, '').trim();
+        }
+      }
+      prevCleanTechNote = prevCleanTechNote.replace(/^[\s·\-–—]+/, '').trim();
+
+      const customNoteUnchanged =
+        editCustomProductNote.trim() === prevCleanTechNote &&
+        editB2bHorizon === prevHorizon.key &&
+        JSON.stringify(editCustomServiceItems) === JSON.stringify(prevServices);
+
+      const composedCustomNote = customNoteUnchanged
+        ? rawPrevCustom
+        : [
+            ...editCustomServiceItems.map((i) => `[Dịch vụ khác: ${i}]`),
+            editCustomProductNote.trim(),
+          ]
+            .filter(Boolean)
+            .join(' · ')
+            .trim();
 
       const suspectTag = editTickSuspect
         ? '[NGHI VẤN: Đánh dấu kiểm tra dò giá / trùng]'
@@ -915,21 +939,19 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
           note:
             [
               suspectTag,
-              editUpdateNote.trim() ||
-                (horizonOpt
-                  ? `Cập nhật hồ sơ Lead · Tình trạng nhu cầu: ${horizonOpt.shortLabel}`
-                  : 'Cập nhật thông tin hồ sơ Lead.'),
+              editUpdateNote.trim() || 'Cập nhật thông tin hồ sơ Lead.',
             ]
               .filter(Boolean)
               .join(' '),
         },
       });
       isDetailDirtyRef.current = false;
+      setEditUpdateNote('');
       setFeedbackTone('success');
       setFeedbackMsg(
         `Đã lưu cập nhật trực tiếp thông tin hồ sơ ${selectedLead.leadCode} thành công.`,
       );
-      await fetchLeads();
+      await fetchLeads(true);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Lỗi cập nhật thông tin Lead.');
     } finally {
@@ -1019,6 +1041,7 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
       });
       const targetSalesObj = salesOptions.find((s) => s.id === Number(reassignTargetId));
       isDetailDirtyRef.current = false;
+      setEditUpdateNote('');
       setFeedbackTone('success');
       setFeedbackMsg(`Đã chuyển giao Lead ${selectedLead.leadCode} cho ${targetSalesObj?.fullName || 'NVKD mới'} và gửi thông báo CRM.`);
       setLastTransferShare({
@@ -1041,6 +1064,11 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
   const handleMarkSpam = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !selectedLead) return;
+    const trimmedSpamReason = spamReason.trim();
+    if (!trimmedSpamReason) {
+      setErrorMsg('Vui lòng nhập lý do đánh dấu Spam trước khi xác nhận.');
+      return;
+    }
     setSubmitting(true);
     setErrorMsg(null);
     try {
@@ -1050,10 +1078,11 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
         body: {
           action: 'mark_spam',
           expectedVersion: selectedLead.version,
-          spamReason,
+          spamReason: trimmedSpamReason,
         },
       });
-      setFeedbackMsg(`Đã đánh dấu Spam cho ${selectedLead.leadCode} (${spamReason}).`);
+      setSpamReason('');
+      setFeedbackMsg(`Đã đánh dấu Spam cho ${selectedLead.leadCode} (${trimmedSpamReason}).`);
       await fetchLeads();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Lỗi đánh dấu Spam.');
@@ -1398,6 +1427,7 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
           currentUserRole={user?.roleCode}
           csrfToken={user?.csrfToken}
           existingLeads={leads}
+          onOpenProductCatalogModal={() => setShowProductCatalogModal(true)}
           onOpenExistingLead={(leadId) => {
             setShowCreateModal(false);
             setSelectedLeadId(leadId);

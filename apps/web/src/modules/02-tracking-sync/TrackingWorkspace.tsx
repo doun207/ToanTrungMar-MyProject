@@ -344,10 +344,14 @@ export function TrackingWorkspace() {
       void loadData({ silent: Boolean(cached), signal: controller.signal });
     }
 
+    let syncTimer: number | null = null;
     const unsubscribe = subscribeDataSync(
       ['tracking', 'ads', 'leads', 'websites'],
       () => {
-        void loadData({ silent: true });
+        if (syncTimer) window.clearTimeout(syncTimer);
+        syncTimer = window.setTimeout(() => {
+          void loadData({ silent: true });
+        }, 800);
       },
     );
 
@@ -359,6 +363,7 @@ export function TrackingWorkspace() {
 
     return () => {
       controller.abort();
+      if (syncTimer) window.clearTimeout(syncTimer);
       unsubscribe();
       window.clearInterval(pollTimer);
     };
@@ -1288,17 +1293,21 @@ export function TrackingWorkspace() {
       </div>
 
       {/* Hộp thoại giữa màn hình chi tiết chiến dịch (giống Tạo Lead) */}
-      <CampaignDetailModal
-        campaign={drawerCampaign}
-        ads={ads}
-        onClose={() => setDrawerCampaign(null)}
-      />
-      <KpiAuditLineageDrawer
-        open={Boolean(auditLineageMetric)}
-        onClose={() => setAuditLineageMetric(null)}
-        metric={auditLineageMetric}
-        websiteId={scope.websiteId || 'all'}
-      />
+      {drawerCampaign && (
+        <CampaignDetailModal
+          campaign={drawerCampaign}
+          ads={ads}
+          onClose={() => setDrawerCampaign(null)}
+        />
+      )}
+      {auditLineageMetric && (
+        <KpiAuditLineageDrawer
+          open={Boolean(auditLineageMetric)}
+          onClose={() => setAuditLineageMetric(null)}
+          metric={auditLineageMetric}
+          websiteId={scope.websiteId || 'all'}
+        />
+      )}
     </div>
   );
 }

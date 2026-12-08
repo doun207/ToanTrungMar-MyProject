@@ -193,44 +193,50 @@ interface CleanedChatMessage extends SalesActivityItem {
   mergedCount: number;
 }
 
+const SALES_VN_YMD_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+const SALES_VN_DATE_FMT = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+const SALES_VN_TIME_FMT = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+let cachedSalesDayRef = { ts: 0, todayVn: '', yesterdayVn: '' };
+function getTodayYesterdayVn() {
+  const now = Date.now();
+  if (now - cachedSalesDayRef.ts > 60_000 || !cachedSalesDayRef.todayVn) {
+    cachedSalesDayRef = {
+      ts: now,
+      todayVn: SALES_VN_YMD_FMT.format(new Date(now)),
+      yesterdayVn: SALES_VN_YMD_FMT.format(new Date(now - 86400000)),
+    };
+  }
+  return cachedSalesDayRef;
+}
+
 function getVnDayInfo(iso: string): { dayKey: string; dayLabel: string; timeOnly: string } {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) {
     return { dayKey: 'unknown', dayLabel: 'Khác', timeOnly: '—' };
   }
-  const vnParts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(d);
-  const todayVn = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
-  const yesterdayVn = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date(Date.now() - 86400000));
+  const vnParts = SALES_VN_YMD_FMT.format(d);
+  const { todayVn, yesterdayVn } = getTodayYesterdayVn();
 
-  let dayLabel = new Intl.DateTimeFormat('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(d);
+  let dayLabel = SALES_VN_DATE_FMT.format(d);
   if (vnParts === todayVn) dayLabel = `Hôm nay · ${dayLabel.slice(0, 5)}`;
   else if (vnParts === yesterdayVn) dayLabel = `Hôm qua · ${dayLabel.slice(0, 5)}`;
 
-  const timeOnly = new Intl.DateTimeFormat('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(d);
+  const timeOnly = SALES_VN_TIME_FMT.format(d);
 
   return { dayKey: vnParts, dayLabel, timeOnly };
 }
