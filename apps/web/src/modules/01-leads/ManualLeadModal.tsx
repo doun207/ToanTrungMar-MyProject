@@ -39,6 +39,7 @@ import {
 } from '@toantrung/contracts';
 import { apiRequest } from '@/core/http/client';
 import { VietnamAddressFields } from './VietnamAddressFields';
+import { LeadClassificationDropdown } from './LeadClassificationDropdown';
 import { formatCompactLeadCode } from './leads-helpers';
 
 interface ProductCheckboxGridProps {
@@ -1244,28 +1245,18 @@ export function ManualLeadModal({
                     htmlFor="manual-lead-contact-channel"
                     className="block text-[13px] font-medium text-slate-700 mb-1"
                   >
-                    Kênh liên hệ / Nguồn dự án <span className="text-rose-600">*</span>
+                    Phân loại KH &amp; Nguồn dự án <span className="text-rose-600">*</span>
                   </label>
-                  <select
+                  <LeadClassificationDropdown
                     id="manual-lead-contact-channel"
                     value={selectedSource}
-                    onChange={(e) => {
-                      const val = e.target.value;
+                    onChange={(val) => {
                       setSelectedSource(val);
-                      if (canEditSourceWebsite && val === 'Website Toàn Trung (toantrung.com.vn)') {
+                      if (canEditSourceWebsite && val.includes('Website Toàn Trung')) {
                         setWebsiteSelect((prev) => prev || 'toantrung.com.vn');
                       }
                     }}
-                    className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm font-semibold text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
-                  >
-                    <option value="SĐT / Hotline">Điện thoại / Hotline</option>
-                    <option value="Zalo">Zalo</option>
-                    <option value="Website Toàn Trung (toantrung.com.vn)">Form Website</option>
-                    <option value="Email Dự án">Email (Hòm thư dự án)</option>
-                    <option value="Fanpage Facebook">Fanpage Facebook</option>
-                    <option value="Khách cũ / Giới thiệu">Khách cũ / Giới thiệu</option>
-                    <option value="Hồ sơ Đấu thầu">Hồ sơ Đấu thầu</option>
-                  </select>
+                  />
                 </div>
 
                 <div>

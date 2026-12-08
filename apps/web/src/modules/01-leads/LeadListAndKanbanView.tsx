@@ -1085,168 +1085,26 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
                   <th scope="col" className="py-3 px-2 w-[108px] bg-white/95 border-y border-slate-200 relative">
                     <button
                       type="button"
-                      onClick={() => setOpenCol((prev) => (prev === 'date' ? null : 'date'))}
-                      aria-label="Lọc và chọn Ngày nhận"
-                      title="Sắp xếp, chọn khoảng ngày hoặc lọc theo Ngày nhận"
-                      className={`group inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 -mx-1.5 text-left font-semibold transition ${
-                        hasDateFilter
-                          ? 'bg-blue-100/90 text-[#0F275C]'
-                          : 'text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
-                      }`}
+                      onClick={() => {
+                        setOpenCol(null);
+                        setDateSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'));
+                        setCurrentPage(1);
+                      }}
+                      aria-label="Sắp xếp Ngày nhận"
+                      title={
+                        dateSortDir === 'desc'
+                          ? 'Đang sắp xếp Mới → Cũ (bấm để đảo sang Cũ → Mới)'
+                          : 'Đang sắp xếp Cũ → Mới (bấm để đảo sang Mới → Cũ)'
+                      }
+                      className="group inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 -mx-1.5 text-left font-semibold text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 transition"
                     >
                       <span>Ngày nhận</span>
-                      {hasDateFilter ? (
-                        <Filter className="w-3 h-3 text-[#1E3A8A] shrink-0" />
-                      ) : dateSortDir === 'asc' ? (
+                      {dateSortDir === 'asc' ? (
                         <ArrowUp className="w-3.5 h-3.5 text-[#1E3A8A] shrink-0" />
                       ) : (
                         <ArrowDown className="w-3.5 h-3.5 text-[#1E3A8A] shrink-0" />
                       )}
                     </button>
-
-                    {openCol === 'date' && (
-                      <div className="absolute right-0 top-full mt-1 w-72 rounded-xl border border-slate-200 bg-white shadow-xl p-2.5 z-50 text-xs font-normal space-y-2.5">
-                        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-100">
-                          <span className="font-semibold text-slate-900">Lọc &amp; chọn Ngày nhận</span>
-                          {hasDateFilter && (
-                            <button
-                              type="button"
-                              onClick={clearDateColumnFilter}
-                              className="text-[11px] font-semibold text-rose-600 hover:underline"
-                            >
-                              Xóa lọc ngày
-                            </button>
-                          )}
-                        </div>
-
-                        {/* Sắp xếp */}
-                        <div className="grid grid-cols-2 gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDateSortDir('desc');
-                              setCurrentPage(1);
-                            }}
-                            className={`h-7 px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition ${
-                              dateSortDir === 'desc'
-                                ? 'bg-blue-50 border-blue-300 text-[#1E3A8A]'
-                                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                            }`}
-                          >
-                            <ArrowDown className="w-3 h-3" />
-                            <span>Mới → Cũ</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDateSortDir('asc');
-                              setCurrentPage(1);
-                            }}
-                            className={`h-7 px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition ${
-                              dateSortDir === 'asc'
-                                ? 'bg-blue-50 border-blue-300 text-[#1E3A8A]'
-                                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                            }`}
-                          >
-                            <ArrowUp className="w-3 h-3" />
-                            <span>Cũ → Mới</span>
-                          </button>
-                        </div>
-
-                        {/* Chọn khoảng ngày Từ - Đến */}
-                        <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100">
-                          <div>
-                            <label
-                              htmlFor="lead-col-date-from"
-                              className="block text-[10px] font-semibold text-slate-500 mb-1"
-                            >
-                              Từ ngày
-                            </label>
-                            <input
-                              id="lead-col-date-from"
-                              type="date"
-                              value={dateFromFilter}
-                              onChange={(e) => {
-                                setDateFromFilter(e.target.value);
-                                setCurrentPage(1);
-                              }}
-                              className="w-full h-8 px-1.5 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white text-[11px] text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-                            />
-                          </div>
-                          <div>
-                            <label
-                              htmlFor="lead-col-date-to"
-                              className="block text-[10px] font-semibold text-slate-500 mb-1"
-                            >
-                              Đến ngày
-                            </label>
-                            <input
-                              id="lead-col-date-to"
-                              type="date"
-                              value={dateToFilter}
-                              onChange={(e) => {
-                                setDateToFilter(e.target.value);
-                                setCurrentPage(1);
-                              }}
-                              className="w-full h-8 px-1.5 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white text-[11px] text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-                            />
-                          </div>
-                        </div>
-
-                        {/* Tick chọn ngày cụ thể */}
-                        <div className="pt-1 border-t border-slate-100 space-y-1">
-                          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                            Chọn ngày cụ thể
-                          </p>
-                          <div className="max-h-40 overflow-y-auto space-y-0.5 pr-0.5 [scrollbar-width:thin]">
-                            {availableDateOptions.length === 0 ? (
-                              <div className="py-2 text-center text-[11px] text-slate-400">
-                                Chưa có ngày nào
-                              </div>
-                            ) : (
-                              availableDateOptions.map((opt) => {
-                                const checked = selectedDates.includes(opt.ymd);
-                                return (
-                                  <button
-                                    key={opt.ymd}
-                                    type="button"
-                                    onClick={() => {
-                                      setSelectedDates((prev) =>
-                                        prev.includes(opt.ymd)
-                                          ? prev.filter((x) => x !== opt.ymd)
-                                          : [...prev, opt.ymd],
-                                      );
-                                      setCurrentPage(1);
-                                    }}
-                                    className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-left transition ${
-                                      checked
-                                        ? 'bg-blue-50 text-[#1E3A8A] font-semibold'
-                                        : 'text-slate-700 hover:bg-slate-50'
-                                    }`}
-                                  >
-                                    <span className="inline-flex items-center gap-1.5">
-                                      <span
-                                        className={`w-3.5 h-3.5 rounded border grid place-items-center shrink-0 ${
-                                          checked
-                                            ? 'bg-[#1E3A8A] border-[#1E3A8A] text-white'
-                                            : 'border-slate-300 bg-white'
-                                        }`}
-                                      >
-                                        {checked && <Check className="w-2.5 h-2.5" />}
-                                      </span>
-                                      <span className="tabular-nums">{opt.label}</span>
-                                    </span>
-                                    <span className="text-[10px] text-slate-400 tabular-nums">
-                                      {opt.count}
-                                    </span>
-                                  </button>
-                                );
-                              })
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    )}
                   </th>
                   <th
                     scope="col"

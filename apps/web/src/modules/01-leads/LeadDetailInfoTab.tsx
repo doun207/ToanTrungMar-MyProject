@@ -11,6 +11,7 @@ import {
   type SessionUserDto,
 } from '@toantrung/contracts';
 import { VietnamAddressFields } from './VietnamAddressFields';
+import { LeadClassificationDropdown } from './LeadClassificationDropdown';
 import { LeadReturningHistoryCard } from './LeadReturningHistoryCard';
 import { isVerifiedFormSubmission, resolveLeadSourceBreakdown } from './lead-source-attribution';
 import type { FraudEvaluationResult } from './leads-helpers';
@@ -1024,9 +1025,9 @@ export function LeadDetailInfoTab({
               </div>
               <div>
                 <label className="block text-[13px] font-medium text-slate-700 mb-1">
-                  Nguồn dự án *
+                  Phân loại KH &amp; Nguồn dự án *
                 </label>
-                <select
+                <LeadClassificationDropdown
                   value={
                     !editSelfSource ||
                     editSelfSource === 'Nhập tay' ||
@@ -1038,17 +1039,8 @@ export function LeadDetailInfoTab({
                           : 'SĐT / Hotline'
                       : editSelfSource
                   }
-                  onChange={(e) => setEditSelfSource(e.target.value)}
-                  className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm font-semibold text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-                >
-                  <option value="SĐT / Hotline">SĐT / Hotline</option>
-                  <option value="Zalo">Zalo</option>
-                  <option value="Website Toàn Trung">Website Toàn Trung</option>
-                  <option value="Fanpage Facebook">Fanpage Facebook</option>
-                  <option value="Email Dự án">Email Dự án</option>
-                  <option value="Khách cũ / Giới thiệu">Khách cũ / Giới thiệu</option>
-                  <option value="Hồ sơ Đấu thầu">Hồ sơ Đấu thầu</option>
-                </select>
+                  onChange={setEditSelfSource}
+                />
               </div>
 
               <VietnamAddressFields
