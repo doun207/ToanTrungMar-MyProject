@@ -168,7 +168,7 @@ async function createTempSessionForUser(userRow) {
   };
 }
 
-test('T02: seedCatalogOnly populates roles & 25 products without demo accounts or sample leads; provisionAdminFromEnv requires strong credentials', async (t) => {
+test('T02: seedCatalogOnly populates roles & 33 products without demo accounts or sample leads; provisionAdminFromEnv requires strong credentials', async (t) => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-t02-'));
   const dbPath = path.join(tmpDir, 'staging.db').replace(/\\/g, '/');
   const dbUrl = dbPath.startsWith('/') ? `file://${dbPath}` : `file:${dbPath}`;
@@ -200,7 +200,7 @@ test('T02: seedCatalogOnly populates roles & 25 products without demo accounts o
 
   await seedCatalogOnly(client);
   assert.equal(await client.role.count(), 8);
-  assert.equal(await client.product.count(), 25);
+  assert.equal(await client.product.count(), 33);
   assert.equal(await client.user.count(), 0, 'Catalog seed must NOT create any accounts');
   assert.equal(await client.lead.count(), 0, 'Catalog seed must NOT create any sample leads');
   assert.equal(await client.designRequest.count(), 0, 'Catalog seed must NOT create design requests');
@@ -411,7 +411,7 @@ test('T05 & T08 (PostgreSQL + SQLite): coordinated migrations are idempotent on 
     });
     await seedCatalogOnly(pgClient);
     assert.equal(await pgClient.role.count(), 8);
-    assert.equal(await pgClient.product.count(), 25);
+    assert.equal(await pgClient.product.count(), 33);
 
     // Run 20 concurrent inserts into tracking_touchpoints on real PostgreSQL 18 + duplicate dedupe!
     const pgInserts = Array.from({ length: 20 }, (_, idx) =>

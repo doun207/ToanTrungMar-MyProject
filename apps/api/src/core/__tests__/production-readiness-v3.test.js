@@ -135,7 +135,7 @@ test('F06/F12: Fresh Persistent Disk SQLite migration is idempotent, catalog-onl
   execFileSync(process.execPath, [migrateScript], { env: envBase, stdio: 'pipe' });
   assert.ok(fs.existsSync(nestedDbPath), 'SQLite DB file must be created inside Persistent Disk path');
 
-  // 2. Catalog-only seed must create 8 roles, 25 products, 0 users
+  // 2. Catalog-only seed must create 8 roles, 33 products, 0 users
   const seedScript = path.join(V2_ROOT, 'packages/database/scripts/seed.js');
   execFileSync(process.execPath, [seedScript, '--catalog-only'], { env: envBase, stdio: 'pipe' });
 
@@ -148,7 +148,7 @@ test('F06/F12: Fresh Persistent Disk SQLite migration is idempotent, catalog-onl
     tempPrisma.user.count(),
   ]);
   assert.equal(roleCount, 8);
-  assert.equal(prodCount, 25);
+  assert.equal(prodCount, 33);
   assert.equal(initialUsers, 0, 'Catalog-only seed must NOT create demo accounts');
 
   // 3. provision-admin must write to temp DATABASE_URL (not hardcoded default DB)

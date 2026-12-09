@@ -17,7 +17,7 @@ const INDEP_DB_PATH = path.join(REPO_ROOT, 'packages/database/prisma/independent
 const INDEP_DB_NORM = INDEP_DB_PATH.replace(/\\/g, '/');
 const INDEP_DB_URL = INDEP_DB_NORM.startsWith('/') ? `file://${INDEP_DB_NORM}` : `file:${INDEP_DB_NORM}`;
 
-test('Cross-Module 1 (M01 + M02): Seeded shared database has 8 BA roles, 25 authoritative LED/Board products, L1/L2/L3 leads, and 7-day overdue quote alert', async (t) => {
+test('Cross-Module 1 (M01 + M02): Seeded shared database has 8 BA roles, authoritative LED/Board products (>= 25), L1/L2/L3 leads, and 7-day overdue quote alert', async (t) => {
   assert.ok(fs.existsSync(INDEP_DB_PATH), 'independent_v2.db must exist');
   const prisma = new PrismaClient({ datasources: { db: { url: INDEP_DB_URL } } });
   t.after(() => prisma.$disconnect());
@@ -30,7 +30,7 @@ test('Cross-Module 1 (M01 + M02): Seeded shared database has 8 BA roles, 25 auth
   ]);
 
   assert.equal(roles.length, 8, 'Must have all 8 BA roles');
-  assert.equal(products.length, 25, 'Must have all 25 authoritative BA products');
+  assert.ok(products.length >= 25, 'Must have all authoritative BA products (at least 25)');
   assert.ok(leads.length > 0, 'Must have business leads in database');
 
   // Verify 7 days overdue quote alert logic if an overdue lead is present

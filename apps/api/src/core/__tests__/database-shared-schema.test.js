@@ -76,7 +76,7 @@ async function applyMigrationsToClient(client, sqlTexts) {
   }
 }
 
-test('Rehearsal 1 (Clean Disposable DB): applies coordinated migrations 0001 + 0002, seeds 25 authoritative BA products, and excludes unapproved SLA defaults', async (t) => {
+test('Rehearsal 1 (Clean Disposable DB): applies coordinated migrations 0001 + 0002, seeds 33 authoritative BA products, and excludes unapproved SLA defaults', async (t) => {
   const { dbFile, dbUrl } = createDisposableDbUrl(t, 'clean');
 
   const mig1 = fs.readFileSync(
@@ -93,11 +93,11 @@ test('Rehearsal 1 (Clean Disposable DB): applies coordinated migrations 0001 + 0
 
   await applyMigrationsToClient(client, [mig1, mig2]);
 
-  // Seed authoritative 25 products
+  // Seed authoritative 33 products
   await syncAuthoritativeProducts(client);
 
   const products = await client.product.findMany({ orderBy: { id: 'asc' } });
-  assert.equal(products.length, 25);
+  assert.equal(products.length, 33);
   assert.equal(products[0].productCode, 'LED_INDOOR');
   assert.equal(products[0].productName, 'Màn hình LED Indoor');
   assert.equal(products[2].id, 3);
@@ -105,13 +105,15 @@ test('Rehearsal 1 (Clean Disposable DB): applies coordinated migrations 0001 + 0
   assert.equal(products[2].productName, 'Màn hình LED Cong');
   assert.equal(products[10].id, 11);
   assert.equal(products[10].productCode, 'BOARD_MARATHON');
-  assert.equal(products[10].productName, 'Bảng Marathon');
+  assert.equal(products[10].productName, 'Bảng marathon');
   assert.equal(products[12].id, 13);
   assert.equal(products[12].productCode, 'BOARD_SAFETY');
-  assert.equal(products[12].productName, 'Bảng An toàn lao động');
+  assert.equal(products[12].productName, 'Bảng an toàn lao động');
   assert.equal(products[24].id, 25);
-  assert.equal(products[24].productCode, 'OTHER_MISMATCH');
-  assert.equal(products[24].productName, 'Không đúng nhu cầu');
+  assert.equal(products[24].productCode, 'OTHER_RELOCATE');
+  assert.equal(products[24].productName, 'Di dời màn hình');
+  assert.equal(products[32].id, 33);
+  assert.equal(products[32].productCode, 'BOARD_7SEG');
 
   assert.ok(fs.existsSync(dbFile));
 });
@@ -234,10 +236,10 @@ test('Rehearsal 2 (Representative Existing DB Copy): upgrades intermediate 18-ta
   assert.equal(linkedProducts[0].product.productName, 'Màn hình LED Cong');
   assert.equal(linkedProducts[1].productId, 11);
   assert.equal(linkedProducts[1].product.productCode, 'BOARD_MARATHON');
-  assert.equal(linkedProducts[1].product.productName, 'Bảng Marathon');
+  assert.equal(linkedProducts[1].product.productName, 'Bảng marathon');
   assert.equal(linkedProducts[2].productId, 13);
   assert.equal(linkedProducts[2].product.productCode, 'BOARD_SAFETY');
-  assert.equal(linkedProducts[2].product.productName, 'Bảng An toàn lao động');
+  assert.equal(linkedProducts[2].product.productName, 'Bảng an toàn lao động');
 
   // 2. Verify Lead monetary values were preserved as BigInt VND
   const upgradedLead = await client.lead.findUniqueOrThrow({ where: { id: 101 } });

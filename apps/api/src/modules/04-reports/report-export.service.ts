@@ -163,7 +163,7 @@ export async function generateScopedReportExportBuffer(
       ['Website nguồn', m04Spec.scope.websiteLabel],
       [
         'Tóm tắt KPI',
-        `Chi phí Ads: ${adCostLabel} | Tiếp nhận: ${m04Spec.metrics.receivedLeadCount ?? m04Spec.metrics.totalLeadCount} | Hợp lệ: ${m04Spec.metrics.validLeadCount} | CPL: ${cplLabel} | Chốt Won: ${m04Spec.metrics.wonLeadCount} (${winRateDisplay})`,
+        `Chi phí Ads: ${adCostLabel} | Tiếp nhận: ${m04Spec.metrics.receivedLeadCount ?? m04Spec.metrics.totalLeadCount} | Hợp lệ: ${m04Spec.metrics.validLeadCount} | CPL quảng cáo hợp lệ: ${cplLabel} | Chốt Won: ${m04Spec.metrics.wonLeadCount} (${winRateDisplay})`,
       ],
     ];
     const lines: string[] = [
@@ -224,7 +224,7 @@ export async function generateScopedReportExportBuffer(
 
   const xlsxBuffer = buildStandardXlsxBuffer([
     {
-      name: '01_HieuQua_Marketing',
+      name: 'HieuQuaMarketing',
       title: `HIỆU QUẢ MARKETING — ${m04Spec.scope.websiteLabel} (${m04Spec.scope.startDate} → ${m04Spec.scope.endDate})`,
       subtitle: `Phạm vi: ${dashboard.scopeDescription} · Dữ liệu chuẩn L1/L2/L3 (Asia/Ho_Chi_Minh)`,
       tabColor: '1B365D',
@@ -310,7 +310,7 @@ export async function generateScopedReportExportBuffer(
       ],
     },
     {
-      name: '02_Chuoi_ThoiGian',
+      name: 'ChuoiThoiGian',
       title: `CHUỖI SỐ LIỆU CHỐT KỲ (${m04Spec.periodBreakdown?.granularityLabel || 'Theo Ngày'}) — ${m04Spec.scope.websiteLabel}`,
       subtitle: `Phân rã theo ${m04Spec.periodBreakdown?.granularityLabel || 'Theo Ngày'} · Khớp tổng số liệu kỳ đang lọc`,
       tabColor: '2563EB',
@@ -392,7 +392,7 @@ export async function generateScopedReportExportBuffer(
       ],
     },
     {
-      name: '03_ChienDich_Ads',
+      name: 'KenhVaChienDich',
       title: `ĐỐI CHIẾU HIỆU QUẢ THEO CHIẾN DỊCH — ${m04Spec.scope.websiteLabel}`,
       subtitle: 'Đối chiếu chi phí nền tảng (Google/Facebook Ads) với Lead hợp lệ thực nhận tại CRM',
       tabColor: '0369A1',
@@ -453,7 +453,7 @@ export async function generateScopedReportExportBuffer(
       },
     },
     {
-      name: '04_HieuQua_Sales',
+      name: 'TongHopSales',
       title: `TỔNG HỢP XỬ LÝ THEO SALES — ${dashboard.scopeDescription}`,
       subtitle: 'Theo dõi phễu xử lý, tồn đọng quá hạn >7 ngày và tỷ lệ chốt theo từng nhân sự',
       tabColor: '0F766E',
@@ -502,7 +502,7 @@ export async function generateScopedReportExportBuffer(
       },
     },
     {
-      name: '05_DanhMuc_SanPham',
+      name: 'NhuCauSanPham',
       title: `PHÂN TÍCH ĐỦ ${fullCatalogRows.filter((p) => !p.isUnclassifiedProduct).length} MẶT HÀNG TOÀN TRUNG — ${m04Spec.scope.websiteLabel}`,
       subtitle: 'Thống kê nhu cầu theo nhóm ngành (Màn hình LED · Bảng điện tử · Nhu cầu khác)',
       tabColor: '4F46E5',
@@ -569,7 +569,7 @@ export async function generateScopedReportExportBuffer(
       ],
     },
     {
-      name: '06_ChiTiet_Lead',
+      name: 'ChiTietLead',
       title: `DANH SÁCH CHI TIẾT LEAD CÙNG PHẠM VI — ${dashboard.scopeDescription}`,
       subtitle: `Danh sách đối chứng chi tiết ${dashboard.detailedLeads.length} hồ sơ Lead thuộc phạm vi báo cáo`,
       tabColor: '334155',
@@ -622,7 +622,7 @@ export async function generateScopedReportExportBuffer(
       },
     },
     {
-      name: '07_Mau_Import_DoiSoat',
+      name: 'MauImportDoiSoat',
       title: `MẪU ĐỐI SOÁT 25 MẶT HÀNG (SỬA SỐ LIỆU & IMPORT LẠI VÀO M04)`,
       subtitle: 'Giữ nguyên mã sản phẩm chuẩn để tải lên đối soát trong Module 04',
       tabColor: '475569',
