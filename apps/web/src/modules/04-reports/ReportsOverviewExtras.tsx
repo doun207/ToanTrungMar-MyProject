@@ -167,7 +167,7 @@ export function ReportsInsightsAndMethodology({
                       <div className="flex flex-wrap items-center gap-2">
                         {canCreateSeoContent && (
                           <Link
-                            href={`/ads?tab=content&website=${encodeURIComponent(data.scope.domain || 'toantrung.com.vn')}`}
+                            href={`/ads?tab=wp_audit&website=${encodeURIComponent(data.scope.domain || 'toantrung.com.vn')}`}
                             className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
                           >
                             <PenLine className="w-3.5 h-3.5 text-blue-700" />

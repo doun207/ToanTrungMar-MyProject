@@ -105,6 +105,17 @@ export function WpSiteAuditSection({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [pushingUrl, setPushingUrl] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!showSetupModal) return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        setShowSetupModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showSetupModal]);
+
   const calc = useMktExcelSelection();
 
   const fetchOverview = useCallback(async () => {
@@ -1547,6 +1558,8 @@ export function WpSiteAuditSection({
                             </label>
                             <input
                               type="password"
+                              name="wpcode-token-no-autofill"
+                              autoComplete="new-password"
                               value={draft.secretToken}
                               onChange={(e) =>
                                 setDraftConfigs((prev) => ({

@@ -123,6 +123,7 @@ const globalOAuthHelpers = globalThis as typeof globalThis & {
   __toantrungEnvClientCache?: StoredClientConfig | null;
   __toantrungEnvClientLoaded?: boolean;
   __toantrungTokenRefreshInFlight?: Promise<string | null> | null;
+  __toantrungTokenRefreshCooldownUntil?: number;
   __toantrungOAuthKeepAliveStarted?: boolean;
 };
 
@@ -349,6 +350,9 @@ export async function getGoogleConnection(): Promise<StoredGoogleConnection | nu
 }
 
 export async function saveGoogleConnection(conn: StoredGoogleConnection | null) {
+  if (!conn || conn.connectionStatus === 'CONNECTED') {
+    globalOAuthHelpers.__toantrungTokenRefreshCooldownUntil = 0;
+  }
   if (!conn) {
     await prisma.systemSetting.deleteMany({
       where: { key: SETTING_KEY_CONNECTION },
@@ -945,6 +949,9 @@ export async function getValidAccessToken(): Promise<string | null> {
   if (conn.isSandboxDemo || conn.accessToken === 'DEMO_SANDBOX_TOKEN') {
     return 'DEMO_SANDBOX_TOKEN';
   }
+  if (conn.connectionStatus === 'EXPIRED') {
+    return null;
+  }
 
   const now = Date.now();
   const exp = conn.expiresAt ? new Date(conn.expiresAt).getTime() : 0;
@@ -955,6 +962,12 @@ export async function getValidAccessToken(): Promise<string | null> {
 
   // Needs refresh: coalesce concurrent refresh attempts across routes & warmers
   if (!conn.refreshToken) {
+    return exp > 0 && exp <= now ? null : conn.accessToken;
+  }
+  if (
+    globalOAuthHelpers.__toantrungTokenRefreshCooldownUntil &&
+    now < globalOAuthHelpers.__toantrungTokenRefreshCooldownUntil
+  ) {
     return exp > 0 && exp <= now ? null : conn.accessToken;
   }
 
@@ -994,19 +1007,23 @@ export async function getValidAccessToken(): Promise<string | null> {
               conn.connectionStatus = 'CONNECTED';
               conn.lastErrorCode = null;
               conn.lastErrorMessage = null;
+              globalOAuthHelpers.__toantrungTokenRefreshCooldownUntil = 0;
               await saveGoogleConnection(conn);
               return data.access_token;
             }
           } else {
             const errBody = await tokenResp.text().catch(() => '');
             if (/invalid_grant|invalid_client|revoked/i.test(errBody)) {
+              const wasExpired = conn.connectionStatus === 'EXPIRED';
               conn.connectionStatus = 'EXPIRED';
               conn.lastErrorCode = 'OAUTH_TOKEN_EXPIRED';
               conn.lastErrorMessage =
                 'Phiên kết nối Google OAuth đã hết hạn hoặc bị thu hồi (Google OAuth chế độ Testing giới hạn 7 ngày). Vui lòng bấm Kết nối lại Google.';
               conn.lastAttemptAt = new Date().toISOString();
-              await saveGoogleConnection(conn);
-              bumpDomainRevisions(['leads', 'tracking', 'ads', 'reports'], 'google_oauth_expired');
+              if (!wasExpired) {
+                await saveGoogleConnection(conn);
+                bumpDomainRevisions(['tracking', 'ads', 'reports'], 'google_oauth_expired');
+              }
               return null;
             }
             if (tokenResp.status >= 500 && attempt === 0) {
@@ -1022,6 +1039,7 @@ export async function getValidAccessToken(): Promise<string | null> {
           }
         }
       }
+      globalOAuthHelpers.__toantrungTokenRefreshCooldownUntil = Date.now() + 60_000;
     } finally {
       globalOAuthHelpers.__toantrungTokenRefreshInFlight = null;
     }

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Settings2, Sparkles } from 'lucide-react';
 import type { AiProviderId } from '@toantrung/contracts';
 import type { DiscoveredModelOption, ProviderStatusInfo } from './ai-workspace-helpers';
@@ -94,6 +94,18 @@ export function StudioAiConfigAndPromptModals({
   handlePromptChange: (val: string) => void;
   executeChatSubmit: (val: string) => void;
 }) {
+  useEffect(() => {
+    if (!showAiConfigModal && !showPromptLibraryModal) return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        if (showAiConfigModal) setShowAiConfigModal(false);
+        if (showPromptLibraryModal) setShowPromptLibraryModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showAiConfigModal, showPromptLibraryModal, setShowAiConfigModal, setShowPromptLibraryModal]);
+
   return (
     <>
       {showAiConfigModal && (
@@ -305,7 +317,8 @@ export function StudioAiConfigAndPromptModals({
                       <input
                         data-testid="gmail-gemini-key-input"
                         type="password"
-                        autoComplete="off"
+                        name="ai-provider-key-no-autofill"
+                        autoComplete="new-password"
                         value={gmailGeminiKeyInput}
                         onChange={(e) => {
                           const raw = e.target.value;

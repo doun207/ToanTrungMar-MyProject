@@ -135,6 +135,7 @@ const SILENT_CACHE_EVICTION_REASONS = new Set<string>([
   'keyword_derived_cache_refreshed',
   'google_trends_refreshed',
   'design_stale_job_expired',
+  'google_oauth_expired',
 ]);
 
 export function bumpDomainRevisions(domains: CacheDomain[], reason?: string): void {

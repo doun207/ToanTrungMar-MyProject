@@ -63,7 +63,12 @@ const FIELD_LABELS: Record<string, string> = {
   dealValueVnd: 'Giá trị chốt',
   receivedAt: 'Thời điểm tiếp nhận',
   isSpam: 'Trạng thái Spam',
+  spamStatus: 'Trạng thái Spam',
   customProductNote: 'Khách hàng yêu cầu',
+  products: 'Sản phẩm quan tâm',
+  productIds: 'Sản phẩm quan tâm',
+  selfReportedSource: 'Nguồn khách hàng',
+  hcmDistrict: 'Quận / Huyện',
 };
 
 function formatCleanLeadProductLabel(

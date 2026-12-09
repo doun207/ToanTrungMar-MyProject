@@ -337,6 +337,18 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   }, [pathname]);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncGlobalSearch = (ev: Event) => {
+      const detail = (ev as CustomEvent<string>).detail;
+      const next = typeof detail === 'string' ? detail : '';
+      setGlobalSearchText((prev) => (prev === next ? prev : next));
+    };
+    window.addEventListener('tt-global-search', syncGlobalSearch as EventListener);
+    return () =>
+      window.removeEventListener('tt-global-search', syncGlobalSearch as EventListener);
+  }, []);
+
+  useEffect(() => {
     if (
       user?.email &&
       globalSearchText.trim().toLowerCase() === user.email.trim().toLowerCase() &&
@@ -394,10 +406,22 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       return;
     }
     void fetchIncomingHandovers();
+    let handoverSyncTimer: number | null = null;
     const unsub = subscribeDataSync(['leads', 'notifications'], () => {
-      void fetchIncomingHandovers();
+      if (handoverSyncTimer !== null) {
+        window.clearTimeout(handoverSyncTimer);
+      }
+      handoverSyncTimer = window.setTimeout(() => {
+        handoverSyncTimer = null;
+        void fetchIncomingHandovers();
+      }, 400);
     });
-    return () => unsub();
+    return () => {
+      if (handoverSyncTimer !== null) {
+        window.clearTimeout(handoverSyncTimer);
+      }
+      unsub();
+    };
   }, [user, fetchIncomingHandovers]);
 
   // Background Idle Pre-Warmer: chỉ warm 1 lần sau khi trang hiện tại đã ổn định (không tranh chấp CPU khi bấm chuyển tab)
@@ -543,11 +567,11 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const requiredPermForCurrentRoute = ROUTE_REQUIRED_PERMISSION[pathname];
   const isRouteUnauthorized = Boolean(
     user &&
-      ((currentTabKeyForRoute &&
-        !canUserAccessTab(user, currentTabKeyForRoute, requiredPermForCurrentRoute)) ||
-        (!currentTabKeyForRoute &&
-          requiredPermForCurrentRoute &&
-          !hasUserPermission(user, requiredPermForCurrentRoute))),
+    ((currentTabKeyForRoute &&
+      !canUserAccessTab(user, currentTabKeyForRoute, requiredPermForCurrentRoute)) ||
+      (!currentTabKeyForRoute &&
+        requiredPermForCurrentRoute &&
+        !hasUserPermission(user, requiredPermForCurrentRoute))),
   );
 
   useEffect(() => {
@@ -756,11 +780,10 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                       <Link
                         href={item.href}
                         onClick={() => setMobileOpen(false)}
-                        className={`flex items-center gap-3 min-h-10 px-3 rounded-xl text-sm font-medium transition ${
-                          active
+                        className={`flex items-center gap-3 min-h-10 px-3 rounded-xl text-sm font-medium transition ${active
                             ? 'bg-blue-600/35 text-white font-semibold border border-sky-400/30'
                             : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                        }`}
+                          }`}
                       >
                         <Icon className="w-4 h-4 shrink-0" />
                         <span className="flex-1 truncate">{item.label}</span>
@@ -789,11 +812,10 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                           <Link
                             href={item.href}
                             onClick={() => setMobileOpen(false)}
-                            className={`flex items-center gap-3 min-h-10 px-3 rounded-xl text-sm font-medium transition ${
-                              active
+                            className={`flex items-center gap-3 min-h-10 px-3 rounded-xl text-sm font-medium transition ${active
                                 ? 'bg-blue-600/35 text-white font-semibold'
                                 : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                            }`}
+                              }`}
                           >
                             <Icon className="w-4 h-4 shrink-0" />
                             <span>{item.label}</span>
@@ -890,17 +912,15 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                   className={`relative h-full inline-flex items-center px-1 group focus-visible:outline-none`}
                 >
                   <span
-                    className={`inline-flex items-center gap-1.5 h-8 px-2.5 xl:px-3 rounded-lg text-[13px] whitespace-nowrap transition-colors group-focus-visible:ring-2 group-focus-visible:ring-[#1E3A8A]/40 ${
-                      active
+                    className={`inline-flex items-center gap-1.5 h-8 px-2.5 xl:px-3 rounded-lg text-[13px] whitespace-nowrap transition-colors group-focus-visible:ring-2 group-focus-visible:ring-[#1E3A8A]/40 ${active
                         ? 'bg-blue-50/85 text-[#0F275C] font-semibold'
                         : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100/75 font-medium'
-                    }`}
+                      }`}
                   >
                     <Icon
                       aria-hidden="true"
-                      className={`w-[15px] h-[15px] shrink-0 transition-colors ${
-                        active ? 'text-[#1E3A8A]' : 'text-slate-400 group-hover:text-slate-600'
-                      }`}
+                      className={`w-[15px] h-[15px] shrink-0 transition-colors ${active ? 'text-[#1E3A8A]' : 'text-slate-400 group-hover:text-slate-600'
+                        }`}
                     />
                     <span className="hidden 2xl:inline">{item.label}</span>
                     <span className="2xl:hidden">{item.shortLabel || item.label}</span>
@@ -1024,11 +1044,10 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
               aria-label={unreadCount > 0 ? `Thông báo (${unreadCount} chưa đọc)` : 'Thông báo'}
               aria-expanded={bellOpen}
               aria-haspopup="dialog"
-              className={`relative w-8 h-8 rounded-full grid place-items-center transition-colors focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${
-                bellOpen
+              className={`relative w-8 h-8 rounded-full grid place-items-center transition-colors focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${bellOpen
                   ? 'bg-blue-50 text-[#1E3A8A]'
                   : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
-              }`}
+                }`}
             >
               <Bell aria-hidden="true" className="w-[17px] h-[17px]" />
               {unreadCount > 0 && (
@@ -1119,17 +1138,15 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                           key={item.id}
                           href={item.actionUrl || '/notifications'}
                           onClick={() => setBellOpen(false)}
-                          className={`block px-4 py-3 hover:bg-slate-50/80 transition ${
-                            !item.isRead ? 'bg-blue-50/35' : ''
-                          }`}
+                          className={`block px-4 py-3 hover:bg-slate-50/80 transition ${!item.isRead ? 'bg-blue-50/35' : ''
+                            }`}
                         >
                           <div className="flex items-start gap-2.5">
                             <div
-                              className={`mt-0.5 w-7 h-7 rounded-lg grid place-items-center shrink-0 ${
-                                isWarn
+                              className={`mt-0.5 w-7 h-7 rounded-lg grid place-items-center shrink-0 ${isWarn
                                   ? 'bg-amber-50 text-amber-700'
                                   : 'bg-blue-50 text-[#1E3A8A]'
-                              }`}
+                                }`}
                             >
                               {isWarn ? (
                                 <AlertTriangle aria-hidden="true" className="w-3.5 h-3.5" />
@@ -1188,11 +1205,10 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
               aria-label={`Tài khoản ${user.fullName}`}
               aria-expanded={accountMenuOpen}
               aria-haspopup="menu"
-              className={`h-8 pl-1 pr-2 rounded-full inline-flex items-center gap-2 transition-colors focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${
-                accountMenuOpen
+              className={`h-8 pl-1 pr-2 rounded-full inline-flex items-center gap-2 transition-colors focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${accountMenuOpen
                   ? 'bg-slate-100 text-slate-900'
                   : 'hover:bg-slate-100/90 text-slate-700'
-              }`}
+                }`}
             >
               {user.avatarUrl && !avatarBroken ? (
                 <img
@@ -1225,9 +1241,8 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
               </span>
               <ChevronDown
                 aria-hidden="true"
-                className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
-                  accountMenuOpen ? 'rotate-180 text-slate-700' : ''
-                }`}
+                className={`w-3.5 h-3.5 text-slate-400 transition-transform ${accountMenuOpen ? 'rotate-180 text-slate-700' : ''
+                  }`}
               />
             </button>
 
@@ -1250,11 +1265,10 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                     href="/profile"
                     role="menuitem"
                     onClick={() => setAccountMenuOpen(false)}
-                    className={`flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium transition ${
-                      pathname === '/profile'
+                    className={`flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium transition ${pathname === '/profile'
                         ? 'bg-blue-50/80 text-[#0F275C] font-semibold'
                         : 'text-slate-700 hover:bg-slate-50'
-                    }`}
+                      }`}
                   >
                     <UserCircle2 className="w-4 h-4 text-slate-400" />
                     <span>Hồ sơ cá nhân</span>
@@ -1263,11 +1277,10 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                     href="/notifications"
                     role="menuitem"
                     onClick={() => setAccountMenuOpen(false)}
-                    className={`flex items-center justify-between gap-2.5 px-3.5 py-2 text-xs font-medium transition ${
-                      pathname === '/notifications'
+                    className={`flex items-center justify-between gap-2.5 px-3.5 py-2 text-xs font-medium transition ${pathname === '/notifications'
                         ? 'bg-blue-50/80 text-[#0F275C] font-semibold'
                         : 'text-slate-700 hover:bg-slate-50'
-                    }`}
+                      }`}
                   >
                     <span className="inline-flex items-center gap-2.5">
                       <Bell className="w-4 h-4 text-slate-400" />
@@ -1295,11 +1308,10 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                           href={item.href}
                           role="menuitem"
                           onClick={() => setAccountMenuOpen(false)}
-                          className={`flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium transition ${
-                            active
+                          className={`flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium transition ${active
                               ? 'bg-blue-50/80 text-[#0F275C] font-semibold'
                               : 'text-slate-700 hover:bg-slate-50'
-                          }`}
+                            }`}
                         >
                           <Icon className="w-4 h-4 text-slate-400" />
                           <span>{item.label}</span>
@@ -1533,9 +1545,8 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
               key={item.href}
               href={item.href}
               aria-current={active ? 'page' : undefined}
-              className={`relative min-w-[60px] min-h-[44px] px-2 py-1 rounded-[10px] flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors ${
-                active ? 'text-[#1E3A8A] font-bold bg-blue-50/80' : 'text-slate-600 font-medium'
-              }`}
+              className={`relative min-w-[60px] min-h-[44px] px-2 py-1 rounded-[10px] flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors ${active ? 'text-[#1E3A8A] font-bold bg-blue-50/80' : 'text-slate-600 font-medium'
+                }`}
             >
               <Icon aria-hidden="true" className="w-4 h-4" />
               <span>{item.label}</span>
@@ -1602,7 +1613,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                         body: { notificationId: nid },
                       })
                         .then(() => setUnreadCountState(Math.max(0, unreadCount - 1)))
-                        .catch(() => {});
+                        .catch(() => { });
                     }
                     router.push(targetUrl);
                   }}

@@ -144,6 +144,7 @@ export function SeoKeywordsWorkspace() {
   const [activeTab, setActiveTab] = useState<SeoWorkspaceTab>(() => {
     if (typeof window !== 'undefined') {
       const t = new URLSearchParams(window.location.search).get('tab');
+      if (t === 'content') return 'wp_audit';
       if (t && VALID_SEO_TABS.has(t)) return t as SeoWorkspaceTab;
       const saved = loadRouteState<{ activeTab?: string }>('ads');
       if (saved?.activeTab && VALID_SEO_TABS.has(saved.activeTab)) {
