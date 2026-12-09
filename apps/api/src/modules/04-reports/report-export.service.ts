@@ -155,11 +155,19 @@ export async function generateScopedReportExportBuffer(
       m04Spec.metrics.attributedAdCost !== null && m04Spec.metrics.attributedAdCost !== undefined
         ? `${m04Spec.metrics.attributedAdCost.toLocaleString('vi-VN')} VND`
         : 'Chưa kết nối/chưa tách riêng';
+    const winRateDisplay =
+      m04Spec.metrics.winRatePct !== null ? `${m04Spec.metrics.winRatePct}%` : '—';
+    const summaryPairs: Array<[string, string | number]> = [
+      ['Báo cáo', `Hiệu quả Marketing Toàn Trung — ${dashboard.scopeDescription}`],
+      ['Kỳ báo cáo', `${m04Spec.scope.startDate} đến ${m04Spec.scope.endDate} (Asia/Ho_Chi_Minh)`],
+      ['Website nguồn', m04Spec.scope.websiteLabel],
+      [
+        'Tóm tắt KPI',
+        `Chi phí Ads: ${adCostLabel} | Tiếp nhận: ${m04Spec.metrics.receivedLeadCount ?? m04Spec.metrics.totalLeadCount} | Hợp lệ: ${m04Spec.metrics.validLeadCount} | CPL: ${cplLabel} | Chốt Won: ${m04Spec.metrics.wonLeadCount} (${winRateDisplay})`,
+      ],
+    ];
     const lines: string[] = [
-      `Hiệu quả Marketing Toàn Trung - ${dashboard.scopeDescription}`,
-      `Kỳ báo cáo,${m04Spec.scope.startDate} đến ${m04Spec.scope.endDate}`,
-      `Website nguồn,${m04Spec.scope.websiteLabel}`,
-      `Chi phí quảng cáo,${adCostLabel},Lead tiếp nhận,${m04Spec.metrics.receivedLeadCount ?? m04Spec.metrics.totalLeadCount},Lead hợp lệ,${m04Spec.metrics.validLeadCount},CPL quảng cáo hợp lệ,${cplLabel},Chốt thành công,${m04Spec.metrics.wonLeadCount},Tỷ lệ chốt,${m04Spec.metrics.winRatePct !== null ? `${m04Spec.metrics.winRatePct}%` : '—'}`,
+      ...summaryPairs.map(([k, v]) => [escapeCsvCell(k), escapeCsvCell(v)].join(',')),
       '',
       [
         'STT',
@@ -216,11 +224,14 @@ export async function generateScopedReportExportBuffer(
 
   const xlsxBuffer = buildStandardXlsxBuffer([
     {
-      name: 'HieuQuaMarketing',
+      name: '01_HieuQua_Marketing',
       title: `HIỆU QUẢ MARKETING — ${m04Spec.scope.websiteLabel} (${m04Spec.scope.startDate} → ${m04Spec.scope.endDate})`,
+      subtitle: `Phạm vi: ${dashboard.scopeDescription} · Dữ liệu chuẩn L1/L2/L3 (Asia/Ho_Chi_Minh)`,
+      tabColor: '1B365D',
       metadata: [
-        { label: 'Kỳ báo cáo', value: `${m04Spec.scope.startDate} đến ${m04Spec.scope.endDate} (Asia/Ho_Chi_Minh)` },
+        { label: 'Kỳ báo cáo', value: `${m04Spec.scope.startDate} đến ${m04Spec.scope.endDate}` },
         { label: 'Phạm vi website', value: m04Spec.scope.websiteLabel },
+        { label: 'Thời gian xuất', value: formatVietnamDateTime(new Date().toISOString()) },
       ],
       kpiSummary: [
         {
@@ -299,8 +310,10 @@ export async function generateScopedReportExportBuffer(
       ],
     },
     {
-      name: 'ChuoiThoiGian',
+      name: '02_Chuoi_ThoiGian',
       title: `CHUỖI SỐ LIỆU CHỐT KỲ (${m04Spec.periodBreakdown?.granularityLabel || 'Theo Ngày'}) — ${m04Spec.scope.websiteLabel}`,
+      subtitle: `Phân rã theo ${m04Spec.periodBreakdown?.granularityLabel || 'Theo Ngày'} · Khớp tổng số liệu kỳ đang lọc`,
+      tabColor: '2563EB',
       metadata: [
         { label: 'Kỳ báo cáo', value: `${m04Spec.scope.startDate} đến ${m04Spec.scope.endDate} (Asia/Ho_Chi_Minh)` },
         { label: 'Cấp tổng hợp', value: m04Spec.periodBreakdown?.granularityLabel || 'Theo Ngày' },
@@ -379,8 +392,10 @@ export async function generateScopedReportExportBuffer(
       ],
     },
     {
-      name: 'KenhVaChienDich',
+      name: '03_ChienDich_Ads',
       title: `ĐỐI CHIẾU HIỆU QUẢ THEO CHIẾN DỊCH — ${m04Spec.scope.websiteLabel}`,
+      subtitle: 'Đối chiếu chi phí nền tảng (Google/Facebook Ads) với Lead hợp lệ thực nhận tại CRM',
+      tabColor: '0369A1',
       metadata: [
         { label: 'Kỳ báo cáo', value: `${m04Spec.scope.startDate} đến ${m04Spec.scope.endDate}` },
         { label: 'Ghi chú đối soát Ads', value: m04Spec.metrics.adReconciliationNote || 'Chuẩn Lead hợp lệ CRM' },
@@ -438,8 +453,10 @@ export async function generateScopedReportExportBuffer(
       },
     },
     {
-      name: 'TongHopSales',
+      name: '04_HieuQua_Sales',
       title: `TỔNG HỢP XỬ LÝ THEO SALES — ${dashboard.scopeDescription}`,
+      subtitle: 'Theo dõi phễu xử lý, tồn đọng quá hạn >7 ngày và tỷ lệ chốt theo từng nhân sự',
+      tabColor: '0F766E',
       metadata: [
         { label: 'Kỳ báo cáo', value: `${dashboard.fromDate} đến ${dashboard.toDate}` },
         { label: 'Lead tiếp nhận / Hợp lệ', value: `${dashboard.overview.totalLeadsL1} / ${dashboard.overview.validLeadsL2}` },
@@ -485,8 +502,10 @@ export async function generateScopedReportExportBuffer(
       },
     },
     {
-      name: 'NhuCauSanPham',
+      name: '05_DanhMuc_SanPham',
       title: `PHÂN TÍCH ĐỦ ${fullCatalogRows.filter((p) => !p.isUnclassifiedProduct).length} MẶT HÀNG TOÀN TRUNG — ${m04Spec.scope.websiteLabel}`,
+      subtitle: 'Thống kê nhu cầu theo nhóm ngành (Màn hình LED · Bảng điện tử · Nhu cầu khác)',
+      tabColor: '4F46E5',
       metadata: [
         { label: 'Kỳ báo cáo', value: `${m04Spec.scope.startDate} đến ${m04Spec.scope.endDate}` },
         {
@@ -550,25 +569,27 @@ export async function generateScopedReportExportBuffer(
       ],
     },
     {
-      name: 'ChiTietLead',
+      name: '06_ChiTiet_Lead',
       title: `DANH SÁCH CHI TIẾT LEAD CÙNG PHẠM VI — ${dashboard.scopeDescription}`,
+      subtitle: `Danh sách đối chứng chi tiết ${dashboard.detailedLeads.length} hồ sơ Lead thuộc phạm vi báo cáo`,
+      tabColor: '334155',
       metadata: [
         { label: 'Kỳ báo cáo', value: `${dashboard.fromDate} đến ${dashboard.toDate}` },
         { label: 'Website nguồn', value: dashboard.websiteLabel || 'Tất cả website' },
         { label: 'Tổng bản ghi xuất', value: String(dashboard.detailedLeads.length) },
       ],
       columns: [
-        { header: 'STT', key: 'stt', width: 8, type: 'number' },
-        { header: 'Mã Lead', key: 'leadCode', width: 16, type: 'string' },
-        { header: 'Ngày nhận', key: 'receivedAt', width: 20, type: 'string' },
+        { header: 'STT', key: 'stt', width: 7, type: 'number', align: 'center' },
+        { header: 'Mã Lead', key: 'leadCode', width: 16, type: 'string', align: 'center' },
+        { header: 'Ngày nhận', key: 'receivedAt', width: 17, type: 'date' },
         { header: 'Sales phụ trách', key: 'assignedSalesName', width: 24, type: 'string' },
         { header: 'Khách hàng / công ty', key: 'companyOrCustomer', width: 32, type: 'string' },
-        { header: 'Số điện thoại', key: 'phone', width: 16, type: 'string' },
+        { header: 'Số điện thoại', key: 'phone', width: 16, type: 'string', align: 'center' },
         { header: 'Website nguồn', key: 'sourceWebsite', width: 20, type: 'string' },
         { header: 'Hình thức liên hệ', key: 'contactChannel', width: 18, type: 'string' },
         { header: 'Kênh marketing', key: 'marketingSource', width: 20, type: 'string' },
         { header: 'Sản phẩm', key: 'productsText', width: 28, type: 'string' },
-        { header: 'Trạng thái bán hàng', key: 'pipelineStatusLabel', width: 22, type: 'string' },
+        { header: 'Trạng thái bán hàng', key: 'pipelineStatusLabel', width: 22, type: 'string', align: 'center' },
         { header: 'Ghi chú / dự án', key: 'noteOrReason', width: 34, type: 'string' },
       ],
       rows: dashboard.detailedLeads.map((r) => ({
@@ -585,10 +606,26 @@ export async function generateScopedReportExportBuffer(
         pipelineStatusLabel: r.pipelineStatusLabel,
         noteOrReason: r.noteOrReason,
       })),
+      summaryRow: {
+        stt: '',
+        leadCode: 'TỔNG CỘNG',
+        receivedAt: '',
+        assignedSalesName: '',
+        companyOrCustomer: `${dashboard.detailedLeads.length} hồ sơ Lead`,
+        phone: '',
+        sourceWebsite: '',
+        contactChannel: '',
+        marketingSource: '',
+        productsText: '',
+        pipelineStatusLabel: '',
+        noteOrReason: '',
+      },
     },
     {
-      name: 'MauImportDoiSoat',
+      name: '07_Mau_Import_DoiSoat',
       title: `MẪU ĐỐI SOÁT 25 MẶT HÀNG (SỬA SỐ LIỆU & IMPORT LẠI VÀO M04)`,
+      subtitle: 'Giữ nguyên mã sản phẩm chuẩn để tải lên đối soát trong Module 04',
+      tabColor: '475569',
       columns: [
         { header: 'ma_san_pham', key: 'ma_san_pham', width: 22, type: 'string' },
         { header: 'nhom_nganh', key: 'nhom_nganh', width: 20, type: 'string' },

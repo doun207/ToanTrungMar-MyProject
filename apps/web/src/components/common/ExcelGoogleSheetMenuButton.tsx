@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Download, FileSpreadsheet, FolderUp } from 'lucide-react';
+import { ChevronDown, Download, FileSpreadsheet, FolderUp, Loader2 } from 'lucide-react';
 
 export interface ExcelGoogleSheetMenuItem {
   id: string;
@@ -86,7 +86,67 @@ export function ExcelGoogleSheetMenuButton({
   items,
 }: ExcelGoogleSheetMenuButtonProps) {
   const [open, setOpen] = useState(false);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloadErr, setDownloadErr] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
+
+  const handleDownloadHref = async (item: ExcelGoogleSheetMenuItem) => {
+    if (!item.href || downloadingId) return;
+    setDownloadingId(item.id);
+    setDownloadErr(null);
+    try {
+      const res = await fetch(item.href, {
+        method: 'GET',
+        credentials: 'same-origin',
+      });
+      if (!res.ok) {
+        let errText = `Không thể tải tệp (${res.status}).`;
+        try {
+          const json = (await res.json()) as { error?: { message?: string } };
+          if (json?.error?.message) errText = json.error.message;
+        } catch {
+          // ignore JSON parse failure on non-JSON error
+        }
+        throw new Error(errText);
+      }
+
+      const blob = await res.blob();
+      const cd = res.headers.get('content-disposition') || '';
+      let fileName =
+        item.kind === 'export_csv'
+          ? `BaoCao_ToanTrung_${new Date().toISOString().slice(0, 10)}.csv`
+          : `BaoCao_ToanTrung_${new Date().toISOString().slice(0, 10)}.xlsx`;
+
+      const utf8Match = cd.match(/filename\*=UTF-8''([^;]+)/i);
+      const asciiMatch = cd.match(/filename="([^"]+)"/i);
+      if (utf8Match?.[1]) {
+        try {
+          fileName = decodeURIComponent(utf8Match[1].trim());
+        } catch {
+          fileName = utf8Match[1].trim();
+        }
+      } else if (asciiMatch?.[1]) {
+        fileName = asciiMatch[1].trim();
+      }
+
+      const objectUrl = window.URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl;
+      anchor.download = fileName;
+      anchor.style.display = 'none';
+      document.body.appendChild(anchor);
+      anchor.click();
+      window.setTimeout(() => {
+        anchor.remove();
+        window.URL.revokeObjectURL(objectUrl);
+      }, 1000);
+      setOpen(false);
+    } catch (err) {
+      setDownloadErr(err instanceof Error ? err.message : 'Không thể xuất tệp lúc này.');
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -149,10 +209,21 @@ export function ExcelGoogleSheetMenuButton({
           </div>
 
           <div className="p-1.5 space-y-0.5">
+            {downloadErr && (
+              <div className="mx-1 mb-1 rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-1.5 text-[11px] text-rose-700 font-medium">
+                {downloadErr}
+              </div>
+            )}
             {items.map((item, idx) => {
               const cfg = KIND_STYLE[item.kind];
-              const Icon =
-                cfg.icon === 'up' ? FolderUp : cfg.icon === 'down' ? Download : FileSpreadsheet;
+              const isDownloading = downloadingId === item.id;
+              const Icon = isDownloading
+                ? Loader2
+                : cfg.icon === 'up'
+                  ? FolderUp
+                  : cfg.icon === 'down'
+                    ? Download
+                    : FileSpreadsheet;
               const prevIsImport = idx > 0 && items[idx - 1]?.kind === 'import';
               const showDivider = hasImport && hasExport && item.kind !== 'import' && prevIsImport;
               const displayTitle = formatMenuItemTitle(item.label);
@@ -164,11 +235,11 @@ export function ExcelGoogleSheetMenuButton({
                   <span
                     className={`w-8 h-8 rounded-lg border grid place-items-center shrink-0 ${cfg.iconBoxClass}`}
                   >
-                    <Icon className={`w-4 h-4 ${cfg.iconClass}`} />
+                    <Icon className={`w-4 h-4 ${cfg.iconClass} ${isDownloading ? 'animate-spin' : ''}`} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[13px] font-semibold text-slate-800 truncate leading-tight">
-                      {displayTitle}
+                      {isDownloading ? 'Đang xuất tệp...' : displayTitle}
                     </span>
                     <span className="block text-[11px] font-normal text-slate-500 truncate mt-0.5">
                       {displayDesc}
@@ -188,17 +259,18 @@ export function ExcelGoogleSheetMenuButton({
                   </span>
                 </>
               );
-              const cls = `w-full px-2.5 py-2 rounded-xl text-left ${cfg.hoverClass} flex items-center gap-3 transition-colors focus:outline-none`;
+              const cls = `w-full px-2.5 py-2 rounded-xl text-left ${cfg.hoverClass} flex items-center gap-3 transition-colors focus:outline-none disabled:opacity-60`;
 
               const node = item.href ? (
-                <a
-                  href={item.href}
+                <button
+                  type="button"
                   role="menuitem"
-                  onClick={() => setOpen(false)}
+                  disabled={Boolean(downloadingId)}
+                  onClick={() => void handleDownloadHref(item)}
                   className={cls}
                 >
                   {inner}
-                </a>
+                </button>
               ) : (
                 <button
                   type="button"

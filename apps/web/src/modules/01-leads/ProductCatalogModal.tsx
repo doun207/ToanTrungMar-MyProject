@@ -81,7 +81,7 @@ export function ProductCatalogModal({
         setActiveGroupKey(data.groups[0].groupKey);
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'KhÃ´ng thá»ƒ táº£i danh má»¥c sáº£n pháº©m.');
+      setErrorMsg(err instanceof Error ? err.message : 'Không thể tải danh mục sản phẩm.');
     } finally {
       setLoading(false);
     }
@@ -120,7 +120,7 @@ export function ProductCatalogModal({
       broadcastCatalogMetaUpdate(normalized);
       setFeedbackMsg(successMessage);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'KhÃ´ng thá»ƒ lÆ°u cáº¥u hÃ¬nh danh má»¥c.');
+      setErrorMsg(err instanceof Error ? err.message : 'Không thể lưu cấu hình danh mục.');
     } finally {
       setSaving(false);
     }
@@ -129,11 +129,11 @@ export function ProductCatalogModal({
   const handleAddProduct = async () => {
     const cleanName = newProductName.trim();
     if (!cleanName) {
-      setErrorMsg('Vui lÃ²ng nháº­p tÃªn sáº£n pháº©m cáº§n thÃªm.');
+      setErrorMsg('Vui lòng nhập tên sản phẩm cần thêm.');
       return;
     }
     if (creatingNewGroup && !newGroupLabel.trim()) {
-      setErrorMsg('Vui lÃ²ng nháº­p tÃªn nhÃ³m sáº£n pháº©m má»›i.');
+      setErrorMsg('Vui lòng nhập tên nhóm sản phẩm mới.');
       return;
     }
 
@@ -163,11 +163,11 @@ export function ProductCatalogModal({
           setActiveGroupKey(res.product.categoryGroup);
         }
       }
-      setFeedbackMsg(`ÄÃ£ thÃªm "${res.product.productName}" vÃ o danh má»¥c.`);
+      setFeedbackMsg(`Đã thêm "${res.product.productName}" vào danh mục.`);
       await loadCatalog();
       await onCatalogUpdated();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'KhÃ´ng thá»ƒ thÃªm sáº£n pháº©m.');
+      setErrorMsg(err instanceof Error ? err.message : 'Không thể thêm sản phẩm.');
     } finally {
       setSaving(false);
     }
@@ -188,7 +188,7 @@ export function ProductCatalogModal({
       await loadCatalog();
       await onCatalogUpdated();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'KhÃ´ng thá»ƒ Ä‘á»•i tráº¡ng thÃ¡i sáº£n pháº©m.');
+      setErrorMsg(err instanceof Error ? err.message : 'Không thể đổi trạng thái sản phẩm.');
     } finally {
       setSaving(false);
     }
@@ -210,11 +210,11 @@ export function ProductCatalogModal({
       });
       setEditingProductId(null);
       setEditingNameDraft('');
-      setFeedbackMsg(`ÄÃ£ cáº­p nháº­t tÃªn sáº£n pháº©m thÃ nh "${clean}".`);
+      setFeedbackMsg(`Đã cập nhật tên sản phẩm thành "${clean}".`);
       await loadCatalog();
       await onCatalogUpdated();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'KhÃ´ng thá»ƒ Ä‘á»•i tÃªn sáº£n pháº©m.');
+      setErrorMsg(err instanceof Error ? err.message : 'Không thể đổi tên sản phẩm.');
     } finally {
       setSaving(false);
     }
@@ -226,7 +226,7 @@ export function ProductCatalogModal({
     const code = productCode.toUpperCase();
     const existing = catalogMeta.variantsByProductCode[code] || [];
     if (existing.some((v) => v.toLowerCase() === clean.toLowerCase())) {
-      setErrorMsg(`Chá»§ng loáº¡i "${clean}" Ä‘Ã£ tá»“n táº¡i trong ${productName}.`);
+      setErrorMsg(`Chủng loại "${clean}" đã tồn tại trong ${productName}.`);
       return;
     }
     const nextMap = {
@@ -236,7 +236,7 @@ export function ProductCatalogModal({
     setNewVariantDraft('');
     await persistCatalogMeta(
       { ...catalogMeta, variantsByProductCode: nextMap },
-      `ÄÃ£ thÃªm chá»§ng loáº¡i "${clean}" cho ${productName}.`,
+      `Đã thêm chủng loại "${clean}" cho ${productName}.`,
     );
   };
 
@@ -257,7 +257,7 @@ export function ProductCatalogModal({
     }
     await persistCatalogMeta(
       { ...catalogMeta, variantsByProductCode: nextMap },
-      `ÄÃ£ xÃ³a chá»§ng loáº¡i "${variantLabel}" khá»i ${productName}.`,
+      `Đã xóa chủng loại "${variantLabel}" khỏi ${productName}.`,
     );
   };
 
@@ -265,25 +265,25 @@ export function ProductCatalogModal({
     const clean = newBrandDraft.trim();
     if (!clean) return;
     if (catalogMeta.brands.some((b) => b.toLowerCase() === clean.toLowerCase())) {
-      setErrorMsg(`HÃ£ng "${clean}" Ä‘Ã£ cÃ³ trong danh sÃ¡ch.`);
+      setErrorMsg(`Hãng "${clean}" đã có trong danh sách.`);
       return;
     }
     setNewBrandDraft('');
     await persistCatalogMeta(
       { ...catalogMeta, brands: [...catalogMeta.brands, clean] },
-      `ÄÃ£ thÃªm hÃ£ng "${clean}" vÃ o danh sÃ¡ch HÃ£ng sáº£n xuáº¥t.`,
+      `Đã thêm hãng "${clean}" vào danh sách Hãng sản xuất.`,
     );
   };
 
   const handleRemoveBrand = async (brand: string) => {
     const nextBrands = catalogMeta.brands.filter((b) => b !== brand);
     if (nextBrands.length === 0) {
-      setErrorMsg('Cáº§n giá»¯ láº¡i Ã­t nháº¥t 1 hÃ£ng sáº£n xuáº¥t.');
+      setErrorMsg('Cần giữ lại ít nhất 1 hãng sản xuất.');
       return;
     }
     await persistCatalogMeta(
       { ...catalogMeta, brands: nextBrands },
-      `ÄÃ£ xÃ³a hÃ£ng "${brand}" khá»i danh sÃ¡ch.`,
+      `Đã xóa hãng "${brand}" khỏi danh sách.`,
     );
   };
 
@@ -299,16 +299,16 @@ export function ProductCatalogModal({
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900">
-                Quáº£n lÃ½ Danh má»¥c Sáº£n pháº©m, Chá»§ng loáº¡i &amp; HÃ£ng (Admin)
+                Quản lý Danh mục Sản phẩm, Chủng loại &amp; Hãng (Admin)
               </h3>
               <p className="text-[11px] text-slate-500">
-                Chá»‰ Admin má»›i thÃªm/sá»­a sáº£n pháº©m, chá»§ng loáº¡i con cá»§a tá»«ng sáº£n pháº©m vÃ  danh sÃ¡ch HÃ£ng sáº£n xuáº¥t.
+                Chỉ Admin mới thêm/sửa sản phẩm, chủng loại con của từng sản phẩm và danh sách Hãng sản xuất.
               </p>
             </div>
           </div>
           <button
             type="button"
-            aria-label="ÄÃ³ng quáº£n lÃ½ danh má»¥c sáº£n pháº©m"
+            aria-label="Đóng quản lý danh mục sản phẩm"
             onClick={onClose}
             className="w-8 h-8 rounded-lg hover:bg-slate-200/70 flex items-center justify-center text-slate-500"
           >
@@ -316,7 +316,7 @@ export function ProductCatalogModal({
           </button>
         </div>
 
-        {/* Tab switcher: Sáº£n pháº©m & Chá»§ng loáº¡i | HÃ£ng sáº£n xuáº¥t */}
+        {/* Tab switcher: Sản phẩm & Chủng loại | Hãng sản xuất */}
         <div className="shrink-0 px-5 pt-2.5 border-b border-slate-200 bg-white flex items-center gap-2">
           <button
             type="button"
@@ -332,7 +332,7 @@ export function ProductCatalogModal({
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Sáº£n pháº©m &amp; Chá»§ng loáº¡i con</span>
+            <span>Sản phẩm &amp; Chủng loại con</span>
           </button>
           <button
             type="button"
@@ -348,7 +348,7 @@ export function ProductCatalogModal({
             }`}
           >
             <Tag className="w-3.5 h-3.5" />
-            <span>HÃ£ng sáº£n xuáº¥t ({catalogMeta.brands.length})</span>
+            <span>Hãng sản xuất ({catalogMeta.brands.length})</span>
           </button>
         </div>
 
@@ -371,15 +371,15 @@ export function ProductCatalogModal({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold text-slate-800">
                     {creatingNewGroup
-                      ? 'Táº¡o nhÃ³m sáº£n pháº©m má»›i kÃ¨m sáº£n pháº©m Ä‘áº§u tiÃªn'
-                      : `ThÃªm sáº£n pháº©m má»›i vÃ o nhÃ³m: ${groups.find((g) => g.groupKey === activeGroupKey)?.label || activeGroupKey}`}
+                      ? 'Tạo nhóm sản phẩm mới kèm sản phẩm đầu tiên'
+                      : `Thêm sản phẩm mới vào nhóm: ${groups.find((g) => g.groupKey === activeGroupKey)?.label || activeGroupKey}`}
                   </span>
                   <button
                     type="button"
                     onClick={() => setCreatingNewGroup((prev) => !prev)}
                     className="text-xs font-bold text-[#1E3A8A] hover:underline"
                   >
-                    {creatingNewGroup ? 'â† Quay láº¡i chá»n nhÃ³m cÃ³ sáºµn' : '+ Táº¡o nhÃ³m SP má»›i'}
+                    {creatingNewGroup ? '← Quay lại chọn nhóm có sẵn' : '+ Tạo nhóm SP mới'}
                   </button>
                 </div>
 
@@ -390,7 +390,7 @@ export function ProductCatalogModal({
                         type="text"
                         value={newGroupLabel}
                         onChange={(e) => setNewGroupLabel(e.target.value)}
-                        placeholder="TÃªn nhÃ³m má»›i (VD: Khung & Bá»™ xá»­ lÃ½)"
+                        placeholder="Tên nhóm mới (VD: Khung & Bộ xử lý)"
                         className="w-full h-9 px-3 rounded-lg border border-blue-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
                       />
                     </div>
@@ -407,7 +407,7 @@ export function ProductCatalogModal({
                           void handleAddProduct();
                         }
                       }}
-                      placeholder="TÃªn sáº£n pháº©m má»›i (VD: MÃ n hÃ¬nh LED SÃ¢n kháº¥u, Bá»™ xá»­ lÃ½...)"
+                      placeholder="Tên sản phẩm mới (VD: Màn hình LED Sân khấu, Bộ xử lý...)"
                       className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
                     />
                   </div>
@@ -416,7 +416,7 @@ export function ProductCatalogModal({
                       type="text"
                       value={newProductUnit}
                       onChange={(e) => setNewProductUnit(e.target.value)}
-                      placeholder="ÄVT (m2 / bá»™)"
+                      placeholder="ĐVT (m2 / bộ)"
                       className="w-full h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
                     />
                   </div>
@@ -428,7 +428,7 @@ export function ProductCatalogModal({
                       className="w-full h-9 px-3 rounded-lg bg-[#0F275C] hover:bg-[#1E3A8A] text-white text-xs font-bold inline-flex items-center justify-center gap-1 disabled:opacity-50"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span>{creatingNewGroup ? 'Táº¡o' : 'ThÃªm SP'}</span>
+                      <span>{creatingNewGroup ? 'Tạo' : 'Thêm SP'}</span>
                     </button>
                   </div>
                 </div>
@@ -464,11 +464,11 @@ export function ProductCatalogModal({
                   {loading ? (
                     <div className="p-6 flex items-center justify-center gap-2 text-xs text-slate-500">
                       <RefreshCw className="w-4 h-4 animate-spin" />
-                      <span>Äang táº£i danh má»¥c...</span>
+                      <span>Đang tải danh mục...</span>
                     </div>
                   ) : visibleProducts.length === 0 ? (
                     <div className="p-6 text-center text-xs text-slate-500">
-                      NhÃ³m nÃ y chÆ°a cÃ³ sáº£n pháº©m nÃ o. HÃ£y nháº­p tÃªn sáº£n pháº©m bÃªn trÃªn Ä‘á»ƒ thÃªm.
+                      Nhóm này chưa có sản phẩm nào. Hãy nhập tên sản phẩm bên trên để thêm.
                     </div>
                   ) : (
                     visibleProducts.map((prod) => {
@@ -500,14 +500,14 @@ export function ProductCatalogModal({
                                     className="h-7 px-2 rounded bg-emerald-600 text-white font-bold inline-flex items-center gap-1"
                                   >
                                     <Check className="w-3 h-3" />
-                                    <span>LÆ°u</span>
+                                    <span>Lưu</span>
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setEditingProductId(null)}
                                     className="h-7 px-2 rounded border border-slate-300 text-slate-600"
                                   >
-                                    Há»§y
+                                    Hủy
                                   </button>
                                 </div>
                               ) : (
@@ -520,7 +520,7 @@ export function ProductCatalogModal({
                                   </span>
                                   {variants.length > 0 && (
                                     <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-[#0F275C] font-bold">
-                                      {variants.length} chá»§ng loáº¡i con
+                                      {variants.length} chủng loại con
                                     </span>
                                   )}
                                 </div>
@@ -539,10 +539,10 @@ export function ProductCatalogModal({
                                     ? 'bg-[#0F275C] border-[#0F275C] text-white'
                                     : 'bg-blue-50/70 border-blue-200 text-[#0F275C] hover:bg-blue-100'
                                 }`}
-                                title="ThÃªm / sá»­a chá»§ng loáº¡i con cho sáº£n pháº©m nÃ y"
+                                title="Thêm / sửa chủng loại con cho sản phẩm này"
                               >
                                 <SlidersHorizontal className="w-3 h-3" />
-                                <span>Chá»§ng loáº¡i</span>
+                                <span>Chủng loại</span>
                               </button>
                               {editingProductId !== prod.id && (
                                 <button
@@ -552,10 +552,10 @@ export function ProductCatalogModal({
                                     setEditingNameDraft(prod.productName);
                                   }}
                                   className="h-7 px-2 rounded border border-slate-200 hover:bg-slate-50 text-slate-600 inline-flex items-center gap-1"
-                                  title="Äá»•i tÃªn sáº£n pháº©m"
+                                  title="Đổi tên sản phẩm"
                                 >
                                   <Pencil className="w-3 h-3" />
-                                  <span>Sá»­a</span>
+                                  <span>Sửa</span>
                                 </button>
                               )}
                               <button
@@ -568,16 +568,16 @@ export function ProductCatalogModal({
                                     : 'bg-slate-100 border-slate-300 text-slate-600 hover:bg-slate-200'
                                 }`}
                               >
-                                {prod.isActive ? 'Äang dÃ¹ng' : 'Äang áº©n'}
+                                {prod.isActive ? 'Đang dùng' : 'Đang ẩn'}
                               </button>
                             </div>
                           </div>
 
-                          {/* Khung quáº£n lÃ½ chá»§ng loáº¡i con cho Ä‘Ãºng sáº£n pháº©m nÃ y */}
+                          {/* Khung quản lý chủng loại con cho đúng sản phẩm này */}
                           {isVariantOpen && (
                             <div className="rounded-lg border border-blue-200/80 bg-blue-50/35 p-2.5 space-y-2">
                               <div className="text-[11px] font-bold text-[#0F275C]">
-                                Chá»§ng loáº¡i con cá»§a &ldquo;{prod.productName}&rdquo;
+                                Chủng loại con của &ldquo;{prod.productName}&rdquo;
                               </div>
                               {variants.length > 0 ? (
                                 <div className="flex flex-wrap gap-1.5">
@@ -598,7 +598,7 @@ export function ProductCatalogModal({
                                           )
                                         }
                                         className="text-slate-400 hover:text-rose-600"
-                                        title={`XÃ³a ${v}`}
+                                        title={`Xóa ${v}`}
                                       >
                                         <X className="w-3 h-3" />
                                       </button>
@@ -607,7 +607,7 @@ export function ProductCatalogModal({
                                 </div>
                               ) : (
                                 <p className="text-[11px] text-slate-500">
-                                  Sáº£n pháº©m nÃ y hiá»‡n chÆ°a cÃ³ chá»§ng loáº¡i con (khÃ´ng hiá»‡n khung chá»n phá»¥ khi táº¡o Lead).
+                                  Sản phẩm này hiện chưa có chủng loại con (không hiện khung chọn phụ khi tạo Lead).
                                 </p>
                               )}
                               <div className="flex items-center gap-1.5">
@@ -622,7 +622,7 @@ export function ProductCatalogModal({
                                       void handleAddVariantForProduct(code, prod.productName);
                                     }
                                   }}
-                                  placeholder="Nháº­p chá»§ng loáº¡i má»›i (VD: P1.5 Indoor, P6 Outdoor...)"
+                                  placeholder="Nhập chủng loại mới (VD: P1.5 Indoor, P6 Outdoor...)"
                                   className="flex-1 h-8 px-2.5 rounded-lg border border-blue-200 bg-white text-xs text-slate-900 focus:outline-none focus:border-[#0F275C]"
                                 />
                                 <button
@@ -634,7 +634,7 @@ export function ProductCatalogModal({
                                   className="h-8 px-3 rounded-lg bg-[#0F275C] hover:bg-[#1E3A8A] text-white text-xs font-bold inline-flex items-center gap-1 disabled:opacity-40 shrink-0"
                                 >
                                   <Plus className="w-3.5 h-3.5" />
-                                  <span>ThÃªm chá»§ng loáº¡i</span>
+                                  <span>Thêm chủng loại</span>
                                 </button>
                               </div>
                             </div>
@@ -647,11 +647,11 @@ export function ProductCatalogModal({
               </div>
             </>
           ) : (
-            /* Tab 2: Quáº£n lÃ½ HÃ£ng sáº£n xuáº¥t */
+            /* Tab 2: Quản lý Hãng sản xuất */
             <div className="space-y-4">
               <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3.5 space-y-2.5">
                 <span className="block text-xs font-bold text-emerald-950">
-                  ThÃªm HÃ£ng sáº£n xuáº¥t má»›i (tá»± Ä‘á»™ng Ä‘á»“ng bá»™ vÃ o Táº¡o Lead, Há»“ sÆ¡ Lead &amp; Cá»™t HÃ£ng)
+                  Thêm Hãng sản xuất mới (tự động đồng bộ vào Tạo Lead, Hồ sơ Lead &amp; Cột Hãng)
                 </span>
                 <div className="flex items-center gap-2">
                   <input
@@ -665,7 +665,7 @@ export function ProductCatalogModal({
                         void handleAddBrand();
                       }
                     }}
-                    placeholder="Nháº­p tÃªn hÃ£ng má»›i (VD: Samsung, LG, Novastar, LianTronics...)"
+                    placeholder="Nhập tên hãng mới (VD: Samsung, LG, Novastar, LianTronics...)"
                     className="flex-1 h-9 px-3 rounded-lg border border-emerald-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-emerald-700"
                   />
                   <button
@@ -675,14 +675,14 @@ export function ProductCatalogModal({
                     className="h-9 px-4 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold inline-flex items-center gap-1 disabled:opacity-40 shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>ThÃªm hÃ£ng</span>
+                    <span>Thêm hãng</span>
                   </button>
                 </div>
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5">
                 <span className="block text-xs font-bold text-slate-800">
-                  Danh sÃ¡ch HÃ£ng sáº£n xuáº¥t Ä‘ang hoáº¡t Ä‘á»™ng ({catalogMeta.brands.length})
+                  Danh sách Hãng sản xuất đang hoạt động ({catalogMeta.brands.length})
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {catalogMeta.brands.map((brand) => (
@@ -696,7 +696,7 @@ export function ProductCatalogModal({
                         disabled={saving}
                         onClick={() => void handleRemoveBrand(brand)}
                         className="text-emerald-600 hover:text-rose-600"
-                        title={`XÃ³a hÃ£ng ${brand}`}
+                        title={`Xóa hãng ${brand}`}
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>

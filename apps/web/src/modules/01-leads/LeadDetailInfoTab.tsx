@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check, CheckCircle2, Globe, Layers, Lock, Pencil, Search } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Globe, Layers, Lock, Pencil, Search } from 'lucide-react';
 import {
   CONTACT_CHANNEL_LABELS,
   PIPELINE_STATUS_LABELS,
@@ -15,7 +15,7 @@ import { LeadClassificationDropdown } from './LeadClassificationDropdown';
 import { LeadProductAccordionSelector } from './LeadProductAccordionSelector';
 import { LeadReturningHistoryCard } from './LeadReturningHistoryCard';
 import { isVerifiedFormSubmission, resolveLeadSourceBreakdown } from './lead-source-attribution';
-import type { FraudEvaluationResult } from './leads-helpers';
+import { getLivePhoneStatus, type FraudEvaluationResult } from './leads-helpers';
 
 export interface LeadDetailInfoTabProps {
   user: SessionUserDto | null;
@@ -130,6 +130,8 @@ export function LeadDetailInfoTab({
 }: LeadDetailInfoTabProps) {
   const [previewFieldErrors, setPreviewFieldErrors] = useState<Record<string, string>>({});
   const [previewFormError, setPreviewFormError] = useState<string | null>(null);
+  const [normalPhoneError, setNormalPhoneError] = useState<string | null>(null);
+  const livePhoneStatus = getLivePhoneStatus(editPhone);
 
   const sourceBreakdown = resolveLeadSourceBreakdown({
     contactChannel: selectedLead.contactChannel,
@@ -149,8 +151,8 @@ export function LeadDetailInfoTab({
     let firstInvalidId: string | null = null;
 
     const digits = editPhone.replace(/\D/g, '');
-    if (!/^0\d{9}$/.test(digits)) {
-      errors.phone = 'Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0.';
+    if (!editPhone.includes('*') && !/^0\d{9}$/.test(digits)) {
+      errors.phone = 'Số điện thoại phải gồm đủ 10 chữ số và bắt đầu bằng số 0.';
       firstInvalidId = 'edit-lead-phone';
     }
     if (editProductIds.length === 0 && editCustomServiceItems.length === 0) {
@@ -273,7 +275,7 @@ export function LeadDetailInfoTab({
               list="lead-detail-website-presets-top"
               value={editSourceWebsite}
               onChange={(e) => setEditSourceWebsite(e.target.value)}
-              placeholder="Hoặc gõ tên miền website khác (VD: manhinhledquangcao.vn)..."
+              placeholder="Hoặc gõ tên miền website khác, VD: manhinhledquangcao.vn..."
               className="flex-1 h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-semibold text-slate-800 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:border-indigo-600"
             />
             <datalist id="lead-detail-website-presets-top">
@@ -361,7 +363,7 @@ export function LeadDetailInfoTab({
                     htmlFor="edit-lead-phone"
                     className="block text-[13px] font-medium text-slate-700 mb-1.5"
                   >
-                    Số điện thoại (10 số) <span className="text-rose-600">*</span>
+                    Số điện thoại <span className="text-rose-600">*</span>
                   </label>
                   <input
                     id="edit-lead-phone"
@@ -370,7 +372,7 @@ export function LeadDetailInfoTab({
                     maxLength={10}
                     inputMode="numeric"
                     value={editPhone}
-                    aria-invalid={Boolean(previewFieldErrors.phone)}
+                    aria-invalid={Boolean(previewFieldErrors.phone || livePhoneStatus?.level === 'warning')}
                     aria-describedby={previewFieldErrors.phone ? 'edit-lead-phone-err' : undefined}
                     onChange={(e) => {
                       const nextVal = e.target.value.replace(/\D/g, '').slice(0, 10);
@@ -383,17 +385,25 @@ export function LeadDetailInfoTab({
                         });
                       }
                     }}
+                    placeholder="0909123456"
                     className={`w-full h-9 px-0 border-0 border-b rounded-none bg-transparent text-sm font-mono font-semibold text-[#1E3A8A] focus:outline-none ${
                       previewFieldErrors.phone
                         ? 'border-rose-500 bg-rose-50/30 focus:border-rose-600'
-                        : 'border-slate-200 focus:border-[#1E3A8A]'
+                        : livePhoneStatus?.level === 'warning'
+                          ? 'border-amber-400 focus:border-amber-500'
+                          : 'border-slate-200 focus:border-[#1E3A8A]'
                     }`}
                   />
-                  {previewFieldErrors.phone && (
+                  {previewFieldErrors.phone ? (
                     <p id="edit-lead-phone-err" className="mt-1 text-xs text-rose-700 font-medium">
                       {previewFieldErrors.phone}
                     </p>
-                  )}
+                  ) : livePhoneStatus?.level === 'warning' && livePhoneStatus.message ? (
+                    <p className="mt-1 text-xs text-amber-700 font-medium flex items-center gap-1">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{livePhoneStatus.message}</span>
+                    </p>
+                  ) : null}
                 </div>
 
                 <div>
@@ -435,14 +445,14 @@ export function LeadDetailInfoTab({
                     htmlFor="edit-lead-company"
                     className="block text-[13px] font-medium text-slate-700 mb-1"
                   >
-                    Đơn vị / Công ty
+                    Công Ty
                   </label>
                   <input
                     id="edit-lead-company"
                     type="text"
                     value={editCompanyName}
                     onChange={(e) => setEditCompanyName(e.target.value)}
-                    placeholder="Tên doanh nghiệp / đơn vị..."
+                    placeholder="Tên công ty..."
                     className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm font-medium text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
                   />
                 </div>
@@ -473,7 +483,7 @@ export function LeadDetailInfoTab({
                   htmlFor="edit-lead-project"
                   className="block text-[13px] font-medium text-slate-700 mb-1"
                 >
-                  Tên công trình / Dự án
+                  Tên dự án
                 </label>
                 <input
                   id="edit-lead-project"
@@ -673,7 +683,7 @@ export function LeadDetailInfoTab({
               {canEditSourceWebsite && verifiedFormLocked ? (
                 <div className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200 space-y-1">
                   <span className="block text-[12px] font-medium text-emerald-800">
-                    Website gửi form (đã xác minh từ hệ thống)
+                    Website gửi form đã xác minh
                   </span>
                   <span className="block text-sm font-semibold text-emerald-950">
                     {sourceBreakdown.verifiedFormDisplay}
@@ -691,7 +701,7 @@ export function LeadDetailInfoTab({
                           htmlFor="edit-lead-estimated-website"
                           className="text-[13px] font-medium text-slate-700"
                         >
-                          Từ website nào đổ về (Team MKT bổ sung)
+                          Từ website nào đổ về
                         </label>
                         {!editSourceWebsite && (
                           <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
@@ -731,7 +741,7 @@ export function LeadDetailInfoTab({
                         onChange={(e) => setEditSourceWebsite(e.target.value)}
                         className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                       >
-                        <option value="">Chưa gắn website (để Team MKT bổ sung)</option>
+                        <option value="">Chưa gắn website</option>
                         <option value="toantrung.com.vn">toantrung.com.vn</option>
                         <option value="bangled.vn">bangled.vn</option>
                         <option value="manhinhled.net.vn">manhinhled.net.vn</option>
@@ -836,7 +846,7 @@ export function LeadDetailInfoTab({
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <dt className="text-slate-500">Đơn vị / Công ty:</dt>
+                  <dt className="text-slate-500">Công Ty:</dt>
                   <dd className="font-semibold text-slate-900">
                     {selectedLead.companyName || 'Chưa cập nhật'}
                   </dd>
@@ -943,7 +953,25 @@ export function LeadDetailInfoTab({
           </div>
         )
       ) : canEditSelectedLead ? (
-        <form onSubmit={(e) => void onUpdateLeadInfo(e)} className="space-y-4">
+        <form
+          noValidate
+          onSubmit={(e) => {
+            const digits = editPhone.replace(/\D/g, '');
+            if (!editPhone.includes('*') && !/^0\d{9}$/.test(digits)) {
+              e.preventDefault();
+              setNormalPhoneError('Số điện thoại phải gồm đủ 10 chữ số và bắt đầu bằng số 0.');
+              const el = document.getElementById('detail-edit-lead-phone');
+              if (el) {
+                el.focus({ preventScroll: true });
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }
+              return;
+            }
+            setNormalPhoneError(null);
+            void onUpdateLeadInfo(e);
+          }}
+          className="space-y-4"
+        >
           <div className="space-y-4">
           {/* 1. KHỐI TRÊN: Thông tin Khách hàng & Công trình */}
           <div className="p-4 sm:p-5 rounded-xl border border-slate-200/90 bg-white space-y-4">
@@ -958,19 +986,44 @@ export function LeadDetailInfoTab({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3.5">
               <div>
-                <label className="block text-[13px] font-medium text-slate-700 mb-1">
-                  Số điện thoại (10 số) *
+                <label
+                  htmlFor="detail-edit-lead-phone"
+                  className="block text-[13px] font-medium text-slate-700 mb-1"
+                >
+                  Số điện thoại *
                 </label>
                 <input
+                  id="detail-edit-lead-phone"
                   type="tel"
                   required
                   maxLength={10}
                   inputMode="numeric"
                   pattern="0[0-9]{9}"
                   value={editPhone}
-                  onChange={(e) => setEditPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                  className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm font-mono font-semibold text-[#1E3A8A] focus:outline-none focus:border-[#1E3A8A]"
+                  placeholder="0909123456"
+                  onChange={(e) => {
+                    const nextVal = e.target.value.replace(/\D/g, '').slice(0, 10);
+                    setEditPhone(nextVal);
+                    if (normalPhoneError && /^0\d{9}$/.test(nextVal)) {
+                      setNormalPhoneError(null);
+                    }
+                  }}
+                  className={`w-full h-9 px-0 border-0 border-b rounded-none bg-transparent text-sm font-mono font-semibold text-[#1E3A8A] focus:outline-none ${
+                    normalPhoneError
+                      ? 'border-rose-500 bg-rose-50/30 focus:border-rose-600'
+                      : livePhoneStatus?.level === 'warning'
+                        ? 'border-amber-400 focus:border-amber-500'
+                        : 'border-slate-200 focus:border-[#1E3A8A]'
+                  }`}
                 />
+                {normalPhoneError ? (
+                  <p className="mt-1 text-xs text-rose-700 font-medium">{normalPhoneError}</p>
+                ) : livePhoneStatus?.level === 'warning' && livePhoneStatus.message ? (
+                  <p className="mt-1 text-xs text-amber-700 font-medium flex items-center gap-1">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{livePhoneStatus.message}</span>
+                  </p>
+                ) : null}
               </div>
               <div>
                 <label className="block text-[13px] font-medium text-slate-700 mb-1">
@@ -999,19 +1052,19 @@ export function LeadDetailInfoTab({
 
               <div>
                 <label className="block text-[13px] font-medium text-slate-700 mb-1">
-                  Đơn vị / Công ty
+                  Công Ty
                 </label>
                 <input
                   type="text"
                   value={editCompanyName}
                   onChange={(e) => setEditCompanyName(e.target.value)}
-                  placeholder="Tên doanh nghiệp / đơn vị..."
+                  placeholder="Tên công ty..."
                   className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm font-medium text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
                 />
               </div>
               <div>
                 <label className="block text-[13px] font-medium text-slate-700 mb-1">
-                  Tên công trình / Dự án cụ thể
+                  Tên dự án
                 </label>
                 <input
                   type="text"
@@ -1021,12 +1074,12 @@ export function LeadDetailInfoTab({
                   className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm font-medium text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
                 />
                 <span className="block text-[11px] text-slate-400 mt-1">
-                  Tên công trình dùng kiểm tra trùng dự án; chủng loại SP tick chọn ở khối bên dưới.
+                  Tên dự án dùng kiểm tra trùng dự án; chủng loại sản phẩm chọn ở khối bên dưới.
                 </span>
               </div>
               <div>
                 <label className="block text-[13px] font-medium text-slate-700 mb-1">
-                  Phân loại KH &amp; Nguồn dự án *
+                  Nguồn khách hàng *
                 </label>
                 <LeadClassificationDropdown
                   value={
@@ -1058,10 +1111,7 @@ export function LeadDetailInfoTab({
 
               <div>
                 <span className="block text-[13px] font-medium text-slate-700 mb-1">
-                  Thời điểm khách liên hệ{' '}
-                  <span className="text-[11px] font-normal text-slate-400">
-                    (nhập tay · chỉ hiện trong hồ sơ)
-                  </span>
+                  Thời điểm khách liên hệ
                 </span>
                 <div className="h-9 flex items-center border-b border-slate-200 text-sm font-mono text-slate-800">
                   {selectedLead.contactedAt
@@ -1078,10 +1128,7 @@ export function LeadDetailInfoTab({
 
               <div>
                 <span className="block text-[13px] font-medium text-slate-700 mb-1">
-                  Ngày nhận hồ sơ{' '}
-                  <span className="text-[11px] font-normal text-slate-400">
-                    (realtime · không chỉnh sửa)
-                  </span>
+                  Ngày nhận hồ sơ
                 </span>
                 <div className="h-9 flex items-center border-b border-slate-200 text-sm font-mono text-slate-600">
                   {selectedLead.createdAt
@@ -1218,7 +1265,7 @@ export function LeadDetailInfoTab({
                 <strong className="text-slate-900">
                   {CONTACT_CHANNEL_LABELS[selectedLead.contactChannel]} ·{' '}
                   {selectedLead.tracking?.intakeProvider === 'gmail_sync'
-                    ? `Gmail Auto-Sync${selectedLead.tracking.intakeAccountKey ? ` (${selectedLead.tracking.intakeAccountKey})` : ''}`
+                    ? `Gmail Auto-Sync${selectedLead.tracking.intakeAccountKey ? ` · ${selectedLead.tracking.intakeAccountKey}` : ''}`
                     : selectedLead.tracking?.intakeProvider === 'website_webhook'
                       ? 'Website Webhook'
                       : selectedLead.tracking?.intakeProvider === 'google_lead_form'
@@ -1236,7 +1283,7 @@ export function LeadDetailInfoTab({
                 </strong>
               </div>
               <div className="p-2.5 rounded-lg bg-white border border-slate-200/80 sm:col-span-2">
-                <span className="text-slate-500 block">Trang gửi yêu cầu (URL) &amp; GCLID:</span>
+                <span className="text-slate-500 block">Trang gửi yêu cầu URL &amp; GCLID:</span>
                 <strong className="font-mono text-slate-800 break-all">
                   {selectedLead.tracking?.landingPageUrl || 'Chưa ghi nhận URL trang gửi'}
                   {selectedLead.tracking?.gclid ? ` · GCLID: ${selectedLead.tracking.gclid}` : ''}
@@ -1278,7 +1325,7 @@ export function LeadDetailInfoTab({
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500">Đơn vị / Công ty:</span>
+                  <span className="text-slate-500">Công Ty:</span>
                   <span className="font-semibold text-slate-900">
                     {selectedLead.companyName || 'Chưa cập nhật'}
                   </span>
@@ -1335,7 +1382,7 @@ export function LeadDetailInfoTab({
                 </div>
                 {selectedLead.quoteSentAt && (
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-500">Hoàn thành gửi BG (realtime):</span>
+                    <span className="text-slate-500">Hoàn thành gửi báo giá:</span>
                     <span className="font-mono font-semibold text-slate-800">
                       {new Date(selectedLead.quoteSentAt).toLocaleString('vi-VN')}
                     </span>
@@ -1346,8 +1393,8 @@ export function LeadDetailInfoTab({
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-slate-500">
                         {selectedLead.pipelineStatus === 'won'
-                          ? 'Thời điểm Chốt (realtime):'
-                          : 'Thời điểm Thất bại (realtime):'}
+                          ? 'Thời điểm chốt:'
+                          : 'Thời điểm thất bại:'}
                       </span>
                       <span className="font-mono font-semibold text-slate-800">
                         {new Date(

@@ -3,6 +3,7 @@ import { DESIGN_STATUS_LABELS, DESIGN_TYPE_LABELS } from '@toantrung/contracts';
 import { jsonError } from '../../../../../core/http';
 import { requirePermissionSession } from '../../../../../core/permissions';
 import { buildStandardXlsxBuffer } from '../../../../../core/export/xlsx-builder';
+import { formatVietnamDateTime } from '../../../../../core/reporting-dates';
 import { listDesignRequestsForUser } from '../../../../../modules/05-ai-design/service';
 
 export async function GET(req: Request) {
@@ -32,7 +33,7 @@ export async function GET(req: Request) {
           dimensionsOrRatio: r.aspectRatio || '16:9',
           statusLabel: p.selected ? 'Đang chọn làm nền gốc' : 'Đã lưu kho',
           createdBy: r.requestedBySalesName || r.assignedDesignerName,
-          createdAt: (p.uploadedAt || r.createdAt || '').slice(0, 16).replace('T', ' '),
+          createdAt: formatVietnamDateTime(p.uploadedAt || r.createdAt),
         });
       }
       for (const v of r.assetVersions) {
@@ -49,7 +50,7 @@ export async function GET(req: Request) {
               ? 'Bản Designer tải lên'
               : 'Bản nháp AI',
           createdBy: v.uploadedByName,
-          createdAt: (v.createdAt || r.createdAt || '').slice(0, 16).replace('T', ' '),
+          createdAt: formatVietnamDateTime(v.createdAt || r.createdAt),
         });
       }
     }
@@ -58,11 +59,12 @@ export async function GET(req: Request) {
       {
         name: '01_DuAn_ThietKe',
         title: `BÁO CÁO DỰ ÁN PHỐI CẢNH LED & BANNER AI — ${auth.user.fullName} (${auth.user.roleName})`,
+        subtitle: `Tổng hợp ${requests.length} dự án thiết kế · Quy chuẩn kỹ thuật LED & tài nguyên hình ảnh`,
+        tabColor: '1B365D',
         metadata: [
-          { label: 'Đơn vị', value: 'CÔNG TY TNHH ĐIỆN TỬ VIỄN THÔNG TOÀN TRUNG' },
-          { label: 'Thời gian xuất báo cáo', value: new Date().toLocaleString('vi-VN') },
-          { label: 'Múi giờ', value: 'Asia/Ho_Chi_Minh (GMT+7)' },
-          { label: 'Phạm vi dữ liệu', value: `${requests.length} dự án thiết kế trong phạm vi phân quyền` },
+          { label: 'Đơn vị', value: 'CÔNG TY TNHH ĐT VT TOÀN TRUNG' },
+          { label: 'Thời gian xuất', value: formatVietnamDateTime(new Date().toISOString()) },
+          { label: 'Phạm vi', value: `${requests.length} dự án thiết kế` },
         ],
         kpiSummary: [
           { label: 'Tổng dự án', value: requests.length },
@@ -114,7 +116,7 @@ export async function GET(req: Request) {
           versionCount: r.assetVersions.length,
           statusLabel: DESIGN_STATUS_LABELS[r.status] || r.status,
           designerName: r.assignedDesignerName,
-          createdAt: r.createdAt.slice(0, 16).replace('T', ' '),
+          createdAt: formatVietnamDateTime(r.createdAt),
         })),
         summaryRow: {
           stt: '',
@@ -153,9 +155,11 @@ export async function GET(req: Request) {
       {
         name: '02_KhoAnh_PhienBan',
         title: 'DANH MỤC TÀI SẢN KHO ẢNH DỰ ÁN (ẢNH KỸ THUẬT & BẢN THIẾT KẾ)',
+        subtitle: `Danh mục chi tiết ${versionRows.length} tệp ảnh đầu vào & phiên bản dựng hoàn chỉnh`,
+        tabColor: '4F46E5',
         metadata: [
-          { label: 'Tổng số tệp tài sản', value: String(versionRows.length) },
-          { label: 'Thời gian kết xuất', value: new Date().toLocaleString('vi-VN') },
+          { label: 'Tổng tệp tài sản', value: String(versionRows.length) },
+          { label: 'Thời gian xuất', value: formatVietnamDateTime(new Date().toISOString()) },
         ],
         columns: [
           { header: 'STT', key: 'stt', width: 8, type: 'number' },

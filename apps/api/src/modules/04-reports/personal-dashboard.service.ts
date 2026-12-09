@@ -1,6 +1,6 @@
 import { prisma } from '@toantrung/database';
 import {
-  hasBaPermission,
+  hasUserPermission,
   type SessionUserDto,
 } from '@toantrung/contracts';
 import { getOrComputeScopedCache } from '../../core/cache/server-data-cache';
@@ -145,8 +145,8 @@ export async function getPersonalDashboardData(
   const fourHoursAgo = new Date(nowMs - 4 * 60 * 60 * 1000);
 
   const isAnonymized = shouldAnonymizeLeadForRole(user.roleCode);
-  const canViewLeads = hasBaPermission(user.roleCode, 'LEAD_VIEW_OWN');
-  const canViewAllLeads = hasBaPermission(user.roleCode, 'LEAD_VIEW_ALL');
+  const canViewLeads = hasUserPermission(user, 'LEAD_VIEW_OWN');
+  const canViewAllLeads = hasUserPermission(user, 'LEAD_VIEW_ALL');
   const canManageLeads = canViewLeads && !isAnonymized;
   const isManagerRole =
     user.roleCode === 'ADMIN' ||
@@ -293,7 +293,7 @@ export async function getPersonalDashboardData(
       })
       : Promise.resolve(0),
 
-    hasBaPermission(user.roleCode, 'AI_DESIGN')
+    hasUserPermission(user, 'AI_DESIGN')
       ? prisma.designRequest.findMany({
         where:
           user.roleCode === 'DESIGNER'

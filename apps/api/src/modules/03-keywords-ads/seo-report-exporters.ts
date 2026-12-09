@@ -1,6 +1,13 @@
 import { buildStandardXlsxBuffer, ZipArchive } from '../../core/export/xlsx-builder';
 import type { SeoAiReportRecord } from './seo-report.service';
 
+const formatDeltaArrow = (label: string): string => {
+  const trimmed = String(label || '').trim();
+  if (trimmed.startsWith('+')) return `▲ ${trimmed}`;
+  if (trimmed.startsWith('-')) return `▼ ${trimmed}`;
+  return trimmed;
+};
+
 export function exportSeoReportXlsxBuffer(report: SeoAiReportRecord): Buffer {
   const s = report.snapshot;
   const contentLines = (report.editedContent || '').split(/\r?\n/).map((line, i) => ({
@@ -11,40 +18,41 @@ export function exportSeoReportXlsxBuffer(report: SeoAiReportRecord): Buffer {
   return buildStandardXlsxBuffer([
     {
       name: 'Tong_Quan_SEO',
-      title: `Báo cáo SEO Snapshot — ${report.website}`,
+      title: `BÁO CÁO SEO SNAPSHOT — ${report.website}`,
+      subtitle: `Nguồn: ${s.sourcePlatform} · Kỳ hiện tại: ${s.current.startDate} → ${s.current.endDate}`,
+      tabColor: '1B365D',
       metadata: [
         { label: 'Mã báo cáo', value: report.id },
         { label: 'Website', value: report.website },
         { label: 'Nguồn dữ liệu', value: s.sourcePlatform },
-        { label: 'Chế độ sinh báo cáo', value: report.generationMode === 'LIVE_AI' ? `AI Thật (${report.modelUsed})` : `Đối chứng tự động từ Snapshot (Fallback: ${report.fallbackReason || 'N/A'})` },
-        { label: 'Kỳ hiện tại', value: `${s.current.startDate} → ${s.current.endDate} (${s.current.daysWithData}/${s.periodDays} ngày có dữ liệu)` },
-        { label: 'Kỳ trước', value: `${s.previous.startDate} → ${s.previous.endDate} (${s.previous.daysWithData}/${s.periodDays} ngày có dữ liệu)` },
-        { label: 'Thời điểm tạo snapshot', value: s.generatedAt },
+        { label: 'Chế độ sinh', value: report.generationMode === 'LIVE_AI' ? `AI Thật (${report.modelUsed})` : `Đối chứng tự động (${report.fallbackReason || 'N/A'})` },
+        { label: 'Kỳ hiện tại', value: `${s.current.startDate} → ${s.current.endDate} (${s.current.daysWithData}/${s.periodDays} ngày)` },
+        { label: 'Kỳ trước', value: `${s.previous.startDate} → ${s.previous.endDate} (${s.previous.daysWithData}/${s.periodDays} ngày)` },
       ],
       columns: [
         { header: 'Chỉ số', key: 'metric', width: 34, type: 'string' },
-        { header: 'Kỳ hiện tại', key: 'currentVal', width: 20, type: 'string' },
-        { header: 'Kỳ trước', key: 'prevVal', width: 20, type: 'string' },
-        { header: 'Biến động', key: 'deltaLabel', width: 26, type: 'string' },
+        { header: 'Kỳ hiện tại', key: 'currentVal', width: 20, type: 'string', align: 'center' },
+        { header: 'Kỳ trước', key: 'prevVal', width: 20, type: 'string', align: 'center' },
+        { header: 'Biến động', key: 'deltaLabel', width: 26, type: 'string', align: 'center' },
       ],
       rows: [
         {
           metric: 'Lượt nhấp (Clicks)',
-          currentVal: String(s.current.totalClicks),
-          prevVal: String(s.previous.totalClicks),
-          deltaLabel: s.comparison.clicksDeltaLabel,
+          currentVal: s.current.totalClicks.toLocaleString('vi-VN'),
+          prevVal: s.previous.totalClicks.toLocaleString('vi-VN'),
+          deltaLabel: formatDeltaArrow(s.comparison.clicksDeltaLabel),
         },
         {
           metric: 'Lượt hiển thị (Impressions)',
-          currentVal: String(s.current.totalImpressions),
-          prevVal: String(s.previous.totalImpressions),
-          deltaLabel: s.comparison.impressionsDeltaLabel,
+          currentVal: s.current.totalImpressions.toLocaleString('vi-VN'),
+          prevVal: s.previous.totalImpressions.toLocaleString('vi-VN'),
+          deltaLabel: formatDeltaArrow(s.comparison.impressionsDeltaLabel),
         },
         {
           metric: 'CTR tổng hợp (%)',
           currentVal: `${s.current.overallCtrPct}%`,
           prevVal: `${s.previous.overallCtrPct}%`,
-          deltaLabel: `${s.comparison.ctrDeltaPctPoints >= 0 ? '+' : ''}${s.comparison.ctrDeltaPctPoints} điểm %`,
+          deltaLabel: `${s.comparison.ctrDeltaPctPoints >= 0 ? '▲ +' : '▼ '}${s.comparison.ctrDeltaPctPoints} điểm %`,
         },
         {
           metric: 'Vị trí trung bình có trọng số',
@@ -63,21 +71,23 @@ export function exportSeoReportXlsxBuffer(report: SeoAiReportRecord): Buffer {
     },
     {
       name: 'Top_Tu_Khoa',
-      title: `Từ khóa Search Console — ${report.website}`,
+      title: `TỪ KHÓA SEARCH CONSOLE — ${report.website}`,
+      subtitle: `Top ${s.topKeywords.length} từ khóa tìm kiếm tự nhiên đối chiếu 2 kỳ`,
+      tabColor: '2563EB',
       columns: [
         { header: 'Từ khóa', key: 'keyword', width: 36, type: 'string' },
-        { header: 'Clicks', key: 'clicks', width: 12, type: 'number' },
-        { header: 'Impressions', key: 'impressions', width: 14, type: 'number' },
-        { header: 'CTR (%)', key: 'ctrPct', width: 12, type: 'number' },
-        { header: 'Vị trí TB', key: 'avgPosition', width: 12, type: 'string' },
-        { header: 'Clicks kỳ trước', key: 'prevClicks', width: 16, type: 'number' },
-        { header: 'Chênh lệch Clicks', key: 'clicksDelta', width: 16, type: 'number' },
+        { header: 'Clicks', key: 'clicks', width: 12, type: 'number', summaryAgg: 'sum' },
+        { header: 'Impressions', key: 'impressions', width: 14, type: 'number', summaryAgg: 'sum' },
+        { header: 'CTR (%)', key: 'ctrPct', width: 12, type: 'percent' },
+        { header: 'Vị trí TB', key: 'avgPosition', width: 12, type: 'string', align: 'center' },
+        { header: 'Clicks kỳ trước', key: 'prevClicks', width: 16, type: 'number', summaryAgg: 'sum' },
+        { header: 'Chênh lệch Clicks', key: 'clicksDelta', width: 16, type: 'number', summaryAgg: 'sum' },
       ],
       rows: s.topKeywords.map((k) => ({
         keyword: k.keyword,
         clicks: k.clicks,
         impressions: k.impressions,
-        ctrPct: k.ctrPct,
+        ctrPct: Number((k.ctrPct / 100).toFixed(4)),
         avgPosition: k.avgPosition != null ? String(k.avgPosition) : '—',
         prevClicks: k.prevClicks,
         clicksDelta: k.clicksDelta,
@@ -85,27 +95,31 @@ export function exportSeoReportXlsxBuffer(report: SeoAiReportRecord): Buffer {
     },
     {
       name: 'Top_Trang_Dich',
-      title: `Trang đích SEO — ${report.website}`,
+      title: `TRANG ĐÍCH SEO — ${report.website}`,
+      subtitle: `Top ${s.topPages.length} URL nhận lượt truy cập từ Google Search`,
+      tabColor: '0F766E',
       columns: [
         { header: 'URL Trang đích', key: 'pageUrl', width: 48, type: 'string' },
-        { header: 'Clicks', key: 'clicks', width: 12, type: 'number' },
-        { header: 'Impressions', key: 'impressions', width: 14, type: 'number' },
-        { header: 'CTR (%)', key: 'ctrPct', width: 12, type: 'number' },
-        { header: 'Vị trí TB', key: 'avgPosition', width: 12, type: 'string' },
+        { header: 'Clicks', key: 'clicks', width: 12, type: 'number', summaryAgg: 'sum' },
+        { header: 'Impressions', key: 'impressions', width: 14, type: 'number', summaryAgg: 'sum' },
+        { header: 'CTR (%)', key: 'ctrPct', width: 12, type: 'percent' },
+        { header: 'Vị trí TB', key: 'avgPosition', width: 12, type: 'string', align: 'center' },
       ],
       rows: s.topPages.map((p) => ({
         pageUrl: p.pageUrl,
         clicks: p.clicks,
         impressions: p.impressions,
-        ctrPct: p.ctrPct,
+        ctrPct: Number((p.ctrPct / 100).toFixed(4)),
         avgPosition: p.avgPosition != null ? String(p.avgPosition) : '—',
       })),
     },
     {
       name: 'Noi_Dung_Bao_Cao',
-      title: `Nội dung phân tích SEO (${report.website})`,
+      title: `NỘI DUNG PHÂN TÍCH SEO (${report.website})`,
+      subtitle: `Bản thảo hoàn chỉnh bởi ${report.createdByName}`,
+      tabColor: '4F46E5',
       columns: [
-        { header: 'Dòng', key: 'lineNo', width: 8, type: 'number' },
+        { header: 'Dòng', key: 'lineNo', width: 8, type: 'number', align: 'center' },
         { header: 'Nội dung báo cáo', key: 'content', width: 90, type: 'string' },
       ],
       rows: contentLines,
@@ -127,23 +141,25 @@ function buildDocxTableXml(headers: string[], rows: string[][]): string {
   const headerCells = headers
     .map(
       (h) =>
-        `<w:tc><w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="1E3A8A"/></w:tcPr><w:p><w:r><w:rPr><w:b/><w:color w:val="FFFFFF"/><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">${escXml(h)}</w:t></w:r></w:p></w:tc>`,
+        `<w:tc><w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="1B365D"/><w:tcMar><w:top w:w="90" w:type="dxa"/><w:bottom w:w="90" w:type="dxa"/><w:left w:w="130" w:type="dxa"/><w:right w:w="130" w:type="dxa"/></w:tcMar><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:before="30" w:after="30"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/><w:b/><w:color w:val="FFFFFF"/><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">${escXml(h)}</w:t></w:r></w:p></w:tc>`,
     )
     .join('');
 
   const bodyRows = rows
-    .map((r) => {
+    .map((r, rowIdx) => {
+      const fill = rowIdx % 2 === 1 ? 'F8FAFC' : 'FFFFFF';
       const cells = r
-        .map(
-          (c) =>
-            `<w:tc><w:p><w:r><w:rPr><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">${escXml(c)}</w:t></w:r></w:p></w:tc>`,
-        )
+        .map((c, colIdx) => {
+          const trimmed = String(c ?? '').trim();
+          const isNumeric = colIdx > 0 && trimmed.length > 0 && /^[\d.,\s%+\-–—/]+$/.test(trimmed);
+          return `<w:tc><w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="${fill}"/><w:tcMar><w:top w:w="80" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/><w:left w:w="130" w:type="dxa"/><w:right w:w="130" w:type="dxa"/></w:tcMar><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:before="25" w:after="25"/><w:jc w:val="${isNumeric ? 'right' : 'left'}"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/><w:sz w:val="20"/><w:color w:val="1E293B"/></w:rPr><w:t xml:space="preserve">${escXml(c)}</w:t></w:r></w:p></w:tc>`;
+        })
         .join('');
-      return `<w:tr>${cells}</w:tr>`;
+      return `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cells}</w:tr>`;
     })
     .join('');
 
-  return `<w:tbl><w:tblPr><w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/><w:left w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/><w:right w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/></w:tblBorders></w:tblPr><w:tr>${headerCells}</w:tr>${bodyRows}</w:tbl>`;
+  return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="single" w:sz="6" w:space="0" w:color="1B365D"/><w:left w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/><w:bottom w:val="single" w:sz="6" w:space="0" w:color="1B365D"/><w:right w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="EDF2F7"/></w:tblBorders></w:tblPr><w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>${headerCells}</w:tr>${bodyRows}</w:tbl>`;
 }
 
 export function exportSeoReportDocxBuffer(report: SeoAiReportRecord): Buffer {
@@ -203,9 +219,9 @@ export function exportSeoReportDocxBuffer(report: SeoAiReportRecord): Buffer {
   const toParagraph = (line: string, isTitle = false) => {
     const isHeading = isTitle || /^#+\s/.test(line);
     const cleanLine = line.replace(/^#+\s*/, '');
-    return `<w:p><w:pPr><w:spacing w:before="60" w:after="100"/></w:pPr><w:r><w:rPr>${
-      isHeading ? '<w:b/><w:color w:val="1E3A8A"/>' : ''
-    }<w:sz w:val="${isTitle ? 30 : 22}"/></w:rPr><w:t xml:space="preserve">${escXml(cleanLine)}</w:t></w:r></w:p>`;
+    return `<w:p><w:pPr><w:spacing w:before="80" w:after="100"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/>${
+      isHeading ? '<w:b/><w:color w:val="1B365D"/>' : '<w:color w:val="1E293B"/>'
+    }<w:sz w:val="${isTitle ? 30 : 21}"/></w:rPr><w:t xml:space="preserve">${escXml(cleanLine)}</w:t></w:r></w:p>`;
   };
 
   const bodyXmlParts = [
@@ -239,7 +255,7 @@ export function exportSeoReportDocxBuffer(report: SeoAiReportRecord): Buffer {
     'word/document.xml',
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-  <w:body>${bodyXmlParts.join('')}<w:sectPr/></w:body>
+  <w:body>${bodyXmlParts.join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1418" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body>
 </w:document>`,
   );
 

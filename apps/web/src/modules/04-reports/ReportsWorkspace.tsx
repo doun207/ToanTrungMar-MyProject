@@ -7,7 +7,7 @@ import {
   METRIC_DICTIONARY,
   UI_VOCABULARY,
   formatSafePeriodComparison,
-  hasBaPermission,
+  hasUserPermission,
   type M04ReportGranularity,
   type M04ResultsReportDto,
   type ReportsDashboardDto,
@@ -176,18 +176,18 @@ export function ReportsWorkspace() {
   const { scope, hydrated, updateScope } = useDashboardScope();
   const tabListId = useId();
 
-  const canExport = Boolean(user && hasBaPermission(user.roleCode, 'EXPORT_DATA'));
-  const canCreateDesignDirect = Boolean(user && hasBaPermission(user.roleCode, 'AI_DESIGN'));
+  const canExport = Boolean(user && hasUserPermission(user, 'EXPORT_DATA'));
+  const canCreateDesignDirect = Boolean(user && hasUserPermission(user, 'AI_DESIGN'));
   const canRequestDesignBrief = Boolean(
     user &&
-      (hasBaPermission(user.roleCode, 'AI_DESIGN') ||
-        hasBaPermission(user.roleCode, 'TRACKING_ADS_OPTIMIZE') ||
-        hasBaPermission(user.roleCode, 'AI_MARKETING_SEO')),
+      (hasUserPermission(user, 'AI_DESIGN') ||
+        hasUserPermission(user, 'TRACKING_ADS_OPTIMIZE') ||
+        hasUserPermission(user, 'AI_MARKETING_SEO')),
   );
   const canCreateSeoContent = Boolean(
     user &&
-      (hasBaPermission(user.roleCode, 'AI_MARKETING_SEO') ||
-        hasBaPermission(user.roleCode, 'AI_DESIGN')),
+      (hasUserPermission(user, 'AI_MARKETING_SEO') ||
+        hasUserPermission(user, 'AI_DESIGN')),
   );
 
   const [activeSection, setActiveSection] = useState<ReportsSectionKey>(() => {
@@ -1586,6 +1586,7 @@ export function ReportsWorkspace() {
                         }))
                   }
                   categorySummaries={data.tables.productCategorySummaries || []}
+                  ledPitchBreakdown={data.tables.ledPitchBreakdown || []}
                   unclassifiedHints={data.tables.unclassifiedProductHints || []}
                   multiProductNote={data.charts.multiProductNote}
                   leadsDrilldownHref={buildLeadsDrilldownHref({})}

@@ -524,7 +524,7 @@ export function EnterpriseGovernancePanel() {
                               className="inline-flex flex-wrap items-center gap-1 bg-slate-50 border border-slate-200/80 rounded-md px-2 py-0.5 mr-1 text-[11px]"
                             >
                               <strong className="text-slate-700">{d.field}:</strong>
-                              <span className="text-rose-700 line-through">{d.before}</span>
+                              <span className="text-slate-600 font-medium">{d.before}</span>
                               <ArrowRight className="w-3 h-3 text-slate-400" />
                               <span className="text-emerald-800 font-semibold">{d.after}</span>
                             </div>

@@ -21,7 +21,7 @@ export function CampaignDetailModal({ campaign, ads, onClose }: CampaignDetailMo
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`Chi tiáº¿t chiáº¿n dá»‹ch ${campaign.campaignName}`}
+        aria-label={`Chi tiết chiến dịch ${campaign.campaignName}`}
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-3xl max-h-[88vh] rounded-2xl bg-white shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150"
       >
@@ -38,14 +38,14 @@ export function CampaignDetailModal({ campaign, ads, onClose }: CampaignDetailMo
                     : 'bg-slate-100 text-slate-600 border border-slate-200'
                 }`}
               >
-                {campaign.status === 'ENABLED' ? 'Äang cháº¡y' : 'Táº¡m dá»«ng'}
+                {campaign.status === 'ENABLED' ? 'Đang chạy' : 'Tạm dừng'}
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">{campaign.attributionNote}</p>
           </div>
           <button
             type="button"
-            aria-label="ÄÃ³ng chi tiáº¿t chiáº¿n dá»‹ch"
+            aria-label="Đóng chi tiết chiến dịch"
             onClick={onClose}
             className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 shrink-0"
           >
@@ -56,23 +56,23 @@ export function CampaignDetailModal({ campaign, ads, onClose }: CampaignDetailMo
         <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
-              <div className="text-slate-500">Chi phÃ­ thá»±c táº¿</div>
+              <div className="text-slate-500">Chi phí thực tế</div>
               <div className="text-base sm:text-lg font-extrabold text-slate-900 mt-1 tabular-nums">
-                {campaign.cost.toLocaleString('vi-VN')} â‚«
+                {campaign.cost.toLocaleString('vi-VN')} ₫
               </div>
             </div>
             <div className="rounded-xl bg-blue-50/60 border border-blue-200/80 p-3.5">
-              <div className="text-slate-600">Lead CRM há»£p lá»‡</div>
+              <div className="text-slate-600">Lead CRM hợp lệ</div>
               <div className="text-base sm:text-lg font-extrabold text-[#0F275C] mt-1 tabular-nums">
                 {campaign.validAttributedLeadCount}
               </div>
             </div>
             <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
-              <div className="text-slate-500">CPL thá»±c táº¿</div>
+              <div className="text-slate-500">CPL thực tế</div>
               <div className="text-base sm:text-lg font-extrabold text-slate-900 mt-1 tabular-nums">
                 {campaign.costPerValidLead !== null
-                  ? `${campaign.costPerValidLead.toLocaleString('vi-VN')} â‚«`
-                  : 'ChÆ°a Ä‘á»§ Ä‘á»‘i soÃ¡t'}
+                  ? `${campaign.costPerValidLead.toLocaleString('vi-VN')} ₫`
+                  : 'Chưa đủ đối soát'}
               </div>
             </div>
           </div>
@@ -80,7 +80,7 @@ export function CampaignDetailModal({ campaign, ads, onClose }: CampaignDetailMo
           <div>
             <h3 className="font-bold text-slate-900 mb-2 flex items-center gap-1.5">
               <ExternalLink aria-hidden="true" className="w-4 h-4 text-[#1E3A8A]" />
-              Link Ä‘Ã­ch chiáº¿n dá»‹ch (
+              Link đích chiến dịch (
               {campaign.finalUrls?.length || (campaign.primaryDestinationUrl ? 1 : 0)})
             </h3>
             {campaign.finalUrls && campaign.finalUrls.length > 0 ? (
@@ -110,7 +110,7 @@ export function CampaignDetailModal({ campaign, ads, onClose }: CampaignDetailMo
               </a>
             ) : (
               <p className="text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-3">
-                ChÆ°a cÃ³ URL Ä‘Ã­ch chi tiáº¿t tá»« chiáº¿n dá»‹ch nÃ y.
+                Chưa có URL đích chi tiết từ chiến dịch này.
               </p>
             )}
           </div>
@@ -118,14 +118,14 @@ export function CampaignDetailModal({ campaign, ads, onClose }: CampaignDetailMo
           <div>
             <h3 className="font-bold text-slate-900 mb-2 flex items-center gap-1.5">
               <Layers aria-hidden="true" className="w-4 h-4 text-[#1E3A8A]" />
-              NhÃ³m quáº£ng cÃ¡o &amp; tá»« khÃ³a
+              Nhóm quảng cáo &amp; từ khóa
             </h3>
             {(ads?.breakdowns.adGroups || []).filter(
               (ag) => ag.campaignName === campaign.campaignName,
             ).length === 0 ? (
               <p className="text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-3">
                 {ads?.breakdowns.adGroupAvailabilityNote ||
-                  'ChÆ°a cÃ³ dá»¯ liá»‡u nhÃ³m quáº£ng cÃ¡o phÃ¡t sinh cho chiáº¿n dá»‹ch nÃ y trong ká»³ Ä‘ang chá»n.'}
+                  'Chưa có dữ liệu nhóm quảng cáo phát sinh cho chiến dịch này trong kỳ đang chọn.'}
               </p>
             ) : (
               <ul role="list" className="space-y-2">
@@ -138,7 +138,7 @@ export function CampaignDetailModal({ campaign, ads, onClose }: CampaignDetailMo
                     >
                       <span className="font-semibold text-slate-800">{ag.adGroupName}</span>
                       <span className="tabular-nums text-slate-600 font-medium">
-                        {ag.clicks} click Â· {ag.cost.toLocaleString('vi-VN')} â‚«
+                        {ag.clicks} click · {ag.cost.toLocaleString('vi-VN')} ₫
                       </span>
                     </li>
                   ))}
@@ -153,7 +153,7 @@ export function CampaignDetailModal({ campaign, ads, onClose }: CampaignDetailMo
             onClick={onClose}
             className="h-9 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition"
           >
-            ÄÃ³ng
+            Đóng
           </button>
         </div>
       </div>

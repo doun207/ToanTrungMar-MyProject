@@ -151,7 +151,7 @@ export const VerticalSectionNav = memo(function VerticalSectionNav({
       <aside
         aria-label={ariaLabel}
         className={`hidden lg:flex flex-col shrink-0 lg:sticky lg:top-2 lg:self-start bg-white border border-slate-200/90 rounded-2xl shadow-2xs p-2.5 transition-[width] duration-200 ${
-          collapsed ? 'w-[58px]' : 'w-[258px]'
+          collapsed ? 'w-[58px]' : 'w-[264px]'
         }`}
       >
         {collapsible && (

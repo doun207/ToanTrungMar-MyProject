@@ -1,6 +1,7 @@
 import {
   isL2Valid,
   sanitizeProjectOrSubjectText,
+  type M04LedPitchStatDto,
   type M04PeriodBucketRowDto,
   type M04ProductCatalogRowDto,
   type M04ProductCategoryGroup,
@@ -224,6 +225,8 @@ export interface M04LeadForProductAgg {
   leadProducts: Array<{
     productId: number;
     requestedDimension?: string | null;
+    customProductName?: string | null;
+    noteSpecification?: string | null;
     product: {
       id: number;
       productCode: string;
@@ -406,6 +409,113 @@ export function aggregateM04ProductCatalog<T extends M04LeadForProductAgg>(param
     }
   }
 
+  // Thống kê chi tiết theo từng mã Pixel Pitch LED (P0.9 - P10 Indoor / Outdoor)
+  const LED_PITCH_RE = /\b(P(?:0\.9|1\.25|1\.53|1\.5|1\.86|1\.8|2\.5|2|3\.91|3|4|5|6|8|10))\b/gi;
+  const pitchMap = new Map<
+    string,
+    {
+      pitchKey: string;
+      groupLabel: string;
+      leadCount: number;
+      validCount: number;
+      quotedCount: number;
+      wonCount: number;
+    }
+  >();
+
+  for (const l of leads) {
+    const seenPitchForLead = new Set<string>();
+    const validLead = isL2Valid(l);
+    const quotedLead = validLead && hasQuoteEvidence(l);
+    const wonLead = validLead && l.pipelineStatus === 'won';
+
+    const recordPitchMatch = (pitchCodeRaw: string, envSuffix: string, groupLabel: string) => {
+      const pitchCode = pitchCodeRaw.toUpperCase();
+      const pitchKey = envSuffix ? `${pitchCode} ${envSuffix}` : pitchCode;
+      if (seenPitchForLead.has(pitchKey)) return;
+      seenPitchForLead.add(pitchKey);
+
+      const bucket = pitchMap.get(pitchKey) || {
+        pitchKey,
+        groupLabel,
+        leadCount: 0,
+        validCount: 0,
+        quotedCount: 0,
+        wonCount: 0,
+      };
+      bucket.leadCount += 1;
+      if (validLead) bucket.validCount += 1;
+      if (quotedLead) bucket.quotedCount += 1;
+      if (wonLead) bucket.wonCount += 1;
+      pitchMap.set(pitchKey, bucket);
+    };
+
+    for (const lp of l.leadProducts) {
+      const combined = [
+        lp.customProductName || '',
+        lp.requestedDimension || '',
+        lp.noteSpecification || '',
+        lp.product?.productName || '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      if (!combined) continue;
+
+      const matches = Array.from(combined.matchAll(LED_PITCH_RE));
+      if (matches.length === 0) continue;
+
+      const isIndoor =
+        lp.product?.productCode === 'LED_INDOOR' || /\bindoor\b|trong\s*nhà/i.test(combined);
+      const isOutdoor =
+        lp.product?.productCode === 'LED_OUTDOOR' || /\boutdoor\b|ngoài\s*trời/i.test(combined);
+      const envSuffix = isIndoor ? 'Indoor' : isOutdoor ? 'Outdoor' : '';
+      const groupLabel = isIndoor
+        ? 'Màn hình LED Indoor'
+        : isOutdoor
+          ? 'Màn hình LED Outdoor'
+          : lp.product?.productName || 'Màn hình LED';
+
+      for (const m of matches) {
+        recordPitchMatch(m[1], envSuffix, groupLabel);
+      }
+    }
+
+    if (seenPitchForLead.size === 0 && l.projectName) {
+      const projMatches = Array.from(l.projectName.matchAll(LED_PITCH_RE));
+      if (projMatches.length > 0) {
+        const isIndoor = /\bindoor\b|trong\s*nhà/i.test(l.projectName);
+        const isOutdoor = /\boutdoor\b|ngoài\s*trời/i.test(l.projectName);
+        const envSuffix = isIndoor ? 'Indoor' : isOutdoor ? 'Outdoor' : '';
+        const groupLabel = isIndoor
+          ? 'Màn hình LED Indoor'
+          : isOutdoor
+            ? 'Màn hình LED Outdoor'
+            : 'Màn hình LED';
+        for (const m of projMatches) {
+          recordPitchMatch(m[1], envSuffix, groupLabel);
+        }
+      }
+    }
+  }
+
+  const totalPitchHits = Array.from(pitchMap.values()).reduce((s, r) => s + r.leadCount, 0);
+  const parsePitchNumber = (k: string): number => {
+    const m = k.match(/P([0-9]+(?:\.[0-9]+)?)/i);
+    return m ? Number(m[1]) : 999;
+  };
+  const ledPitchBreakdown: M04LedPitchStatDto[] = Array.from(pitchMap.values())
+    .map((r) => ({
+      pitchKey: r.pitchKey,
+      groupLabel: r.groupLabel,
+      leadCount: r.leadCount,
+      validCount: r.validCount,
+      quotedCount: r.quotedCount,
+      wonCount: r.wonCount,
+      winRatePct: r.validCount > 0 ? Number(((r.wonCount / r.validCount) * 100).toFixed(1)) : null,
+      sharePct: totalPitchHits > 0 ? Number(((r.leadCount / totalPitchHits) * 100).toFixed(1)) : null,
+    }))
+    .sort((a, b) => b.leadCount - a.leadCount || parsePitchNumber(a.pitchKey) - parsePitchNumber(b.pitchKey));
+
   const totalClassifiedLeadHits = Array.from(prodMap.values())
     .filter((p) => !p.isUnclassifiedProduct)
     .reduce((sum, p) => sum + p.leadCount, 0);
@@ -526,6 +636,7 @@ export function aggregateM04ProductCatalog<T extends M04LeadForProductAgg>(param
     classifiedProductRows,
     byProduct,
     byProductCatalog,
+    ledPitchBreakdown,
     productCategorySummaries,
     unclassifiedProductHints,
   };

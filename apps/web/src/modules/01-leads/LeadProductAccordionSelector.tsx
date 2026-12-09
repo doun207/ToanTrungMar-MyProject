@@ -350,7 +350,7 @@ export const LeadProductAccordionSelector = memo(function LeadProductAccordionSe
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Tìm nhanh sản phẩm (VD: LED Outdoor, Bảng năng suất, Sửa chữa...)"
+          placeholder="Tìm nhanh sản phẩm, VD: LED Outdoor, Bảng năng suất, Sửa chữa..."
           className="w-full h-9 pl-8 pr-8 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-800 focus:outline-none focus:border-[#0F275C]"
         />
         {search && (
@@ -500,7 +500,7 @@ export const LeadProductAccordionSelector = memo(function LeadProductAccordionSe
                   {group.key === 'other' && !disabled && (
                     <div className="pt-2.5 border-t border-slate-100 space-y-1.5">
                       <span className="block text-[11px] font-semibold text-slate-500">
-                        Bổ sung nhu cầu / sản phẩm nhập tay (ngoài danh mục sẵn có):
+                        Bổ sung nhu cầu / sản phẩm nhập tay ngoài danh mục sẵn có:
                       </span>
                       <div className="flex items-center gap-1.5">
                         <input

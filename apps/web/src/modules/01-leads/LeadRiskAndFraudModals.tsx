@@ -78,7 +78,7 @@ export function LeadRiskAndFraudModals({
                     {investigativeLead.leadCode}
                   </span>
                   <h3 className="font-display font-bold text-slate-900 text-base mt-0.5">
-                    Chi tiáº¿t Cáº£nh bÃ¡o &amp; Báº±ng chá»©ng Äá»‘i chiáº¿u
+                    Chi tiết Cảnh báo &amp; Bằng chứng Đối chiếu
                   </h3>
                 </div>
                 <button
@@ -94,26 +94,26 @@ export function LeadRiskAndFraudModals({
                 {evalResult.duplicateScenario === 'SCENARIO_1_ACTIVE_DUP' && (
                   <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-950 space-y-2">
                     <strong className="font-bold block text-sm">
-                      Cáº£nh bÃ¡o trÃ¹ng Lead â€” TrÃ¹ng khÃ¡ch khi há»“ sÆ¡ cÅ© Ä‘ang má»Ÿ
+                      Cảnh báo trùng Lead — Trùng khách khi hồ sơ cũ đang mở
                     </strong>
                     <p className="text-xs leading-relaxed">
-                      KhÃ¡ch hÃ ng gá»­i thÃ´ng tin qua nhiá»u kÃªnh cÃ¹ng lÃºc. Há»“ sÆ¡ gá»‘c Ä‘ang má»Ÿ:{' '}
+                      Khách hàng gửi thông tin qua nhiều kênh cùng lúc. Hồ sơ gốc đang mở:{' '}
                       <strong className="font-mono text-[#1E3A8A]">
                         {evalResult.matchedCustomerLead?.leadCode ||
                           investigativeLead.duplicateOfLeadCode ||
-                          'Lead cÅ©'}
+                          'Lead cũ'}
                       </strong>{' '}
-                      (Phá»¥ trÃ¡ch:{' '}
+                      (Phụ trách:{' '}
                       <strong>
                         {evalResult.matchedCustomerLead?.assignedSalesName ||
                           investigativeLead.assignedSalesName ||
                           'NVKD'}
                       </strong>
-                      , Tráº¡ng thÃ¡i:{' '}
+                      , Trạng thái:{' '}
                       <strong>
                         {evalResult.matchedCustomerLead
                           ? PIPELINE_STATUS_LABELS[evalResult.matchedCustomerLead.pipelineStatus]
-                          : 'Äang má»Ÿ'}
+                          : 'Đang mở'}
                       </strong>
                       ).
                     </p>
@@ -129,7 +129,7 @@ export function LeadRiskAndFraudModals({
                           className="h-8 px-3 rounded-lg bg-[#1E3A8A] hover:bg-blue-900 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition"
                         >
                           <span>
-                            Má»Ÿ xem há»“ sÆ¡ Ä‘ang má»Ÿ ({evalResult.matchedCustomerLead.leadCode}) â†’
+                            Mở xem hồ sơ đang mở ({evalResult.matchedCustomerLead.leadCode}) →
                           </span>
                         </button>
                       )}
@@ -149,23 +149,23 @@ export function LeadRiskAndFraudModals({
                                     action: 'transition_pipeline',
                                     expectedVersion: investigativeLead.version,
                                     toStatus: 'lost',
-                                    reason: 'TrÃ¹ng Lead',
-                                    noteContent: `ÄÃ³ng nhanh do trÃ¹ng vá»›i há»“ sÆ¡ Ä‘ang má»Ÿ ${
+                                    reason: 'Trùng Lead',
+                                    noteContent: `Đóng nhanh do trùng với hồ sơ đang mở ${
                                       evalResult.matchedCustomerLead?.leadCode ||
                                       investigativeLead.duplicateOfLeadCode ||
-                                      'Lead Ä‘ang má»Ÿ'
+                                      'Lead đang mở'
                                     }`,
                                     markQuoteResponded: false,
                                     bypassPriceCheckConfirmed: false,
                                   },
                                 });
                                 onFeedback(
-                                  `ÄÃ£ Ä‘Ã³ng há»“ sÆ¡ ${investigativeLead.leadCode} vá»›i lÃ½ do "TrÃ¹ng Lead".`,
+                                  `Đã đóng hồ sơ ${investigativeLead.leadCode} với lý do "Trùng Lead".`,
                                 );
                                 onCloseInvestigative();
                                 await onRefreshLeads();
                               } catch (err) {
-                                onError(err instanceof Error ? err.message : 'Lá»—i Ä‘Ã³ng Lead trÃ¹ng.');
+                                onError(err instanceof Error ? err.message : 'Lỗi đóng Lead trùng.');
                               } finally {
                                 setSubmitting(false);
                               }
@@ -173,7 +173,7 @@ export function LeadRiskAndFraudModals({
                           }}
                           className="h-8 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition"
                         >
-                          <span>ÄÃ³ng nhanh Lead nÃ y (Tháº¥t báº¡i Â· LÃ½ do: TrÃ¹ng Lead)</span>
+                          <span>Đóng nhanh Lead này (Thất bại · Lý do: Trùng Lead)</span>
                         </button>
                       )}
                     </div>
@@ -183,18 +183,18 @@ export function LeadRiskAndFraudModals({
                 {evalResult.duplicateScenario === 'SCENARIO_2_WON_RETURNING' && (
                   <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-slate-900 space-y-2">
                     <strong className="font-bold block text-sm text-emerald-900">
-                      [KHÃCH CÅ¨ QUAY Láº I] â€” KhÃ¡ch Ä‘Ã£ mua hÃ ng thÃ nh cÃ´ng trÆ°á»›c Ä‘Ã¢y
+                      [KHÁCH CŨ QUAY LẠI] — Khách đã mua hàng thành công trước đây
                     </strong>
                     <p className="text-xs leading-relaxed text-slate-700">
-                      KhÃ¡ch hÃ ng Ä‘Ã£ tá»«ng chá»‘t há»£p Ä‘á»“ng thÃ nh cÃ´ng vÃ  nay quay láº¡i mua dá»± Ã¡n má»›i. Há»“ sÆ¡ Ä‘Ã£ mua trÆ°á»›c Ä‘Ã¢y:{' '}
+                      Khách hàng đã từng chốt hợp đồng thành công và nay quay lại mua dự án mới. Hồ sơ đã mua trước đây:{' '}
                       <strong className="font-mono text-emerald-900">
                         {evalResult.matchedCustomerLead?.leadCode ||
                           investigativeLead.duplicateOfLeadCode ||
-                          'Há»“ sÆ¡ cÅ©'}
+                          'Hồ sơ cũ'}
                       </strong>{' '}
-                      Â· NVKD tá»«ng phá»¥ trÃ¡ch:{' '}
-                      <strong>{evalResult.matchedCustomerLead?.assignedSalesName || 'NVKD cÅ©'}</strong> Â· Tráº¡ng thÃ¡i cÅ©:{' '}
-                      <strong className="text-emerald-700">Chá»‘t thÃ nh cÃ´ng</strong>.
+                      · NVKD từng phụ trách:{' '}
+                      <strong>{evalResult.matchedCustomerLead?.assignedSalesName || 'NVKD cũ'}</strong> · Trạng thái cũ:{' '}
+                      <strong className="text-emerald-700">Chốt thành công</strong>.
                     </p>
                     {evalResult.matchedCustomerLead && (
                       <button
@@ -207,7 +207,7 @@ export function LeadRiskAndFraudModals({
                         className="h-8 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition"
                       >
                         <span>
-                          Má»Ÿ xem há»“ sÆ¡ Ä‘Ã£ mua ({evalResult.matchedCustomerLead.leadCode}) â†’
+                          Mở xem hồ sơ đã mua ({evalResult.matchedCustomerLead.leadCode}) →
                         </span>
                       </button>
                     )}
@@ -217,25 +217,25 @@ export function LeadRiskAndFraudModals({
                 {evalResult.duplicateScenario === 'SCENARIO_2_LOST_RETURNING' && (
                   <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 text-slate-900 space-y-2">
                     <strong className="font-bold block text-sm text-[#1E3A8A]">
-                      [KHÃCH QUAY Láº I] â€” KhÃ¡ch tá»«ng há»i trÆ°á»›c Ä‘Ã¢y nhÆ°ng chÆ°a chá»‘t (Tháº¥t báº¡i)
+                      [KHÁCH QUAY LẠI] — Khách từng hỏi trước đây nhưng chưa chốt (Thất bại)
                     </strong>
                     <p className="text-xs leading-relaxed text-slate-700">
-                      KhÃ¡ch hÃ ng tá»«ng liÃªn há»‡ trÆ°á»›c Ä‘Ã¢y nhÆ°ng chÆ°a chá»‘t Ä‘Æ°á»£c há»£p Ä‘á»“ng, nay quay láº¡i há»i láº¡i. Há»“ sÆ¡ cÅ©:{' '}
+                      Khách hàng từng liên hệ trước đây nhưng chưa chốt được hợp đồng, nay quay lại hỏi lại. Hồ sơ cũ:{' '}
                       <strong className="font-mono text-[#1E3A8A]">
                         {evalResult.matchedCustomerLead?.leadCode ||
                           investigativeLead.duplicateOfLeadCode ||
-                          'Há»“ sÆ¡ cÅ©'}
+                          'Hồ sơ cũ'}
                       </strong>{' '}
-                      Â· NVKD tá»«ng phá»¥ trÃ¡ch:{' '}
-                      <strong>{evalResult.matchedCustomerLead?.assignedSalesName || 'NVKD cÅ©'}</strong> Â· Káº¿t quáº£ láº§n trÆ°á»›c:{' '}
+                      · NVKD từng phụ trách:{' '}
+                      <strong>{evalResult.matchedCustomerLead?.assignedSalesName || 'NVKD cũ'}</strong> · Kết quả lần trước:{' '}
                       <strong className="text-rose-700">
                         {evalResult.matchedCustomerLead
-                          ? `Tháº¥t báº¡i${
+                          ? `Thất bại${
                               evalResult.matchedCustomerLead.lostReason
                                 ? ` (${evalResult.matchedCustomerLead.lostReason})`
                                 : ''
                             }`
-                          : 'Tháº¥t báº¡i'}
+                          : 'Thất bại'}
                       </strong>
                       .
                     </p>
@@ -249,7 +249,7 @@ export function LeadRiskAndFraudModals({
                         }}
                         className="h-8 px-3 rounded-lg bg-[#1E3A8A] hover:bg-blue-900 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition"
                       >
-                        <span>Má»Ÿ xem há»“ sÆ¡ cÅ© ({evalResult.matchedCustomerLead.leadCode}) â†’</span>
+                        <span>Mở xem hồ sơ cũ ({evalResult.matchedCustomerLead.leadCode}) →</span>
                       </button>
                     )}
                   </div>
@@ -258,11 +258,11 @@ export function LeadRiskAndFraudModals({
                 {evalResult.duplicateScenario === 'SCENARIO_3_MULTI_CONTRACTOR' && (
                   <div className="p-4 rounded-xl bg-purple-50 border border-purple-200 text-purple-950 space-y-2">
                     <strong className="font-bold block text-sm">
-                      Dá»± Ã¡n nhiá»u bÃªn há»i giÃ¡ â€” CÃ¹ng dá»± Ã¡n, khÃ¡c nhÃ  tháº§u
+                      Dự án nhiều bên hỏi giá — Cùng dự án, khác nhà thầu
                     </strong>
                     <p className="text-xs leading-relaxed">
-                      CÃ³ <strong>{evalResult.projectContractors.length + 1} nhÃ  tháº§u</strong> Ä‘ang cÃ¹ng há»i bÃ¡o giÃ¡ cho dá»± Ã¡n/Ä‘á»‹a chá»‰ láº¯p Ä‘áº·t nÃ y.{' '}
-                      <strong>Quy táº¯c xá»­ lÃ½:</strong> KhÃ´ng gá»™p Lead, khÃ´ng chuyá»ƒn vá» 1 ngÆ°á»i; giá»¯ nguyÃªn cÃ¡c NVKD Ä‘á»™c láº­p vÃ  bÃ¡o Quáº£n lÃ½ Ä‘á»ƒ Ä‘á»“ng bá»™ giÃ¡ sÃ n.
+                      Có <strong>{evalResult.projectContractors.length + 1} nhà thầu</strong> đang cùng hỏi báo giá cho dự án/địa chỉ lắp đặt này.{' '}
+                      <strong>Quy tắc xử lý:</strong> Không gộp Lead, không chuyển về 1 người; giữ nguyên các NVKD độc lập và báo Quản lý để đồng bộ giá sàn.
                     </p>
                     <div className="space-y-1 pt-1">
                       {evalResult.projectContractors.map((c) => (
@@ -271,7 +271,7 @@ export function LeadRiskAndFraudModals({
                           className="px-2.5 py-1.5 rounded-lg bg-white border border-purple-200 flex items-center justify-between text-xs"
                         >
                           <span className="font-semibold text-slate-800 truncate">
-                            {c.leadCode} Â· {c.companyName}
+                            {c.leadCode} · {c.companyName}
                           </span>
                           <span className="text-purple-800 font-bold shrink-0">
                             Sales: {c.assignedSalesName} ({PIPELINE_STATUS_LABELS[c.pipelineStatus]})
@@ -285,11 +285,11 @@ export function LeadRiskAndFraudModals({
                 {evalResult.hasPriceProbeBehavior && (
                   <div className="p-4 rounded-xl bg-orange-50 border border-orange-200 text-orange-950 space-y-1.5">
                     <strong className="font-bold block text-sm">
-                      Nghi váº¥n kháº£o giÃ¡ / dÃ² giÃ¡ (KhÃ´ng tá»± Ä‘á»™ng quy káº¿t lÃ  Spam)
+                      Nghi vấn khảo giá / dò giá (Không tự động quy kết là Spam)
                     </strong>
                     <p className="text-xs leading-relaxed">
                       {evalResult.priceProbeReason ||
-                        'Há»“ sÆ¡ cÃ³ dáº¥u hiá»‡u há»i Ä‘Æ¡n giÃ¡ váº­t tÆ° rá»i hoáº·c trÃ¹ng thÃ´ng tin trong danh sÃ¡ch cáº£nh bÃ¡o dÃ² giÃ¡ ná»™i bá»™.'}
+                        'Hồ sơ có dấu hiệu hỏi đơn giá vật tư rời hoặc trùng thông tin trong danh sách cảnh báo dò giá nội bộ.'}
                     </p>
                   </div>
                 )}
@@ -297,13 +297,13 @@ export function LeadRiskAndFraudModals({
                 {evalResult.hasDuplicatePhone && (
                   <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 space-y-1">
                     <strong className="font-bold block text-sm">
-                      PhÃ¡t hiá»‡n trÃ¹ng sá»‘ Ä‘iá»‡n thoáº¡i ({evalResult.phoneSubmitCount30d} láº§n trong 30 ngÃ y)
+                      Phát hiện trùng số điện thoại ({evalResult.phoneSubmitCount30d} lần trong 30 ngày)
                     </strong>
                     <p className="text-xs leading-relaxed">
-                      Sá»‘ Ä‘iá»‡n thoáº¡i <strong>{investigativeLead.phone}</strong> Ä‘Ã£ gá»­i yÃªu cáº§u{' '}
-                      <strong>{evalResult.phoneSubmitCount30d} láº§n</strong>
+                      Số điện thoại <strong>{investigativeLead.phone}</strong> đã gửi yêu cầu{' '}
+                      <strong>{evalResult.phoneSubmitCount30d} lần</strong>
                       {investigativeLead.duplicateOfLeadCode
-                        ? ` (TrÃ¹ng vá»›i há»“ sÆ¡ ${investigativeLead.duplicateOfLeadCode})`
+                        ? ` (Trùng với hồ sơ ${investigativeLead.duplicateOfLeadCode})`
                         : ''}
                       .
                     </p>
@@ -313,14 +313,14 @@ export function LeadRiskAndFraudModals({
                 {evalResult.duplicateProjectName && (
                   <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 space-y-1">
                     <strong className="font-bold block text-sm">
-                      PhÃ¡t hiá»‡n trÃ¹ng tÃªn dá»± Ã¡n: {evalResult.duplicateProjectName}
+                      Phát hiện trùng tên dự án: {evalResult.duplicateProjectName}
                     </strong>
                     <p className="text-xs leading-relaxed">
-                      TÃªn cÃ´ng trÃ¬nh / dá»± Ã¡n trÃ¹ng khá»›p vá»›i há»“ sÆ¡{' '}
+                      Tên công trình / dự án trùng khớp với hồ sơ{' '}
                       <strong className="font-mono text-[#1E3A8A]">
-                        {evalResult.duplicateProjectPartnerCode || 'khÃ¡c'}
+                        {evalResult.duplicateProjectPartnerCode || 'khác'}
                       </strong>{' '}
-                      nhÆ°ng sá»­ dá»¥ng thÃ´ng tin liÃªn há»‡ khÃ¡c nhau.
+                      nhưng sử dụng thông tin liên hệ khác nhau.
                     </p>
                   </div>
                 )}
@@ -328,12 +328,12 @@ export function LeadRiskAndFraudModals({
                 {investigativeLead.hasMissingSubjectContent && (
                   <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 space-y-1">
                     <strong className="font-bold block text-xs">
-                      Biá»ƒu máº«u thiáº¿u ná»™i dung tiÃªu Ä‘á» (chá»©a biáº¿n máº«u chÆ°a Ä‘iá»n)
+                      Biểu mẫu thiếu nội dung tiêu đề (chứa biến mẫu chưa điền)
                     </strong>
                     <p className="text-xs leading-relaxed">
-                      Há»‡ thá»‘ng Ä‘Ã£ áº©n biáº¿n máº«u khá»i báº£ng danh sÃ¡ch chÃ­nh vÃ  giá»¯ nguyÃªn giÃ¡ trá»‹ gá»‘c trong nháº­t kÃ½ Ä‘á»ƒ kiá»ƒm tra:{' '}
+                      Hệ thống đã ẩn biến mẫu khỏi bảng danh sách chính và giữ nguyên giá trị gốc trong nhật ký để kiểm tra:{' '}
                       <code className="px-1.5 py-0.5 rounded bg-white border border-amber-200 font-mono text-[11px]">
-                        {investigativeLead.rawProjectName || 'â€”'}
+                        {investigativeLead.rawProjectName || '—'}
                       </code>
                     </p>
                   </div>
@@ -342,23 +342,23 @@ export function LeadRiskAndFraudModals({
                 {user && ['ADMIN', 'BOD', 'SALES_LEAD', 'MKT_LEAD'].includes(user.roleCode) && (
                   <details className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700">
                     <summary className="font-semibold cursor-pointer select-none">
-                      Chi tiáº¿t nguá»“n ká»¹ thuáº­t (dÃ nh cho quáº£n lÃ½ &amp; kiá»ƒm tra)
+                      Chi tiết nguồn kỹ thuật (dành cho quản lý &amp; kiểm tra)
                     </summary>
                     <div className="mt-2 space-y-1 text-[11px] text-slate-600">
                       <div>
-                        Website nguá»“n:{' '}
-                        <strong>{investigativeLead.sourceWebsite || 'ChÆ°a xÃ¡c Ä‘á»‹nh'}</strong>
+                        Website nguồn:{' '}
+                        <strong>{investigativeLead.sourceWebsite || 'Chưa xác định'}</strong>
                       </div>
                       <div>
-                        PhÆ°Æ¡ng thá»©c trÃ­ch xuáº¥t ká»¹ thuáº­t:{' '}
+                        Phương thức trích xuất kỹ thuật:{' '}
                         <code className="font-mono">
                           {investigativeLead.technicalSourceMethod || 'unknown'}
                         </code>
                       </div>
                       <div>
-                        KÃªnh marketing chuáº©n hÃ³a:{' '}
+                        Kênh marketing chuẩn hóa:{' '}
                         <strong>
-                          {investigativeLead.tracking?.marketingSource || 'ChÆ°a xÃ¡c Ä‘á»‹nh'}
+                          {investigativeLead.tracking?.marketingSource || 'Chưa xác định'}
                         </strong>
                       </div>
                       {investigativeLead.tracking?.landingPageUrl && (
@@ -373,18 +373,18 @@ export function LeadRiskAndFraudModals({
                 {evalResult.hasBlacklistedOrSpam && investigativeLead.spamStatus !== 'NONE' && (
                   <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-950 space-y-1">
                     <strong className="font-bold block text-sm">
-                      Cá» Spam (
+                      Cờ Spam (
                       {investigativeLead.spamStatus === 'CONFIRMED'
-                        ? 'ÄÃ£ xÃ¡c nháº­n loáº¡i trá»«'
-                        : 'Äang chá» duyá»‡t'}
+                        ? 'Đã xác nhận loại trừ'
+                        : 'Đang chờ duyệt'}
                       )
                     </strong>
                     <p className="text-xs leading-relaxed">
-                      LÃ½ do ghi nháº­n:{' '}
+                      Lý do ghi nhận:{' '}
                       <strong>
                         {investigativeLead.spamReason ||
                           evalResult.spamOrBurnerReason ||
-                          'ChÆ°a cáº­p nháº­t'}
+                          'Chưa cập nhật'}
                       </strong>
                     </p>
                   </div>
@@ -397,7 +397,7 @@ export function LeadRiskAndFraudModals({
                   onClick={onCloseInvestigative}
                   className="h-9 px-4 rounded-xl border border-slate-200 bg-white font-semibold text-slate-600"
                 >
-                  ÄÃ³ng
+                  Đóng
                 </button>
                 <button
                   type="button"
@@ -408,7 +408,7 @@ export function LeadRiskAndFraudModals({
                   }}
                   className="h-9 px-4 rounded-xl bg-[#1E3A8A] hover:bg-[#2563EB] text-white font-bold"
                 >
-                  Sá»­a thÃ´ng tin Lead
+                  Sửa thông tin Lead
                 </button>
               </div>
             </div>
@@ -423,7 +423,7 @@ export function LeadRiskAndFraudModals({
               <div className="flex items-center gap-2">
                 <ShieldAlert className="w-5 h-5 text-orange-600 shrink-0" />
                 <h3 className="font-display font-bold text-orange-950 text-base">
-                  ÄÄƒng cáº£nh bÃ¡o dÃ² giÃ¡ ná»™i bá»™?
+                  Đăng cảnh báo dò giá nội bộ?
                 </h3>
               </div>
               <button
@@ -437,27 +437,27 @@ export function LeadRiskAndFraudModals({
 
             <form onSubmit={(e) => void onSubmitPriceAlert(e)} className="p-5 space-y-3.5">
               <p className="text-xs text-slate-600 leading-relaxed">
-                Báº¡n vá»«a Ä‘Ã³ng há»“ sÆ¡{' '}
+                Bạn vừa đóng hồ sơ{' '}
                 <strong className="font-mono text-[#1E3A8A]">{competitorPromptLead.leadCode}</strong>{' '}
-                ({competitorPromptLead.companyName || competitorPromptLead.phone}) vá»›i lÃ½ do{' '}
-                <strong>&quot;Äá»‘i thá»§ kháº£o giÃ¡&quot;</strong>. Báº¡n cÃ³ muá»‘n Ä‘Äƒng cáº£nh bÃ¡o lÃªn danh sÃ¡ch ná»™i bá»™ Ä‘á»ƒ toÃ n cÃ´ng ty cáº£nh giÃ¡c khÃ´ng?
+                ({competitorPromptLead.companyName || competitorPromptLead.phone}) với lý do{' '}
+                <strong>&quot;Đối thủ khảo giá&quot;</strong>. Bạn có muốn đăng cảnh báo lên danh sách nội bộ để toàn công ty cảnh giác không?
               </p>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  CÄƒn cá»© nghi ngá» dÃ² giÃ¡ *
+                  Căn cứ nghi ngờ dò giá *
                 </label>
                 <input
                   type="text"
                   required
                   value={priceCheckReason}
                   onChange={(e) => onChangePriceCheckReason(e.target.value)}
-                  placeholder="VD: Há»i giÃ¡ rá»i nhiá»u kÃ­ch thÆ°á»›c P2/P3 nhÆ°ng tá»« chá»‘i cho Ä‘á»‹a chá»‰ kháº£o sÃ¡t..."
+                  placeholder="VD: Hỏi giá rời nhiều kích thước P2/P3 nhưng từ chối cho địa chỉ khảo sát..."
                   className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-orange-500"
                 />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  áº¢nh chá»¥p cuá»™c trÃ² chuyá»‡n (KhÃ´ng báº¯t buá»™c)
+                  Ảnh chụp cuộc trò chuyện (Không bắt buộc)
                 </label>
                 <input
                   type="file"
@@ -472,14 +472,14 @@ export function LeadRiskAndFraudModals({
                   onClick={onCloseCompetitorPrompt}
                   className="h-9 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-semibold"
                 >
-                  Bá» qua
+                  Bỏ qua
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="h-9 px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shadow-2xs"
                 >
-                  {submitting ? 'Äang Ä‘Äƒng...' : 'ÄÄƒng cáº£nh bÃ¡o dÃ² giÃ¡'}
+                  {submitting ? 'Đang đăng...' : 'Đăng cảnh báo dò giá'}
                 </button>
               </div>
             </form>
@@ -497,10 +497,10 @@ export function LeadRiskAndFraudModals({
                 </div>
                 <div>
                   <h2 className="font-display font-bold text-slate-900 text-base sm:text-lg">
-                    Danh sÃ¡ch cáº£nh bÃ¡o dÃ² giÃ¡ ná»™i bá»™
+                    Danh sách cảnh báo dò giá nội bộ
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Tra cá»©u SÄT, cÃ´ng ty nghi Ä‘á»‘i thá»§ kháº£o giÃ¡ Ä‘á»ƒ trÃ¡nh bá»‹ khai thÃ¡c thÃ´ng tin giÃ¡ B2B ToÃ n Trung
+                    Tra cứu SĐT, công ty nghi đối thủ khảo giá để tránh bị khai thác thông tin giá B2B Toàn Trung
                   </p>
                 </div>
               </div>
@@ -522,13 +522,13 @@ export function LeadRiskAndFraudModals({
                   [
                     {
                       id: 'ACTIVE',
-                      label: `Äang hiá»ƒn thá»‹ (${priceCheckAlerts.filter((a) => a.status === 'ACTIVE').length})`,
+                      label: `Đang hiển thị (${priceCheckAlerts.filter((a) => a.status === 'ACTIVE').length})`,
                     },
                     {
                       id: 'DISMISSED',
-                      label: `ÄÃ£ gá»¡ (${priceCheckAlerts.filter((a) => a.status === 'DISMISSED').length})`,
+                      label: `Đã gỡ (${priceCheckAlerts.filter((a) => a.status === 'DISMISSED').length})`,
                     },
-                    { id: 'ALL', label: `Táº¥t cáº£ (${priceCheckAlerts.length})` },
+                    { id: 'ALL', label: `Tất cả (${priceCheckAlerts.length})` },
                   ] as const
                 ).map((tab) => (
                   <button
@@ -552,7 +552,7 @@ export function LeadRiskAndFraudModals({
                   type="text"
                   value={alertSearchQuery}
                   onChange={(e) => setAlertSearchQuery(e.target.value)}
-                  placeholder="TÃ¬m theo SÄT, TÃªn cÃ´ng ty, MÃ£ Lead..."
+                  placeholder="Tìm theo SĐT, Tên công ty, Mã Lead..."
                   className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-orange-600"
                 />
               </div>
@@ -593,14 +593,14 @@ export function LeadRiskAndFraudModals({
                                   : 'bg-slate-100 text-slate-600 border border-slate-200'
                               }`}
                             >
-                              {alert.status === 'ACTIVE' ? 'Äang hiá»ƒn thá»‹' : 'ÄÃ£ gá»¡'}
+                              {alert.status === 'ACTIVE' ? 'Đang hiển thị' : 'Đã gỡ'}
                             </span>
                             <span className="font-mono font-bold text-[#1E3A8A] text-sm">
-                              SÄT: {alert.phone}
+                              SĐT: {alert.phone}
                             </span>
                             {alert.companyName && (
                               <span className="font-bold text-slate-900 text-sm">
-                                Â· {alert.companyName}
+                                · {alert.companyName}
                               </span>
                             )}
                             <span className="text-xs font-mono text-slate-500">
@@ -608,7 +608,7 @@ export function LeadRiskAndFraudModals({
                             </span>
                           </div>
                           <p className="text-xs text-slate-500">
-                            NgÆ°á»i Ä‘Äƒng: <strong className="text-slate-700">{alert.reportedByName}</strong> Â· Thá»i Ä‘iá»ƒm:{' '}
+                            Người đăng: <strong className="text-slate-700">{alert.reportedByName}</strong> · Thời điểm:{' '}
                             {new Date(alert.createdAt).toLocaleString('vi-VN')}
                           </p>
                         </div>
@@ -621,7 +621,7 @@ export function LeadRiskAndFraudModals({
                               rel="noreferrer"
                               className="h-8 px-3 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#1E3A8A] text-xs font-bold inline-flex items-center gap-1"
                             >
-                              <span>Xem áº£nh chá»¥p Ä‘oáº¡n chat</span>
+                              <span>Xem ảnh chụp đoạn chat</span>
                             </a>
                           )}
                           {canDismissThisAlert && (
@@ -633,14 +633,14 @@ export function LeadRiskAndFraudModals({
                               }}
                               className="h-8 px-3 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-700 border border-slate-200 text-slate-700 text-xs font-bold transition"
                             >
-                              Gá»¡ cáº£nh bÃ¡o (5.3)
+                              Gỡ cảnh báo (5.3)
                             </button>
                           )}
                         </div>
                       </div>
 
                       <div className="p-3 rounded-lg bg-orange-50/60 border border-orange-100 text-xs text-slate-800 whitespace-pre-line">
-                        <strong>CÄƒn cá»© &amp; Nháº­t kÃ½ cáº£nh bÃ¡o:</strong> {alert.reasonEvidence}
+                        <strong>Căn cứ &amp; Nhật ký cảnh báo:</strong> {alert.reasonEvidence}
                       </div>
 
                       {dismissingAlert?.id === alert.id && (
@@ -662,7 +662,7 @@ export function LeadRiskAndFraudModals({
                             required
                             value={dismissAlertReason}
                             onChange={(e) => setDismissAlertReason(e.target.value)}
-                            placeholder="Nháº­p lÃ½ do gá»¡ báº¯t buá»™c (VD: Nháº§m khÃ¡ch tháº­t, Ä‘Ã£ xÃ¡c minh Ä‘á»‹a chá»‰ cÃ´ng trÃ¬nh)..."
+                            placeholder="Nhập lý do gỡ bắt buộc (VD: Nhầm khách thật, đã xác minh địa chỉ công trình)..."
                             className="flex-1 h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs"
                           />
                           <div className="flex items-center gap-1.5 shrink-0">
@@ -671,14 +671,14 @@ export function LeadRiskAndFraudModals({
                               onClick={() => setDismissingAlert(null)}
                               className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600"
                             >
-                              Há»§y
+                              Hủy
                             </button>
                             <button
                               type="submit"
                               disabled={submitting}
                               className="h-9 px-3.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
                             >
-                              XÃ¡c nháº­n gá»¡ cáº£nh bÃ¡o
+                              Xác nhận gỡ cảnh báo
                             </button>
                           </div>
                         </form>

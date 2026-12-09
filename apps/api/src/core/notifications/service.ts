@@ -8,6 +8,7 @@ import {
 } from '@toantrung/contracts';
 import { bumpDomainRevisions, getOrComputeScopedCache } from '../cache/server-data-cache';
 import { sanitizeUntrustedReportHtml } from '../security/html-sanitizer';
+import { dispatchExternalNotification } from './delivery.service';
 
 export type DepartmentScopeCode =
   | 'ALL'
@@ -383,6 +384,15 @@ export async function createDispatchNotification(
       actionUrl: finalActionUrl,
       requiredPermission: 'DASHBOARD_VIEW',
     })),
+  });
+
+  void dispatchExternalNotification({
+    userIds: Array.from(recipientIds),
+    title: input.title.trim().slice(0, 200),
+    summary: input.summary.trim().slice(0, 500),
+    category: (input.category || categoryLabel).trim().slice(0, 80),
+    actionUrl: finalActionUrl,
+    eventType: 'broadcast',
   });
 
   bumpDomainRevisions(['notifications', 'reports'], 'dispatch_notification');

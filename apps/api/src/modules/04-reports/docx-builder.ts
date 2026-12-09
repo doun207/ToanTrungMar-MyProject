@@ -57,17 +57,19 @@ function makeDocxParagraph(
 }
 
 function makeDocxTable(headers: string[], rows: string[][]): string {
+  const isSttHeader = (headers[0] || '').trim().toLowerCase() === 'stt';
   const headerCells = headers
     .map(
-      (h) => `<w:tc>
+      (h, colIdx) => `<w:tc>
         <w:tcPr>
-          <w:shd w:val="clear" w:color="auto" w:fill="1E3A8A"/>
-          <w:tcMar><w:top w:w="100" w:type="dxa"/><w:bottom w:w="100" w:type="dxa"/><w:left w:w="140" w:type="dxa"/><w:right w:w="140" w:type="dxa"/></w:tcMar>
+          <w:shd w:val="clear" w:color="auto" w:fill="1B365D"/>
+          <w:tcMar><w:top w:w="95" w:type="dxa"/><w:bottom w:w="95" w:type="dxa"/><w:left w:w="140" w:type="dxa"/><w:right w:w="140" w:type="dxa"/></w:tcMar>
+          <w:vAlign w:val="center"/>
         </w:tcPr>
         <w:p>
-          <w:pPr><w:spacing w:before="40" w:after="40"/></w:pPr>
+          <w:pPr><w:jc w:val="${colIdx === 0 && isSttHeader ? 'center' : 'left'}"/><w:spacing w:before="30" w:after="30"/></w:pPr>
           <w:r>
-            <w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI"/><w:b/><w:sz w:val="20"/><w:color w:val="FFFFFF"/></w:rPr>
+            <w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/><w:b/><w:sz w:val="20"/><w:color w:val="FFFFFF"/></w:rPr>
             <w:t xml:space="preserve">${escXml(h)}</w:t>
           </w:r>
         </w:p>
@@ -79,23 +81,27 @@ function makeDocxTable(headers: string[], rows: string[][]): string {
     .map((row, idx) => {
       const fill = idx % 2 === 1 ? 'F8FAFC' : 'FFFFFF';
       const cells = row
-        .map(
-          (cell) => `<w:tc>
+        .map((cell, colIdx) => {
+          const trimmed = String(cell ?? '').trim();
+          const isNumericCell = colIdx > 0 && trimmed.length > 0 && /^[\d.,\s%₫VND+\-–—/]+$/.test(trimmed);
+          const alignVal = colIdx === 0 && isSttHeader ? 'center' : isNumericCell ? 'right' : 'left';
+          return `<w:tc>
             <w:tcPr>
               <w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>
-              <w:tcMar><w:top w:w="80" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/><w:left w:w="140" w:type="dxa"/><w:right w:w="140" w:type="dxa"/></w:tcMar>
+              <w:tcMar><w:top w:w="85" w:type="dxa"/><w:bottom w:w="85" w:type="dxa"/><w:left w:w="140" w:type="dxa"/><w:right w:w="140" w:type="dxa"/></w:tcMar>
+              <w:vAlign w:val="center"/>
             </w:tcPr>
             <w:p>
-              <w:pPr><w:spacing w:before="30" w:after="30"/></w:pPr>
+              <w:pPr><w:jc w:val="${alignVal}"/><w:spacing w:before="30" w:after="30"/></w:pPr>
               <w:r>
-                <w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI"/><w:sz w:val="20"/><w:color w:val="1E293B"/></w:rPr>
+                <w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/><w:sz w:val="20"/><w:color w:val="1E293B"/></w:rPr>
                 <w:t xml:space="preserve">${escXml(cell)}</w:t>
               </w:r>
             </w:p>
-          </w:tc>`,
-        )
+          </w:tc>`;
+        })
         .join('');
-      return `<w:tr>${cells}</w:tr>`;
+      return `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cells}</w:tr>`;
     })
     .join('');
 
@@ -103,15 +109,15 @@ function makeDocxTable(headers: string[], rows: string[][]): string {
     <w:tblPr>
       <w:tblW w:w="5000" w:type="pct"/>
       <w:tblBorders>
-        <w:top w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>
+        <w:top w:val="single" w:sz="6" w:space="0" w:color="1B365D"/>
         <w:left w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>
-        <w:bottom w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>
+        <w:bottom w:val="single" w:sz="6" w:space="0" w:color="1B365D"/>
         <w:right w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>
         <w:insideH w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/>
-        <w:insideV w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/>
+        <w:insideV w:val="single" w:sz="4" w:space="0" w:color="EDF2F7"/>
       </w:tblBorders>
     </w:tblPr>
-    <w:tr>${headerCells}</w:tr>
+    <w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>${headerCells}</w:tr>
     ${bodyRows}
   </w:tbl>`;
 }
@@ -204,17 +210,17 @@ export function buildGenuineDocxArchive(params: {
     makeDocxParagraph('CÔNG TY TNHH ĐIỆN TỬ VIỄN THÔNG TOÀN TRUNG', {
       bold: true,
       sizeHalfPt: 26,
-      colorHex: '1E3A8A',
+      colorHex: '1B365D',
       align: 'center',
       spacingAfter: 60,
     }),
-    makeDocxParagraph('HỆ THỐNG CRM & BÁO CÁO QUẢN TRỊ NỘI BỘ', {
-      bold: false,
-      sizeHalfPt: 18,
-      colorHex: '475569',
-      align: 'center',
-      spacingAfter: 180,
-    }),
+    `<w:p>
+      <w:pPr><w:pBdr><w:bottom w:val="single" w:sz="12" w:space="6" w:color="1B365D"/></w:pBdr><w:spacing w:before="20" w:after="200"/><w:jc w:val="center"/></w:pPr>
+      <w:r>
+        <w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/><w:sz w:val="18"/><w:color w:val="475569"/></w:rPr>
+        <w:t xml:space="preserve">HỆ THỐNG CRM &amp; BÁO CÁO QUẢN TRỊ NỘI BỘ</w:t>
+      </w:r>
+    </w:p>`,
     makeDocxParagraph(params.reportTitle.toUpperCase(), {
       bold: true,
       sizeHalfPt: 30,

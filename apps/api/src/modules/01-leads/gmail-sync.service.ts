@@ -6,6 +6,7 @@ import {
   sanitizeProjectOrSubjectText,
 } from '@toantrung/contracts';
 import { upsertActionableNotification } from '../../core/notifications/service';
+import { dispatchExternalNotification } from '../../core/notifications/delivery.service';
 import { bumpDomainRevisions } from '../../core/cache/server-data-cache';
 import {
   acquireDurableJobLease,
@@ -1238,15 +1239,50 @@ async function runSyncLeadsFromGmailInternal(options?: {
         });
       });
 
+      const gmailNotifTitle = `Lead cần tiếp nhận: ${ingested.lead.leadCode}`;
+      const gmailNotifSummary = `Yêu cầu mới từ ${structured.sourceWebsite || 'email'} (${leadContactName || phoneForLead}). Vui lòng kiểm tra và bấm xác nhận tiếp nhận.`;
+      let notifyRecipientIds: number[] = [];
       if (assignment.assignedSalesId) {
+        notifyRecipientIds = [assignment.assignedSalesId];
         await upsertActionableNotification({
           userId: assignment.assignedSalesId,
-          title: `Lead cần tiếp nhận: ${ingested.lead.leadCode}`,
-          summary: `Yêu cầu mới từ ${structured.sourceWebsite || 'email'} (${leadContactName || phoneForLead}). Vui lòng kiểm tra và bấm xác nhận tiếp nhận.`,
+          title: gmailNotifTitle,
+          summary: gmailNotifSummary,
           category: 'Lead',
           actionLabel: 'Xem chi tiết',
           actionUrl: `/leads?leadId=${ingested.lead.id}`,
           requiredPermission: 'LEAD_VIEW_OWN',
+        });
+      } else {
+        const managers = await prisma.user.findMany({
+          where: { isActive: true, role: { roleCode: { in: ['SALES_LEAD', 'ADMIN'] } } },
+          select: { id: true },
+          take: 5,
+        });
+        notifyRecipientIds = managers.map((m) => m.id);
+        await Promise.all(
+          notifyRecipientIds.map((uid) =>
+            upsertActionableNotification({
+              userId: uid,
+              title: gmailNotifTitle,
+              summary: gmailNotifSummary,
+              category: 'Lead',
+              actionLabel: 'Xem chi tiết',
+              actionUrl: `/leads?leadId=${ingested.lead.id}`,
+              requiredPermission: 'LEAD_VIEW_OWN',
+            }),
+          ),
+        );
+      }
+      if (notifyRecipientIds.length > 0) {
+        void dispatchExternalNotification({
+          userIds: notifyRecipientIds,
+          title: gmailNotifTitle,
+          summary: gmailNotifSummary,
+          category: 'Lead',
+          actionUrl: `/leads?leadId=${ingested.lead.id}`,
+          eventType: 'lead_auto',
+          occurredAt: emailDate,
         });
       }
 

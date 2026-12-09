@@ -105,12 +105,12 @@ interface GmailSyncModalProps {
 }
 
 const CLASSIFICATION_LABELS: Record<GmailIntakeClassification, { label: string; cls: string }> = {
-  VALID_FORM: { label: 'Form há»£p lá»‡', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  DIRECT_INQUIRY: { label: 'KhÃ¡ch há»i trá»±c tiáº¿p', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
-  NEEDS_REVIEW: { label: 'Cáº§n kiá»ƒm tra', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
-  DUPLICATE: { label: 'ThÆ° trÃ¹ng', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
-  IRRELEVANT: { label: 'KhÃ´ng liÃªn quan', cls: 'bg-slate-50 text-slate-500 border-slate-200' },
-  PROCESSING_ERROR: { label: 'Lá»—i xá»­ lÃ½', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+  VALID_FORM: { label: 'Form hợp lệ', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  DIRECT_INQUIRY: { label: 'Khách hỏi trực tiếp', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
+  NEEDS_REVIEW: { label: 'Cần kiểm tra', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+  DUPLICATE: { label: 'Thư trùng', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
+  IRRELEVANT: { label: 'Không liên quan', cls: 'bg-slate-50 text-slate-500 border-slate-200' },
+  PROCESSING_ERROR: { label: 'Lỗi xử lý', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
 };
 
 export function GmailSyncModal({
@@ -144,7 +144,7 @@ export function GmailSyncModal({
       setMaxMessages(data.config.maxMessages);
       setPollIntervalSec(data.config.pollIntervalSec || 30);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'KhÃ´ng thá»ƒ táº£i cáº¥u hÃ¬nh Gmail.');
+      setErrorMsg(err instanceof Error ? err.message : 'Không thể tải cấu hình Gmail.');
     } finally {
       setLoading(false);
     }
@@ -179,9 +179,9 @@ export function GmailSyncModal({
         window.location.href = res.authUrl;
         return;
       }
-      setErrorMsg(res.message || 'ChÆ°a cáº¥u hÃ¬nh Google Client ID & Client Secret.');
+      setErrorMsg(res.message || 'Chưa cấu hình Google Client ID & Client Secret.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'KhÃ´ng thá»ƒ má»Ÿ trang cáº¥p quyá»n Google.');
+      setErrorMsg(err instanceof Error ? err.message : 'Không thể mở trang cấp quyền Google.');
     } finally {
       setAuthorizing(false);
     }
@@ -210,7 +210,7 @@ export function GmailSyncModal({
         onSynced();
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lá»—i khi quÃ©t Gmail.');
+      setErrorMsg(err instanceof Error ? err.message : 'Lỗi khi quét Gmail.');
     } finally {
       setSyncing(false);
     }
@@ -236,7 +236,7 @@ export function GmailSyncModal({
       });
       setStatus(res);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'KhÃ´ng thá»ƒ lÆ°u cáº¥u hÃ¬nh.');
+      setErrorMsg(err instanceof Error ? err.message : 'Không thể lưu cấu hình.');
     } finally {
       setSaving(false);
     }
@@ -275,17 +275,17 @@ export function GmailSyncModal({
             </div>
             <div>
               <h3 id="gmail-sync-modal-title" className="text-base font-bold text-slate-900">
-                Tiáº¿p nháº­n Lead Tá»± Äá»™ng Tá»« Gmail
+                Tiếp nhận Lead Tự Động Từ Gmail
               </h3>
               <p className="text-xs text-slate-500">
-                Cháº¡y ná»n táº¡i mÃ¡y chá»§ (hoáº¡t Ä‘á»™ng cáº£ khi Ä‘Ã³ng trÃ¬nh duyá»‡t), sÃ ng lá»c form vÃ  chá»‘ng trÃ¹ng láº·p
+                Chạy nền tại máy chủ (hoạt động cả khi đóng trình duyệt), sàng lọc form và chống trùng lặp
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="ÄÃ³ng há»™p thoáº¡i Gmail"
+            aria-label="Đóng hộp thoại Gmail"
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
           >
             <X className="w-5 h-5" />
@@ -296,7 +296,7 @@ export function GmailSyncModal({
           {loading ? (
             <div className="py-8 flex items-center justify-center gap-2 text-sm text-slate-500">
               <Loader2 className="w-4 h-4 motion-safe:animate-spin" />
-              <span>Äang kiá»ƒm tra káº¿t ná»‘i Google / Gmail...</span>
+              <span>Đang kiểm tra kết nối Google / Gmail...</span>
             </div>
           ) : (
             <>
@@ -322,8 +322,8 @@ export function GmailSyncModal({
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-bold text-slate-900">
                         {status?.connected
-                          ? `Há»™p thÆ°: ${status.connectedEmail}`
-                          : 'ChÆ°a káº¿t ná»‘i tÃ i khoáº£n Google / Gmail'}
+                          ? `Hộp thư: ${status.connectedEmail}`
+                          : 'Chưa kết nối tài khoản Google / Gmail'}
                       </span>
                       <span
                         className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
@@ -335,18 +335,18 @@ export function GmailSyncModal({
                         }`}
                       >
                         {serverStatus === 'RUNNING'
-                          ? 'Äang cháº¡y'
+                          ? 'Đang chạy'
                           : serverStatus === 'PAUSED'
-                            ? 'Táº¡m dá»«ng'
-                            : 'CÃ³ lá»—i'}
+                            ? 'Tạm dừng'
+                            : 'Có lỗi'}
                       </span>
                     </div>
                     <div className="text-slate-600">
-                      {status?.serverStatusReason || 'Sáºµn sÃ ng Ä‘á»“ng bá»™ tá»« mÃ¡y chá»§.'}
+                      {status?.serverStatusReason || 'Sẵn sàng đồng bộ từ máy chủ.'}
                     </div>
                     {status?.pushLimitationReason && (
                       <div className="text-[11px] text-slate-500">
-                        <strong>Cháº¿ Ä‘á»™:</strong> {status.pushLimitationReason}
+                        <strong>Chế độ:</strong> {status.pushLimitationReason}
                       </div>
                     )}
                   </div>
@@ -363,10 +363,10 @@ export function GmailSyncModal({
                       <Mail className="w-3.5 h-3.5" />
                       <span>
                         {needsReauth
-                          ? 'Cáº¥p quyá»n Ä‘á»c Gmail'
+                          ? 'Cấp quyền đọc Gmail'
                           : status?.tokenExpired || (status?.connected && needsAuth)
-                            ? 'Káº¿t ná»‘i láº¡i Google'
-                            : 'Káº¿t ná»‘i Google'}
+                            ? 'Kết nối lại Google'
+                            : 'Kết nối Google'}
                       </span>
                     </button>
                   ) : (
@@ -383,12 +383,12 @@ export function GmailSyncModal({
                       {enabled ? (
                         <>
                           <PauseCircle className="w-3.5 h-3.5" />
-                          <span>Táº¡m dá»«ng</span>
+                          <span>Tạm dừng</span>
                         </>
                       ) : (
                         <>
                           <PlayCircle className="w-3.5 h-3.5" />
-                          <span>Báº­t tá»± Ä‘á»™ng</span>
+                          <span>Bật tự động</span>
                         </>
                       )}
                     </button>
@@ -401,7 +401,7 @@ export function GmailSyncModal({
                 <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 text-xs space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-bold text-slate-800">
-                      Káº¿t quáº£ Ä‘á»“ng bá»™ gáº§n nháº¥t
+                      Kết quả đồng bộ gần nhất
                     </span>
                     {status?.config.lastSyncAt && (
                       <span className="text-[11px] text-slate-500">
@@ -453,8 +453,8 @@ export function GmailSyncModal({
               {recentLogs.length > 0 && (
                 <details className="rounded-xl border border-slate-200 bg-white p-3 text-xs">
                   <summary className="cursor-pointer font-semibold text-slate-700 flex items-center justify-between">
-                    <span>Nháº­t kÃ½ sÃ ng lá»c & lÃ½ do xá»­ lÃ½ gáº§n Ä‘Ã¢y ({recentLogs.length} thÆ°)</span>
-                    <span className="text-[11px] text-blue-700">Xem Ä‘á»‘i soÃ¡t â–¾</span>
+                    <span>Nhật ký sàng lọc & lý do xử lý gần đây ({recentLogs.length} thư)</span>
+                    <span className="text-[11px] text-blue-700">Xem đối soát ▾</span>
                   </summary>
                   <div className="mt-2.5 max-h-44 overflow-y-auto divide-y divide-slate-100">
                     {recentLogs.slice(0, 12).map((entry) => {
@@ -478,13 +478,13 @@ export function GmailSyncModal({
               {/* 4. Advanced Technical Settings (U06: Collapsed behind details) */}
               <details className="rounded-xl border border-slate-200 bg-slate-50/40 p-3 text-xs">
                 <summary className="cursor-pointer font-semibold text-slate-700 flex items-center justify-between">
-                  <span>Cáº¥u hÃ¬nh nÃ¢ng cao (Gmail query, batch size, chu ká»³ quÃ©t)</span>
-                  <span className="text-[11px] text-slate-500">Má»Ÿ rá»™ng â–¾</span>
+                  <span>Cấu hình nâng cao (Gmail query, batch size, chu kỳ quét)</span>
+                  <span className="text-[11px] text-slate-500">Mở rộng ▾</span>
                 </summary>
                 <div className="mt-3 space-y-3">
                   <div>
                     <label htmlFor="gmail-query-input" className="block text-xs font-semibold text-slate-700 mb-1">
-                      Bá»™ lá»c tÃ¬m kiáº¿m Gmail (Gmail Query)
+                      Bộ lọc tìm kiếm Gmail (Gmail Query)
                     </label>
                     <input
                       id="gmail-query-input"
@@ -499,7 +499,7 @@ export function GmailSyncModal({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label htmlFor="gmail-batch-select" className="block text-xs font-semibold text-slate-700 mb-1">
-                        KÃ­ch thÆ°á»›c má»—i trang (phÃ¢n trang tá»± Ä‘á»™ng)
+                        Kích thước mỗi trang (phân trang tự động)
                       </label>
                       <select
                         id="gmail-batch-select"
@@ -507,15 +507,15 @@ export function GmailSyncModal({
                         onChange={(e) => setMaxMessages(Number(e.target.value))}
                         className="w-full h-9 px-2.5 rounded-lg border border-slate-300 text-xs text-slate-800 bg-white"
                       >
-                        <option value={20}>20 thÆ° / trang</option>
-                        <option value={40}>40 thÆ° / trang</option>
-                        <option value={50}>50 thÆ° / trang (tá»‘i Ä‘a 250 thÆ°/lÆ°á»£t)</option>
+                        <option value={20}>20 thư / trang</option>
+                        <option value={40}>40 thư / trang</option>
+                        <option value={50}>50 thư / trang (tối đa 250 thư/lượt)</option>
                       </select>
                     </div>
 
                     <div>
                       <label htmlFor="gmail-interval-select" className="block text-xs font-semibold text-slate-700 mb-1">
-                        Chu ká»³ Poller backend
+                        Chu kỳ Poller backend
                       </label>
                       <select
                         id="gmail-interval-select"
@@ -523,9 +523,9 @@ export function GmailSyncModal({
                         onChange={(e) => setPollIntervalSec(Number(e.target.value))}
                         className="w-full h-9 px-2.5 rounded-lg border border-slate-300 text-xs text-slate-800 bg-white"
                       >
-                        <option value={15}>15 giÃ¢y</option>
-                        <option value={30}>30 giÃ¢y (khuyáº¿n nghá»‹)</option>
-                        <option value={60}>60 giÃ¢y</option>
+                        <option value={15}>15 giây</option>
+                        <option value={30}>30 giây (khuyến nghị)</option>
+                        <option value={60}>60 giây</option>
                       </select>
                     </div>
                   </div>
@@ -537,7 +537,7 @@ export function GmailSyncModal({
                       onChange={(e) => setOnlyLeadKeywords(e.target.checked)}
                       className="rounded border-slate-300 text-blue-600"
                     />
-                    <span>SÃ ng lá»c nghiÃªm ngáº·t theo cáº¥u trÃºc form hoáº·c tá»« khÃ³a nhu cáº§u sáº£n pháº©m</span>
+                    <span>Sàng lọc nghiêm ngặt theo cấu trúc form hoặc từ khóa nhu cầu sản phẩm</span>
                   </label>
                 </div>
               </details>
@@ -552,7 +552,7 @@ export function GmailSyncModal({
             disabled={loading || syncing || saving}
             className="h-9 px-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700"
           >
-            {saving ? 'Äang lÆ°u...' : 'LÆ°u cáº¥u hÃ¬nh'}
+            {saving ? 'Đang lưu...' : 'Lưu cấu hình'}
           </button>
 
           <div className="flex items-center gap-2">
@@ -561,7 +561,7 @@ export function GmailSyncModal({
               onClick={onClose}
               className="h-9 px-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700"
             >
-              ÄÃ³ng
+              Đóng
             </button>
             <button
               type="button"
@@ -574,7 +574,7 @@ export function GmailSyncModal({
               ) : (
                 <RefreshCw className="w-4 h-4" />
               )}
-              <span>{syncing ? 'Äang quÃ©t Gmail...' : 'QuÃ©t & Táº¡o Lead ngay'}</span>
+              <span>{syncing ? 'Đang quét Gmail...' : 'Quét & Tạo Lead ngay'}</span>
             </button>
           </div>
         </div>

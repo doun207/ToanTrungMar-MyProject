@@ -31,6 +31,34 @@ export function formatCompactLeadCode(rawCode: string | null | undefined): strin
   return code;
 }
 
+export interface LivePhoneStatus {
+  level: 'warning' | 'ok';
+  message: string | null;
+}
+
+/**
+ * Tự động nhận diện số điện thoại thiếu số hoặc sai đầu 0 theo thời gian thực.
+ */
+export function getLivePhoneStatus(raw: string | null | undefined): LivePhoneStatus | null {
+  const str = String(raw || '');
+  if (!str || str.includes('*')) return null;
+  const digits = str.replace(/\D/g, '');
+  if (digits.length === 0) return null;
+  if (!digits.startsWith('0')) {
+    return {
+      level: 'warning',
+      message: 'Số điện thoại cần bắt đầu bằng số 0.',
+    };
+  }
+  if (digits.length < 10) {
+    return {
+      level: 'warning',
+      message: `Thiếu ${10 - digits.length} số · hiện có ${digits.length}/10 số.`,
+    };
+  }
+  return { level: 'ok', message: null };
+}
+
 export const STATUS_BADGE_STYLES: Record<PipelineStatus, string> = {
   new_lead: 'bg-violet-50 text-violet-700 border-violet-200 font-semibold',
   quoting: 'bg-blue-50 text-blue-700 border-blue-200 font-semibold',

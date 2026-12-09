@@ -9,6 +9,7 @@ import { decryptSecret, encryptSecret } from '../../../../../core/security/vault
 import { refreshKeywordDerivedCacheFromCanonicalMetrics } from '../../../../../modules/03-keywords-ads/service';
 import { requirePermissionSession } from '../../../../../core/permissions';
 import { buildStandardXlsxBuffer } from '../../../../../core/export/xlsx-builder';
+import { formatVietnamDateTime } from '../../../../../core/reporting-dates';
 import {
   getGoogleConnection,
   getValidAccessToken,
@@ -153,11 +154,12 @@ export async function GET(request: Request) {
       {
         name: '01_ChienDich_QuangCao',
         title: `BÁO CÁO HIỆU QUẢ CHIẾN DỊCH QUẢNG CÁO & ĐỐI CHIẾU LEAD CRM — TOÀN TRUNG`,
+        subtitle: 'Đối chiếu chi phí nền tảng (Google/Facebook Ads) với Lead thực tế L2/L3 (công thức động)',
+        tabColor: '1B365D',
         metadata: [
-          { label: 'Đơn vị', value: 'CÔNG TY TNHH ĐIỆN TỬ VIỄN THÔNG TOÀN TRUNG' },
-          { label: 'Thời gian xuất file', value: new Date().toLocaleString('vi-VN') },
+          { label: 'Đơn vị', value: 'CÔNG TY TNHH ĐT VT TOÀN TRUNG' },
+          { label: 'Thời gian xuất', value: formatVietnamDateTime(new Date().toISOString()) },
           { label: 'Người xuất', value: `${auth.user.fullName} (${auth.user.roleName})` },
-          { label: 'Múi giờ', value: 'Asia/Ho_Chi_Minh (GMT+7)' },
         ],
         kpiSummary: [
           { label: 'Tổng Chi Phí Ads (VNĐ)', value: totalSpend.toLocaleString('vi-VN') },
@@ -241,9 +243,11 @@ export async function GET(request: Request) {
       {
         name: '02_TuKhoa_SEO_Ads',
         title: `DANH SÁCH TỪ KHÓA SEO & QUẢNG CÁO TÌM KIẾM — TOÀN TRUNG`,
+        subtitle: 'Tổng hợp lưu lượng tìm kiếm, thứ hạng trung bình GSC và xu hướng từ khóa mục tiêu',
+        tabColor: '2563EB',
         metadata: [
-          { label: 'Tổng số từ khóa theo dõi', value: String(keywords.length) },
-          { label: 'Thời gian kết xuất', value: new Date().toLocaleString('vi-VN') },
+          { label: 'Tổng từ khóa', value: String(keywords.length) },
+          { label: 'Thời gian xuất', value: formatVietnamDateTime(new Date().toISOString()) },
         ],
         columns: [
           { header: 'STT', key: 'stt', width: 8, type: 'number' },
@@ -287,6 +291,8 @@ export async function GET(request: Request) {
             {
               name: '03_BaiViet_SEO',
               title: 'DANH SÁCH BÀI VIẾT CHUẨN SEO & TRẠNG THÁI XUẤT BẢN WEBSITE VỆ TINH',
+              subtitle: 'Theo dõi kiểm duyệt tối ưu SEO và tiến độ xuất bản lên hệ thống website vệ tinh',
+              tabColor: '0F766E',
               metadata: [
                 { label: 'Tổng số bài viết SEO', value: String(articles.length) },
               ],
@@ -315,7 +321,7 @@ export async function GET(request: Request) {
                         : 'Đã duyệt & hẹn giờ đăng'
                       : 'Bản nháp',
                 author: a.createdBy?.fullName || 'Chuyên viên Marketing',
-                createdAt: a.createdAt.toISOString().slice(0, 16).replace('T', ' '),
+                createdAt: formatVietnamDateTime(a.createdAt),
               })),
             },
           ]),

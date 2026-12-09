@@ -1,4 +1,5 @@
 import type {
+  M04LedPitchStatDto,
   M04PeriodBreakdownDto,
   M04ProductCatalogRowDto,
   M04ProductCategoryGroup,
@@ -950,6 +951,7 @@ export interface M04ResultsReportDto {
       requestedDimensions?: string[];
     }>;
     byProductCatalog?: M04ProductCatalogRowDto[];
+    ledPitchBreakdown?: M04LedPitchStatDto[];
     productCategorySummaries?: M04ProductCategorySummaryDto[];
     unclassifiedProductHints?: M04UnclassifiedProductHintDto[];
     monthlySummaryMatrix?: M04MonthlySummaryMatrixDto;

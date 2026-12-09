@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import {
   hasBaPermission,
+  hasUserPermission,
   type BaPermissionKey,
   type SessionUserDto,
 } from '@toantrung/contracts';
@@ -95,12 +96,12 @@ export async function requirePermissionSession(
   const auth = await requireAuthenticatedSession(req, options);
   if (!auth.ok) return auth;
 
-  if (!hasBaPermission(auth.user.roleCode, permission)) {
+  if (!hasUserPermission(auth.user, permission)) {
     return {
       ok: false as const,
       response: jsonError(
         'FORBIDDEN_PERMISSION',
-        `Vai trò ${auth.user.roleName} không có quyền thực hiện thao tác này.`,
+        `Tài khoản ${auth.user.fullName} (${auth.user.roleName}) không có quyền thực hiện thao tác này.`,
         403,
       ),
     };

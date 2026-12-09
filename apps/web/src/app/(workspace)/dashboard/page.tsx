@@ -5,7 +5,7 @@ import Link from 'next/link';
 import {
   UI_VOCABULARY,
   formatSafePeriodComparison,
-  hasBaPermission,
+  hasUserPermission,
   type DashboardDatePreset,
   type ReportsDashboardDto,
 } from '@toantrung/contracts';
@@ -17,16 +17,17 @@ import {
   ArrowUpRight,
   BarChart3,
   BellRing,
-  CalendarClock,
   CheckCircle2,
   Clock,
   FolderOpen,
   Globe,
   Megaphone,
+  Moon,
   Plus,
   RefreshCw,
   Send,
   Sparkles,
+  Sun,
   TrendingUp,
   UserCheck,
   Users,
@@ -46,6 +47,7 @@ import {
   KpiAuditLineageDrawer,
   type LineageMetricType,
 } from '@/core/components/common/KpiAuditLineageDrawer';
+import { type ShiftBriefingDto } from '@/components/notifications/ShiftCatchUpModal';
 
 import { DashboardWebsitesAndActivitySection } from './DashboardWebsitesAndActivitySection';
 import {
@@ -82,11 +84,15 @@ export default function DashboardPage() {
   const [personalLoading, setPersonalLoading] = useState<boolean>(
     () => !peekApiCacheEntry<PersonalDashboardPayload>('/api/v1/dashboard/personal'),
   );
+  const [shiftBriefing, setShiftBriefing] = useState<ShiftBriefingDto | null>(() => {
+    const cached = peekApiCacheEntry<ShiftBriefingDto>('/api/v1/notifications/shift-briefing');
+    return cached ? cached.data : null;
+  });
   const [handoverTab, setHandoverTab] = useState<'incoming' | 'outgoing'>('incoming');
   const [handoverFeedback, setHandoverFeedback] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<number | null>(null);
   const [nudgingId, setNudgingId] = useState<number | null>(null);
-  const [rightCardTab, setRightCardTab] = useState<'lead_overview' | 'lead_attention'>(
+  const [rightCardTab, setRightCardTab] = useState<'lead_overview' | 'team_activity'>(
     'lead_overview',
   );
   const [hoveredDayIdx, setHoveredDayIdx] = useState<number | null>(null);
@@ -123,6 +129,17 @@ export default function DashboardPage() {
       // keep existing personal view
     } finally {
       setPersonalLoading(false);
+    }
+  }, []);
+
+  const fetchShiftBriefing = useCallback(async (opts?: { skipCache?: boolean }) => {
+    try {
+      const res = await apiRequest<ShiftBriefingDto>('/api/v1/notifications/shift-briefing', {
+        skipCache: Boolean(opts?.skipCache),
+      });
+      setShiftBriefing(res);
+    } catch {
+      // silent fail so dashboard rendering never blocks
     }
   }, []);
 
@@ -177,6 +194,10 @@ export default function DashboardPage() {
     if (!cachedPersonal || !cachedPersonal.isFresh) {
       void fetchPersonal({ skipCache: Boolean(cachedPersonal) });
     }
+    const cachedShift = peekApiCacheEntry<ShiftBriefingDto>('/api/v1/notifications/shift-briefing');
+    if (!cachedShift || !cachedShift.isFresh) {
+      void fetchShiftBriefing({ skipCache: Boolean(cachedShift) });
+    }
 
     let syncDebounceTimer: number | null = null;
     const unsubscribe = subscribeDataSync(
@@ -192,6 +213,7 @@ export default function DashboardPage() {
             void fetchDashboard({ silent: true });
             if (needsPersonal) {
               void fetchPersonal({ skipCache: true });
+              void fetchShiftBriefing({ skipCache: true });
             }
           },
           needsPersonal ? 120 : 900,
@@ -204,7 +226,7 @@ export default function DashboardPage() {
       if (syncDebounceTimer !== null) window.clearTimeout(syncDebounceTimer);
       unsubscribe();
     };
-  }, [hydrated, user, apiPath, scope.preset, scope.from, scope.to, fetchDashboard, fetchPersonal]);
+  }, [hydrated, user, apiPath, scope.preset, scope.from, scope.to, fetchDashboard, fetchPersonal, fetchShiftBriefing]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -411,17 +433,17 @@ export default function DashboardPage() {
 
   const dq = report?.dataQualitySummary;
   const pulseGradId = useId();
-  const canViewLeads = user ? hasBaPermission(user.roleCode, 'LEAD_VIEW_OWN') : false;
-  const canCreateLead = user ? hasBaPermission(user.roleCode, 'LEAD_CREATE') : false;
+  const canViewLeads = user ? hasUserPermission(user, 'LEAD_VIEW_OWN') : false;
+  const canCreateLead = user ? hasUserPermission(user, 'LEAD_CREATE') : false;
   const canViewSeo = user
-    ? hasBaPermission(user.roleCode, 'AI_MARKETING_SEO') ||
-      hasBaPermission(user.roleCode, 'TRACKING_ADS_OPTIMIZE')
+    ? hasUserPermission(user, 'AI_MARKETING_SEO') ||
+      hasUserPermission(user, 'TRACKING_ADS_OPTIMIZE')
     : false;
   const canViewTracking = user
-    ? hasBaPermission(user.roleCode, 'TRACKING_ADS_OPTIMIZE') || user.roleCode === 'BOD'
+    ? hasUserPermission(user, 'TRACKING_ADS_OPTIMIZE') || user.roleCode === 'BOD'
     : false;
-  const canViewDesign = user ? hasBaPermission(user.roleCode, 'AI_DESIGN') : false;
-  const canViewSettings = user ? hasBaPermission(user.roleCode, 'SYSTEM_USER_ADMIN') : false;
+  const canViewDesign = user ? hasUserPermission(user, 'AI_DESIGN') : false;
+  const canViewSettings = user ? hasUserPermission(user, 'SYSTEM_USER_ADMIN') : false;
 
   const greetingLabel = useMemo(() => {
     const h = getVnHour();
@@ -482,7 +504,7 @@ export default function DashboardPage() {
               className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-xl bg-[#0F275C] hover:bg-[#1E3A8A] text-white text-xs font-semibold shadow-xs transition"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Tạo Lead</span>
+              <span>{UI_VOCABULARY.actions.createLead}</span>
             </Link>
           )}
           {canViewDesign && (
@@ -506,6 +528,7 @@ export default function DashboardPage() {
             onClick={() => {
               void fetchDashboard({ manual: true });
               void fetchPersonal({ skipCache: true });
+              void fetchShiftBriefing({ skipCache: true });
             }}
             disabled={isRefreshing}
             aria-label="Làm mới dữ liệu"
@@ -550,6 +573,125 @@ export default function DashboardPage() {
             ×
           </button>
         </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* VIỆC ĐẦU CA & THÔNG BÁO NGOÀI GIỜ (Chuyển từ thanh topbar xuống)      */}
+      {/* ===================================================================== */}
+      {shiftBriefing && (
+        <section
+          aria-label="Việc đầu ca và thông báo ngoài giờ"
+          className={`rounded-2xl border px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-wrap items-center justify-between gap-3 ${
+            shiftBriefing.totalPendingCount > 0
+              ? 'bg-gradient-to-r from-amber-50/85 via-white to-indigo-50/40 border-amber-200/90'
+              : 'bg-white border-slate-200/80'
+          }`}
+        >
+          <div className="flex flex-wrap items-center gap-3 min-w-0">
+            <span
+              className={`w-9 h-9 rounded-xl grid place-items-center shrink-0 ${
+                shiftBriefing.isWithinBusinessHours
+                  ? 'bg-amber-100 text-amber-700'
+                  : 'bg-indigo-100 text-indigo-700'
+              }`}
+            >
+              {shiftBriefing.isWithinBusinessHours ? (
+                <Sun className="w-[18px] h-[18px]" />
+              ) : (
+                <Moon className="w-[18px] h-[18px]" />
+              )}
+            </span>
+
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-bold text-slate-900">Việc đầu ca</h2>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
+                    shiftBriefing.totalPendingCount > 0
+                      ? 'bg-amber-500/15 text-amber-900 ring-1 ring-amber-400/40'
+                      : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                  }`}
+                >
+                  {shiftBriefing.totalPendingCount > 0
+                    ? `${shiftBriefing.totalPendingCount} mục chờ xử lý`
+                    : 'Đã xử lý hết'}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                    shiftBriefing.isWithinBusinessHours
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : 'bg-indigo-50 text-indigo-700'
+                  }`}
+                >
+                  <Clock className="w-3 h-3" />
+                  <span>
+                    {shiftBriefing.isWithinBusinessHours
+                      ? 'Trong giờ hành chính'
+                      : 'Ngoài giờ hành chính'}
+                  </span>
+                </span>
+                <span className="text-[11px] text-slate-500 hidden md:inline">
+                  {shiftBriefing.scheduleSummary}
+                </span>
+              </div>
+
+              {shiftBriefing.totalPendingCount > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  {shiftBriefing.offHoursCount > 0 && (
+                    <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white font-bold tabular-nums">
+                      {shiftBriefing.offHoursCount} ngoài giờ
+                    </span>
+                  )}
+                  {shiftBriefing.pendingHandovers.length > 0 && (
+                    <span className="px-2 py-0.5 rounded-md bg-amber-100/90 text-amber-900 font-semibold tabular-nums">
+                      {shiftBriefing.pendingHandovers.length} bàn giao chờ nhận
+                    </span>
+                  )}
+                  {shiftBriefing.unreceivedLeads.length > 0 && (
+                    <span className="px-2 py-0.5 rounded-md bg-blue-100/80 text-[#1E3A8A] font-semibold tabular-nums">
+                      {shiftBriefing.unreceivedLeads.length} Lead mới chưa nhận
+                    </span>
+                  )}
+                  {shiftBriefing.unreadNotifications.length > 0 && (
+                    <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold tabular-nums">
+                      {shiftBriefing.unreadNotifications.length} thông báo chưa đọc
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(new CustomEvent('tt-open-shift-briefing'));
+                }
+              }}
+              className={`h-8 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition ${
+                shiftBriefing.totalPendingCount > 0
+                  ? 'bg-[#0F275C] hover:bg-[#1E3A8A] text-white shadow-xs'
+                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+              }`}
+            >
+              <BellRing className="w-3.5 h-3.5" />
+              <span>
+                {shiftBriefing.totalPendingCount > 0
+                  ? 'Mở bảng Việc đầu ca'
+                  : 'Xem bảng đầu ca'}
+              </span>
+            </button>
+            <Link
+              href="/notifications"
+              className="h-8 px-3 rounded-xl bg-white border border-slate-200/90 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition"
+            >
+              <span>Thông báo</span>
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+            </Link>
+          </div>
+        </section>
       )}
 
       {/* ===================================================================== */}
@@ -992,40 +1134,50 @@ export default function DashboardPage() {
             </div>
 
             <div className="divide-y divide-slate-100">
-              {/* Mục 1: Lịch hẹn gọi lại */}
-              <Link
-                href={
-                  personal?.todayCallbacks?.[0]
-                    ? `/leads?highlight=${personal.todayCallbacks[0].leadId}`
-                    : '/leads'
-                }
-                className="group px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 grid place-items-center shrink-0">
-                    <CalendarClock className="w-4 h-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-900 group-hover:text-[#1E3A8A]">
-                      Lịch hẹn gọi lại hôm nay
-                    </p>
-                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                      {personal?.todayCallbacks?.[0]
-                        ? `${personal.todayCallbacks[0].customerLabel} · ${personal.todayCallbacks[0].scheduledDate}`
-                        : 'Chưa có lịch hẹn đến hạn hôm nay'}
-                    </p>
-                  </div>
-                </div>
-                <span
-                  className={`px-2.5 py-1 rounded-full text-xs font-extrabold tabular-nums shrink-0 ${
-                    (personal?.todayCallbacks?.length ?? 0) > 0
-                      ? 'bg-amber-100 text-amber-900'
-                      : 'bg-slate-100 text-slate-500'
-                  }`}
-                >
-                  {personal?.todayCallbacks?.length ?? 0}
-                </span>
-              </Link>
+              {/* Mục 1: Khách chưa xác nhận tiếp nhận */}
+              {(() => {
+                const unreceivedCount =
+                  report?.overview?.unreceivedLeadsCount ??
+                  personal?.todayStats?.pendingIncomingCount ??
+                  0;
+                return (
+                  <Link
+                    href={canViewLeads ? `/leads?unreceived=1&${scopeQueryForLinks}` : '/reports'}
+                    className="group px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`w-9 h-9 rounded-xl grid place-items-center shrink-0 ${
+                          unreceivedCount > 0
+                            ? 'bg-amber-50 text-amber-700'
+                            : 'bg-slate-100 text-slate-500'
+                        }`}
+                      >
+                        <UserCheck className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900 group-hover:text-[#1E3A8A]">
+                          Khách chưa xác nhận tiếp nhận
+                        </p>
+                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                          {unreceivedCount > 0
+                            ? `${unreceivedCount} hồ sơ cần Sales bấm tiếp nhận để không trễ phản hồi`
+                            : 'Tất cả khách hàng đã được xác nhận tiếp nhận'}
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-xs font-extrabold tabular-nums shrink-0 ${
+                        unreceivedCount > 0
+                          ? 'bg-amber-100 text-amber-900'
+                          : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      {unreceivedCount}
+                    </span>
+                  </Link>
+                );
+              })()}
 
               {/* Mục 2: Báo giá quá 7 ngày */}
               <Link
@@ -1134,13 +1286,14 @@ export default function DashboardPage() {
         websiteRows={websiteRows}
         scopeQueryForLinks={scopeQueryForLinks}
         canViewLeads={canViewLeads}
+        canViewDesign={canViewDesign}
         rightCardTab={rightCardTab}
         onChangeRightCardTab={setRightCardTab}
         funnelStages={funnelStages}
         productInsights={report?.productInsights || []}
         overview={report?.overview ?? null}
-        dataQualitySummary={report?.dataQualitySummary ?? null}
-        unansweredQuotes={report?.unansweredQuotes || []}
+        recentActivities={personal?.recentActivities || []}
+        recentDesigns={personal?.myDesignItems || []}
       />
 
       {/* ===================================================================== */}

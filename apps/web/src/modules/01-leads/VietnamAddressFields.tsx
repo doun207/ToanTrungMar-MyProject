@@ -80,7 +80,7 @@ export function VietnamAddressFields({
           className="text-[13px] font-medium text-slate-700 mb-1.5 flex items-center gap-1"
         >
           <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <span>Địa chỉ chi tiết (Số nhà, đường, KCN)</span>
+          <span>Địa chỉ chi tiết</span>
         </label>
         <input
           id={`${idPrefix}-address`}
@@ -161,7 +161,7 @@ export function VietnamAddressFields({
           htmlFor={`${idPrefix}-district`}
           className="block text-[13px] font-medium text-slate-700 mb-1.5 whitespace-nowrap"
         >
-          Quận / Huyện <span className="text-slate-400 font-normal">(tùy chọn, có thể bỏ trống)</span>
+          Quận / Huyện
         </label>
         <div className="relative">
           <input
@@ -183,7 +183,7 @@ export function VietnamAddressFields({
               onDistrictChange(val);
               setOpenDropdown('district');
             }}
-            placeholder="Gõ Quận / Huyện / TP (nếu cần)..."
+            placeholder="Gõ Quận / Huyện / TP..."
             className={inputClass}
           />
           <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -217,7 +217,7 @@ export function VietnamAddressFields({
           htmlFor={`${idPrefix}-province`}
           className="block text-[13px] font-medium text-slate-700 mb-1.5 whitespace-nowrap"
         >
-          Tỉnh / Thành phố <span className="text-slate-400 font-normal">(cũ &amp; mới)</span>
+          Tỉnh / Thành phố
         </label>
         <div className="relative">
           <input

@@ -4,6 +4,7 @@ import { bumpDomainRevisions } from '../../../../../core/cache/server-data-cache
 import { jsonError, jsonSuccess, enforceMutationRateLimit } from '../../../../../core/http';
 import { requirePermissionSession } from '../../../../../core/permissions';
 import { buildStandardXlsxBuffer } from '../../../../../core/export/xlsx-builder';
+import { formatVietnamDateTime } from '../../../../../core/reporting-dates';
 import {
   createManualLead,
   exportAllLeadsForUser,
@@ -273,20 +274,39 @@ export interface ParsedExcelLeadRow {
 function mapGridToLeadRows(grid: string[][]): ParsedExcelLeadRow[] {
   if (grid.length === 0) return [];
 
-  // Tìm dòng Header thực sự (bỏ qua các dòng tiêu đề / metadata ở đầu file Excel)
+  // Tìm dòng Header thực sự (bỏ qua các dòng tiêu đề / subtitle / hướng dẫn metadata ở đầu file Excel)
   let headerRowIdx = 0;
-  for (let i = 0; i < Math.min(grid.length, 15); i++) {
-    const joined = grid[i].join(' | ').toLowerCase();
-    if (
+  let fallbackSingleColIdx = -1;
+  const maxHeaderScan = Math.min(grid.length, 20);
+  for (let i = 0; i < maxHeaderScan; i++) {
+    const rowCells = grid[i];
+    const nonEmptyCount = rowCells.filter((c) => (c || '').trim().length > 0).length;
+    const joined = rowCells.join(' | ').toLowerCase();
+    const isBannerOrInstruction =
+      joined.includes('hướng dẫn:') ||
+      joined.includes('file mẫu') ||
+      joined.includes('mẫu chuẩn') ||
+      joined.includes('danh sách khách hàng & pipeline');
+    if (isBannerOrInstruction) continue;
+
+    const hasHeaderKeyword =
       joined.includes('điện thoại') ||
       joined.includes('sđt') ||
       joined.includes('sdt') ||
       joined.includes('phone') ||
-      (joined.includes('khách hàng') && joined.includes('nguồn'))
-    ) {
+      (joined.includes('khách hàng') && joined.includes('nguồn'));
+    if (!hasHeaderKeyword) continue;
+
+    if (nonEmptyCount >= 2) {
       headerRowIdx = i;
       break;
     }
+    if (fallbackSingleColIdx === -1) {
+      fallbackSingleColIdx = i;
+    }
+  }
+  if (headerRowIdx === 0 && fallbackSingleColIdx > 0) {
+    headerRowIdx = fallbackSingleColIdx;
   }
 
   const headers = grid[headerRowIdx].map((h) => h.toLowerCase().trim());
@@ -376,11 +396,13 @@ export async function GET(request: Request) {
         {
           name: 'Mau_Nhap_Lead',
           title: 'FILE MẪU NHẬP DANH SÁCH LEAD TOÀN TRUNG (.XLSX)',
+          subtitle: 'Mẫu chuẩn nhập dữ liệu khách hàng vào Toàn Trung CRM · Tự động phát hiện trùng lặp SĐT',
+          tabColor: '0F766E',
           metadata: [
             {
               label: 'Hướng dẫn',
               value:
-                'Điền danh sách khách hàng từ dòng thứ 6 trở đi. Cột Số Điện Thoại là bắt buộc. Khi tải lên hệ thống sẽ tự động kiểm tra trùng lặp và phân loại ngay.',
+                'Điền danh sách khách hàng ngay bên dưới dòng tiêu đề (có thể xóa 5 dòng ví dụ mẫu). Cột Số Điện Thoại (*) là bắt buộc; hệ thống tự động nhận diện dòng tiêu đề khi tải lên.',
             },
           ],
           columns: [
@@ -584,23 +606,22 @@ export async function GET(request: Request) {
     };
 
     const exportColumns = [
-      { header: 'STT', key: 'stt', width: 8, type: 'number' as const },
-      { header: 'Mã Lead', key: 'leadCode', width: 18, type: 'string' as const },
-      { header: 'Số Điện Thoại', key: 'phone', width: 16, type: 'string' as const },
+      { header: 'STT', key: 'stt', width: 7, type: 'number' as const, align: 'center' as const },
+      { header: 'Mã Lead', key: 'leadCode', width: 18, type: 'string' as const, align: 'center' as const },
+      { header: 'Ngày Nhận', key: 'createdAt', width: 17, type: 'date' as const },
+      { header: 'Số Điện Thoại', key: 'phone', width: 15, type: 'string' as const, align: 'center' as const },
       { header: 'Người Liên Hệ', key: 'contactName', width: 20, type: 'string' as const },
-      { header: 'Tên Khách Hàng / Công Ty', key: 'customerName', width: 30, type: 'string' as const },
-      { header: 'Tên Dự Án', key: 'projectName', width: 28, type: 'string' as const },
+      { header: 'Khách Hàng / Công Ty', key: 'customerName', width: 28, type: 'string' as const },
+      { header: 'Tên Dự Án', key: 'projectName', width: 26, type: 'string' as const },
+      { header: 'Sản Phẩm Quan Tâm', key: 'products', width: 26, type: 'string' as const },
+      { header: 'Phân Loại SP', key: 'productTags', width: 15, type: 'string' as const, align: 'center' as const },
       { header: 'Nguồn Dự Án', key: 'source', width: 20, type: 'string' as const },
-      { header: 'Người Liên Hệ & SĐT', key: 'contactAndPhone', width: 26, type: 'string' as const },
-      { header: 'Ngày', key: 'createdAt', width: 18, type: 'string' as const },
-      { header: 'Khu Vực', key: 'region', width: 22, type: 'string' as const },
+      { header: 'Khu Vực', key: 'region', width: 20, type: 'string' as const },
       { header: 'Địa Chỉ Lắp Đặt', key: 'address', width: 28, type: 'string' as const },
-      { header: 'Sản Phẩm', key: 'products', width: 28, type: 'string' as const },
-      { header: 'Tag Phân Loại (Indoor/Outdoor/BĐT)', key: 'productTags', width: 24, type: 'string' as const },
-      { header: 'Trạng Thái', key: 'status', width: 20, type: 'string' as const },
-      { header: 'Phân Loại Trùng / Quay Lại', key: 'duplicateBadge', width: 28, type: 'string' as const },
-      { header: 'Ghi chú / Nguyên nhân', key: 'noteOrReason', width: 32, type: 'string' as const },
-      { header: 'Sales Phụ Trách', key: 'salesName', width: 22, type: 'string' as const },
+      { header: 'Trạng Thái', key: 'status', width: 20, type: 'string' as const, align: 'center' as const },
+      { header: 'Kiểm Tra Trùng', key: 'duplicateBadge', width: 24, type: 'string' as const, align: 'center' as const },
+      { header: 'Sales Phụ Trách', key: 'salesName', width: 20, type: 'string' as const },
+      { header: 'Ghi Chú / Nguyên Nhân', key: 'noteOrReason', width: 32, type: 'string' as const },
     ];
 
     const exportRows = leads.map((l, idx) => {
@@ -618,34 +639,32 @@ export async function GET(request: Request) {
       return {
         stt: idx + 1,
         leadCode: l.leadCode,
+        createdAt: formatVietnamDateTime(l.createdAt),
         phone: l.phone,
         contactName: isAnonymized ? 'Ẩn danh' : l.contactName || 'Khách liên hệ',
         customerName: isAnonymized
           ? 'Khách hàng ẩn danh (UC01)'
           : l.companyName || l.contactName || 'Chưa cập nhật',
         projectName: l.projectName || '—',
+        products: l.products.map((p) => p.productName).join(', ') || 'Chưa phân loại',
+        productTags: tags || 'Indoor',
         source:
           l.sourceWebsite ||
           l.tracking?.marketingSource ||
           l.selfReportedSource ||
           'Chưa xác định',
-        contactAndPhone: isAnonymized
-          ? l.phone
-          : `${l.contactName || 'Khách hàng'} - ${l.phone}`,
-        createdAt: l.createdAt.slice(0, 16).replace('T', ' '),
         region:
           l.areaType === 'hcm'
             ? `TP.HCM - ${l.hcmDistrict || ''}`
             : l.province || 'Chưa xác định',
         address: isAnonymized ? 'Ẩn địa chỉ' : l.installationAddress || '—',
-        products: l.products.map((p) => p.productName).join(', ') || 'Chưa phân loại',
-        productTags: tags || 'Indoor',
         status:
           l.spamStatus !== 'NONE'
             ? `Spam (${l.spamReason || ''})`
             : (PIPELINE_STATUS_LABELS as Record<string, string>)[l.pipelineStatus] ||
               l.pipelineStatus,
         duplicateBadge: classifyDuplicateForExport(l),
+        salesName: l.assignedSalesName || 'Chưa phân bổ',
         noteOrReason: (() => {
           const rawNote = isAnonymized
             ? l.lostReason || (l.spamStatus !== 'NONE' ? 'Đã loại trừ spam' : '—')
@@ -659,9 +678,67 @@ export async function GET(request: Request) {
             ? '[Nội dung có số tiền đã được ẩn theo quy định không công khai giá]'
             : rawNote;
         })(),
-        salesName: l.assignedSalesName || 'Chưa phân bổ',
       };
     });
+
+    const salesSummaryMap = new Map<
+      string,
+      {
+        salesName: string;
+        totalLeads: number;
+        validLeads: number;
+        newLeads: number;
+        quotingLeads: number;
+        quoteSentLeads: number;
+        wonLeads: number;
+        lostLeads: number;
+      }
+    >();
+    for (const l of leads) {
+      const sName = l.assignedSalesName || 'Chưa phân bổ';
+      const entry = salesSummaryMap.get(sName) || {
+        salesName: sName,
+        totalLeads: 0,
+        validLeads: 0,
+        newLeads: 0,
+        quotingLeads: 0,
+        quoteSentLeads: 0,
+        wonLeads: 0,
+        lostLeads: 0,
+      };
+      entry.totalLeads += 1;
+      if (l.spamStatus === 'NONE') {
+        entry.validLeads += 1;
+        if (l.pipelineStatus === 'new_lead') entry.newLeads += 1;
+        else if (l.pipelineStatus === 'quoting') entry.quotingLeads += 1;
+        else if (l.pipelineStatus === 'quote_sent') entry.quoteSentLeads += 1;
+        else if (l.pipelineStatus === 'won') entry.wonLeads += 1;
+        else if (l.pipelineStatus === 'lost') entry.lostLeads += 1;
+      }
+      salesSummaryMap.set(sName, entry);
+    }
+    const salesSummaryRows = Array.from(salesSummaryMap.values())
+      .sort((a, b) => b.totalLeads - a.totalLeads)
+      .map((s, idx) => ({
+        stt: idx + 1,
+        salesName: s.salesName,
+        totalLeads: s.totalLeads,
+        validLeads: s.validLeads,
+        newLeads: s.newLeads,
+        quotingLeads: s.quotingLeads,
+        quoteSentLeads: s.quoteSentLeads,
+        wonLeads: s.wonLeads,
+        lostLeads: s.lostLeads,
+        winRate: s.validLeads > 0 ? Number((s.wonLeads / s.validLeads).toFixed(4)) : 0,
+      }));
+    const newOnlyCount = leads.filter(
+      (l) => l.spamStatus === 'NONE' && l.pipelineStatus === 'new_lead',
+    ).length;
+    const quotingOnlyCount = leads.filter(
+      (l) => l.spamStatus === 'NONE' && l.pipelineStatus === 'quoting',
+    ).length;
+    const winRatePercentStr =
+      validLeadsCount > 0 ? ((wonCount / validLeadsCount) * 100).toFixed(1) : '0.0';
 
     if (formatParam === 'csv' || formatParam === 'gsheet' || formatParam === 'sheet') {
       const sanitizeCsvCell = (raw: string | number): string => {
@@ -710,47 +787,95 @@ export async function GET(request: Request) {
 
     const buffer = buildStandardXlsxBuffer([
       {
-        name: '01_Lead_Pipeline',
-        title: `DANH SÁCH LEAD & PIPELINE TOÀN TRUNG — ${auth.user.fullName} (${auth.user.roleName})`,
+        name: '01_DanhSach_KhachHang',
+        title: `DANH SÁCH KHÁCH HÀNG & PIPELINE TOÀN TRUNG — ${auth.user.fullName} (${auth.user.roleName})`,
+        subtitle: `Báo cáo quản trị hồ sơ Lead · Dữ liệu đồng bộ theo phạm vi phân quyền (${leads.length} bản ghi)`,
+        tabColor: '1B365D',
         metadata: [
-          { label: 'Thời gian xuất file', value: new Date().toLocaleString('vi-VN') },
-          { label: 'Tổng số bản ghi', value: String(leads.length) },
+          { label: 'Thời gian xuất', value: formatVietnamDateTime(new Date().toISOString()) },
+          { label: 'Tổng bản ghi', value: `${leads.length} hồ sơ (${validLeadsCount} hợp lệ)` },
           {
-            label: 'Quyền xem',
-            value: isAnonymized ? 'Ẩn danh PII (UC01 / Q03)' : 'Xem theo phạm vi phân quyền',
+            label: 'Chế độ hiển thị',
+            value: isAnonymized ? 'Ẩn danh PII (UC01 / Q03)' : 'Đầy đủ theo phân quyền',
           },
         ],
         kpiSummary: [
-          { label: 'Tổng Lead (L1/L2)', value: leads.length },
-          { label: 'Đang làm việc', value: workingCount },
+          { label: 'Tổng Lead (L1/L2)', value: `${leads.length} / ${validLeadsCount}` },
+          { label: 'Đang xử lý', value: workingCount },
           { label: 'Đã gửi báo giá', value: quoteSentCount },
           { label: 'Chốt thành công', value: wonCount },
-          { label: 'Thất bại', value: lostCount },
+          { label: 'Tỷ lệ chốt', value: `${winRatePercentStr}%` },
         ],
         columns: exportColumns,
         rows: exportRows,
         summaryRow: {
           stt: '',
           leadCode: 'TỔNG CỘNG',
-          phone: '—',
-          contactName: '—',
-          customerName: `${leads.length} hồ sơ Lead`,
-          projectName: '—',
-          source: '—',
-          contactAndPhone: isAnonymized ? 'Đã ẩn danh PII' : 'Đầy đủ theo phân quyền',
-          createdAt: dateStamp,
-          region: 'Toàn quốc',
-          address: '—',
-          products: `Đang xử lý: ${workingCount} | Đã báo giá: ${quoteSentCount}`,
-          productTags: '—',
-          status: `Won: ${wonCount} | Lost: ${lostCount}`,
-          duplicateBadge: '—',
-          noteOrReason: `Win rate: ${validLeadsCount > 0 ? ((wonCount / validLeadsCount) * 100).toFixed(1) : '0.0'}%`,
-          salesName: '—',
+          createdAt: '',
+          phone: '',
+          contactName: '',
+          customerName: `${leads.length} hồ sơ (${validLeadsCount} hợp lệ)`,
+          projectName: '',
+          products: `Đang xử lý: ${workingCount} · Báo giá: ${quoteSentCount}`,
+          productTags: '',
+          source: '',
+          region: '',
+          address: '',
+          status: `Chốt: ${wonCount} · Thất bại: ${lostCount}`,
+          duplicateBadge: '',
+          salesName: '',
+          noteOrReason: `Tỷ lệ chốt: ${winRatePercentStr}%`,
         },
         footerNotes: [
           'Ghi chú phân quyền: Vai trò Marketing/Content/Designer tự động nhận bản xuất ẩn danh SĐT và thông tin cá nhân khách hàng (UC01/Q03).',
           'Định nghĩa tỷ lệ chốt: Win rate tính từ Tổng số Lead chốt thành công (Won) chia cho Tổng số Lead hợp lệ trong phạm vi lọc.',
+        ],
+      },
+      {
+        name: '02_TongHop_TheoSales',
+        title: `TỔNG HỢP HIỆU SUẤT XỬ LÝ LEAD THEO NHÂN SỰ SALES`,
+        subtitle: `Phân tích khối lượng & chuyển đổi từ ${leads.length} hồ sơ trong phạm vi đang lọc`,
+        tabColor: '0F766E',
+        metadata: [
+          { label: 'Thời gian xuất', value: formatVietnamDateTime(new Date().toISOString()) },
+          { label: 'Nhân sự ghi nhận', value: `${salesSummaryRows.length} nhân sự` },
+        ],
+        columns: [
+          { header: 'STT', key: 'stt', width: 7, type: 'number' as const, align: 'center' as const },
+          { header: 'Nhân Sự Phụ Trách', key: 'salesName', width: 26, type: 'string' as const },
+          { header: 'Tổng Tiếp Nhận', key: 'totalLeads', width: 16, type: 'number' as const, summaryAgg: 'sum' as const },
+          { header: 'Hợp Lệ (L2)', key: 'validLeads', width: 15, type: 'number' as const, summaryAgg: 'sum' as const },
+          { header: 'Vừa Nhận', key: 'newLeads', width: 14, type: 'number' as const, summaryAgg: 'sum' as const },
+          { header: 'Đang Soạn BG', key: 'quotingLeads', width: 15, type: 'number' as const, summaryAgg: 'sum' as const },
+          { header: 'Đã Gửi BG', key: 'quoteSentLeads', width: 14, type: 'number' as const, summaryAgg: 'sum' as const },
+          { header: 'Chốt Thành Công', key: 'wonLeads', width: 17, type: 'number' as const, summaryAgg: 'sum' as const },
+          { header: 'Thất Bại', key: 'lostLeads', width: 13, type: 'number' as const, summaryAgg: 'sum' as const },
+          {
+            header: 'Tỷ Lệ Chốt (%)',
+            key: 'winRate',
+            width: 16,
+            type: 'percent' as const,
+            rowFormula: ({ rowNum, colLetters }) =>
+              `IFERROR(${colLetters.wonLeads}${rowNum}/${colLetters.validLeads}${rowNum},0)`,
+            summaryAgg: ({ summaryRowNum, colLetters }) =>
+              `IFERROR(${colLetters.wonLeads}${summaryRowNum}/${colLetters.validLeads}${summaryRowNum},0)`,
+          },
+        ],
+        rows: salesSummaryRows,
+        summaryRow: {
+          stt: '',
+          salesName: 'TỔNG CỘNG ĐỘI NGŨ',
+          totalLeads: leads.length,
+          validLeads: validLeadsCount,
+          newLeads: newOnlyCount,
+          quotingLeads: quotingOnlyCount,
+          quoteSentLeads: quoteSentCount,
+          wonLeads: wonCount,
+          lostLeads: lostCount,
+          winRate: validLeadsCount > 0 ? Number((wonCount / validLeadsCount).toFixed(4)) : 0,
+        },
+        footerNotes: [
+          'Cột Tỷ Lệ Chốt (%) sử dụng công thức Excel động IFERROR(Chốt/Hợp lệ, 0) tự động cập nhật khi điều chỉnh dữ liệu.',
         ],
       },
     ]);

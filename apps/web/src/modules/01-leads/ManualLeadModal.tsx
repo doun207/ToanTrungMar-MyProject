@@ -43,7 +43,7 @@ import { apiRequest } from '@/core/http/client';
 import { VietnamAddressFields } from './VietnamAddressFields';
 import { LeadClassificationDropdown } from './LeadClassificationDropdown';
 import { LeadProductAccordionSelector } from './LeadProductAccordionSelector';
-import { formatCompactLeadCode } from './leads-helpers';
+import { formatCompactLeadCode, getLivePhoneStatus } from './leads-helpers';
 
 interface ProductCheckboxGridProps {
   products: ProductCatalogDto[];
@@ -227,7 +227,7 @@ const ProductCheckboxGrid = memo(function ProductCheckboxGrid({
             type="text"
             value={productSearch}
             onChange={(e) => setProductSearch(e.target.value)}
-            placeholder="Tìm sản phẩm (ví dụ: Màn hình LED, Bảng điện tử...)"
+            placeholder="Tìm sản phẩm, VD: Màn hình LED, Bảng điện tử..."
             className={
               compactVertical
                 ? 'w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-[#1E3A8A]'
@@ -317,7 +317,7 @@ const ProductCheckboxGrid = memo(function ProductCheckboxGrid({
                       {cat.selectedCount}
                     </span>
                   )}
-                  <span className="text-[11px] text-slate-400">({cat.count})</span>
+                  <span className="text-[11px] text-slate-400">{cat.count}</span>
                 </span>
               </button>
             );
@@ -376,7 +376,7 @@ const ProductCheckboxGrid = memo(function ProductCheckboxGrid({
           {(activeGroupKey === 'led_screen' || /p\d|led/i.test(productSearch)) && (
             <div className="pt-2.5 border-t border-slate-200/80 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-semibold text-slate-600">
-                <span>Dòng Pitch LED (tick chọn nhanh P1.25 – P10)</span>
+                <span>Dòng Pitch LED · chọn nhanh P1.25 – P10</span>
               </div>
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                 {LED_PITCH_OPTIONS.map((pitch) => {
@@ -508,7 +508,6 @@ export function ManualLeadModal({
   const [submitting, setSubmitting] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [estimatedBasis, setEstimatedBasis] = useState<string>('');
   const [previewLeadId, setPreviewLeadId] = useState<number | null>(null);
   const [leadActionChoice, setLeadActionChoice] = useState<'create_new' | 'work_on_existing'>('create_new');
   const [targetExistingLeadId, setTargetExistingLeadId] = useState<number | null>(null);
@@ -644,9 +643,10 @@ export function ManualLeadModal({
       setSuspectReason('');
       setFieldErrors({});
       setValidationError(null);
-      setEstimatedBasis('');
     }
   }, [open]);
+
+  const livePhoneStatus = useMemo(() => getLivePhoneStatus(livePhone), [livePhone]);
 
   const liveMatches = useMemo(() => {
     const normP = normalizePhoneDigits(livePhone);
@@ -704,7 +704,7 @@ export function ManualLeadModal({
       addError(
         'phone',
         'manual-lead-phone',
-        'Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0 (VD: 0909123456).',
+        'Số điện thoại phải gồm đủ 10 chữ số và bắt đầu bằng số 0, VD: 0909123456.',
       );
     }
     if (selectedProductIds.length === 0) {
@@ -798,9 +798,7 @@ export function ManualLeadModal({
     const resolvedWebsite = !canEditSourceWebsite
       ? undefined
       : sourceWebsite.trim() || undefined;
-    const resolvedSelfReportedSource = estimatedBasis.trim()
-      ? `${matchedSource.label} · ${estimatedBasis.trim()}`
-      : matchedSource.label;
+    const resolvedSelfReportedSource = selectedSource.trim() || matchedSource.label;
     const effectiveReassignReason = reassignCustomReason.trim();
 
     const rawPayload = {
@@ -1023,7 +1021,7 @@ export function ManualLeadModal({
                     list="manual-lead-website-presets"
                     value={sourceWebsite}
                     onChange={(e) => setSourceWebsite(e.target.value)}
-                    placeholder="Hoặc gõ tên miền website khác (VD: manhinhledquangcao.vn)..."
+                    placeholder="Hoặc gõ tên miền website khác, VD: manhinhledquangcao.vn..."
                     className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-semibold text-slate-800 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:border-indigo-600"
                   />
                   <datalist id="manual-lead-website-presets">
@@ -1049,7 +1047,7 @@ export function ManualLeadModal({
                       onChange={(e) => setTickReassign(e.target.checked)}
                       className="w-4 h-4 accent-[#1E3A8A] rounded"
                     />
-                    <span>Chuyển Lead cho NVKD khác (mặc định giao người tạo)</span>
+                    <span>Chuyển Lead cho NVKD khác</span>
                   </label>
 
                   {tickReassign && (
@@ -1167,7 +1165,7 @@ export function ManualLeadModal({
                     htmlFor="manual-lead-phone"
                     className="block text-[13px] font-medium text-slate-700 mb-1"
                   >
-                    Số điện thoại (10 số) <span className="text-rose-600">*</span>
+                    Số điện thoại <span className="text-rose-600">*</span>
                   </label>
                   <input
                     id="manual-lead-phone"
@@ -1178,7 +1176,7 @@ export function ManualLeadModal({
                     inputMode="numeric"
                     pattern="0[0-9]{9}"
                     defaultValue=""
-                    aria-invalid={Boolean(fieldErrors.phone)}
+                    aria-invalid={Boolean(fieldErrors.phone || livePhoneStatus?.level === 'warning')}
                     aria-describedby={fieldErrors.phone ? 'manual-lead-phone-err' : undefined}
                     onChange={(e) => {
                       const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 10);
@@ -1192,17 +1190,24 @@ export function ManualLeadModal({
                         });
                       }
                     }}
-                    placeholder="0909123456 (10 số)"
+                    placeholder="0909123456"
                     className={`w-full h-9 px-0 border-0 border-b rounded-none bg-transparent text-sm font-mono font-semibold text-[#1E3A8A] focus:outline-none ${fieldErrors.phone
                       ? 'border-rose-500 bg-rose-50/30 focus:border-rose-600'
-                      : 'border-slate-200 focus:border-[#1E3A8A]'
+                      : livePhoneStatus?.level === 'warning'
+                        ? 'border-amber-400 focus:border-amber-500'
+                        : 'border-slate-200 focus:border-[#1E3A8A]'
                       }`}
                   />
-                  {fieldErrors.phone && (
+                  {fieldErrors.phone ? (
                     <p id="manual-lead-phone-err" className="mt-1 text-xs text-rose-700 font-medium">
                       {fieldErrors.phone}
                     </p>
-                  )}
+                  ) : livePhoneStatus?.level === 'warning' && livePhoneStatus.message ? (
+                    <p className="mt-1 text-xs text-amber-700 font-medium flex items-center gap-1">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{livePhoneStatus.message}</span>
+                    </p>
+                  ) : null}
                 </div>
 
                 <div>
@@ -1304,7 +1309,7 @@ export function ManualLeadModal({
                     htmlFor="manual-lead-company"
                     className="block text-[13px] font-medium text-slate-700 mb-1"
                   >
-                    Đơn vị / Công ty
+                    Công Ty
                   </label>
                   <input
                     id="manual-lead-company"
@@ -1312,7 +1317,7 @@ export function ManualLeadModal({
                     type="text"
                     defaultValue=""
                     onChange={(e) => setLiveCompany(e.target.value)}
-                    placeholder="Tên doanh nghiệp / đơn vị..."
+                    placeholder="Tên công ty..."
                     className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm font-medium text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
                   />
                 </div>
@@ -1322,7 +1327,7 @@ export function ManualLeadModal({
                     htmlFor="manual-lead-project-name"
                     className="block text-[13px] font-medium text-slate-700 mb-1"
                   >
-                    Tên công trình / Dự án cụ thể
+                    Tên dự án
                   </label>
                   <input
                     id="manual-lead-project-name"
@@ -1333,7 +1338,7 @@ export function ManualLeadModal({
                     className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm font-medium text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
                   />
                   <span className="block text-[11px] text-slate-400 mt-1">
-                    Tên công trình dùng kiểm tra trùng dự án; chủng loại SP tick chọn ở khối bên dưới.
+                    Tên dự án dùng kiểm tra trùng dự án; chủng loại sản phẩm chọn ở khối bên dưới.
                   </span>
                 </div>
 
@@ -1342,7 +1347,7 @@ export function ManualLeadModal({
                     htmlFor="manual-lead-contact-channel"
                     className="block text-[13px] font-medium text-slate-700 mb-1"
                   >
-                    Phân loại KH &amp; Nguồn dự án <span className="text-rose-600">*</span>
+                    Nguồn khách hàng <span className="text-rose-600">*</span>
                   </label>
                   <LeadClassificationDropdown
                     id="manual-lead-contact-channel"
@@ -1375,10 +1380,7 @@ export function ManualLeadModal({
                     htmlFor="manual-lead-contacted-at"
                     className="block text-[13px] font-medium text-slate-700 mb-1"
                   >
-                    Thời điểm khách liên hệ{' '}
-                    <span className="text-[11px] font-normal text-slate-400">
-                      (nhập tay · chỉ hiện trong hồ sơ)
-                    </span>
+                    Thời điểm khách liên hệ
                   </label>
                   <input
                     id="manual-lead-contacted-at"
@@ -1394,23 +1396,6 @@ export function ManualLeadModal({
                       return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
                     })()}
                     placeholder="VD: 08/12/2026 09:30"
-                    className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="manual-lead-source-note"
-                    className="block text-[13px] font-medium text-slate-700 mb-1"
-                  >
-                    Ghi chú thêm về nguồn (tùy chọn)
-                  </label>
-                  <input
-                    id="manual-lead-source-note"
-                    type="text"
-                    value={estimatedBasis}
-                    onChange={(e) => setEstimatedBasis(e.target.value)}
-                    placeholder="VD: Khách tìm trên Google / anh Minh giới thiệu..."
                     className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                   />
                 </div>
@@ -1629,7 +1614,7 @@ export function ManualLeadModal({
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Đơn vị / Công ty:</span>
+                        <span className="text-slate-400 block text-[11px]">Công Ty:</span>
                         <strong className="text-slate-900 font-semibold text-xs">
                           {previewLead.companyName || '—'}
                         </strong>

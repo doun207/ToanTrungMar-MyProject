@@ -15,7 +15,7 @@ import {
 import {
   PIPELINE_STATUS_LABELS,
   UI_VOCABULARY,
-  hasBaPermission,
+  hasUserPermission,
   type PriceCheckAlertDto,
   type ProductCatalogDto,
   type SalesAssigneeOptionDto,
@@ -184,7 +184,7 @@ export const LeadSummaryAndRemindersBar = memo(function LeadSummaryAndRemindersB
     ? `${exportHref}&format=csv`
     : `${exportHref}?format=csv`;
   const isAdminUser = user?.roleCode === 'ADMIN';
-  const canExportData = Boolean(user && hasBaPermission(user.roleCode, 'EXPORT_DATA'));
+  const canExportData = Boolean(user && hasUserPermission(user, 'EXPORT_DATA'));
 
   const excelMenuItems: ExcelGoogleSheetMenuItem[] = [
     ...(canCreate

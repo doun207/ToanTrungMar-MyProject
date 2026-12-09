@@ -2,6 +2,7 @@ import { prisma } from '@toantrung/database';
 import { bumpDomainRevisions } from '../../core/cache/server-data-cache';
 import {
   hasBaPermission,
+  hasUserPermission,
   type CreateProductCatalogItemDto,
   type ProductCatalogDto,
   type ProductGroupOptionDto,
@@ -202,7 +203,7 @@ export function assertLeadMutationScope(
   actor: SessionUserDto,
   existing: { assignedSalesId: number | null; createdByUserId: number | null },
 ) {
-  if (hasBaPermission(actor.roleCode, 'LEAD_VIEW_ALL')) {
+  if (hasUserPermission(actor, 'LEAD_VIEW_ALL')) {
     return;
   }
   if (!isLeadOwnedBySales(actor.id, existing)) {

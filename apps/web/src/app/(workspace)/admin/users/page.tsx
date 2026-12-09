@@ -15,6 +15,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   Trash2,
   Unlock,
   UserCheck,
@@ -27,9 +28,16 @@ import {
   DEPARTMENT_LABELS,
   ROLE_CODES,
   ROLE_LABELS,
+  ROLE_PERMISSION_MATRIX,
+  WORKSPACE_TAB_KEYS,
+  WORKSPACE_TAB_LABELS,
   type AdminUserDto,
+  type BaPermissionKey,
   type DepartmentCode,
+  type RbacPolicyConfigDto,
   type RoleCode,
+  type UserAccessOverrideDto,
+  type WorkspaceTabKey,
 } from '@toantrung/contracts';
 import { apiRequest, ApiClientError, peekApiCache } from '@/core/http/client';
 import { subscribeDataSync } from '@/core/http/data-sync-bus';
@@ -104,22 +112,22 @@ const DEPARTMENT_BADGE_META: Record<
   { label: string; dotClass: string; pillClass: string }
 > = {
   management: {
-    label: 'Ban GiÃ¡m Ä‘á»‘c',
+    label: 'Ban Giám đốc',
     dotClass: 'bg-rose-500',
     pillClass: 'bg-rose-50/70 text-rose-800 border-rose-200/80',
   },
   sales: {
-    label: 'PhÃ²ng Kinh doanh',
+    label: 'Phòng Kinh doanh',
     dotClass: 'bg-blue-600',
     pillClass: 'bg-blue-50/70 text-blue-800 border-blue-200/80',
   },
   marketing: {
-    label: 'PhÃ²ng Marketing',
+    label: 'Phòng Marketing',
     dotClass: 'bg-violet-600',
     pillClass: 'bg-violet-50/70 text-violet-800 border-violet-200/80',
   },
   admin: {
-    label: 'Quáº£n trá»‹ Há»‡ thá»‘ng',
+    label: 'Quản trị Hệ thống',
     dotClass: 'bg-slate-700',
     pillClass: 'bg-slate-100 text-slate-800 border-slate-300/80',
   },
@@ -131,6 +139,25 @@ function getInitials(name: string): string {
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
+
+const DEFAULT_TABS_BY_ROLE = (roleCode: RoleCode): WorkspaceTabKey[] => {
+  const perms = new Set(ROLE_PERMISSION_MATRIX[roleCode] || []);
+  const tabs: WorkspaceTabKey[] = [];
+  if (perms.has('DASHBOARD_VIEW')) tabs.push('dashboard');
+  if (perms.has('LEAD_VIEW_OWN')) tabs.push('leads', 'sales');
+  if (perms.has('TRACKING_ADS_OPTIMIZE')) tabs.push('tracking');
+  if (perms.has('AI_MARKETING_SEO')) tabs.push('ads');
+  if (perms.has('DASHBOARD_VIEW')) tabs.push('reports');
+  if (perms.has('AI_DESIGN')) tabs.push('design');
+  return tabs;
+};
+
+const EDITABLE_ACTION_PERMS: Array<{ key: BaPermissionKey; label: string }> = [
+  { key: 'LEAD_CREATE', label: 'Tạo Khách mới (Hotline / Zalo / Tay)' },
+  { key: 'LEAD_UPDATE_PIPELINE', label: 'Cập nhật tiến độ & trạng thái Khách hàng' },
+  { key: 'LEAD_REASSIGN', label: 'Chuyển giao Khách hàng cho KD khác' },
+  { key: 'EXPORT_DATA', label: 'Xuất file Excel / Google Sheet (CSV)' },
+];
 
 export default function AdminUsersPage() {
   const { user } = useSession();
@@ -167,18 +194,40 @@ export default function AdminUsersPage() {
   const [deleting, setDeleting] = useState(false);
   const [deleteDialogError, setDeleteDialogError] = useState<string | null>(null);
 
+  // RBAC Policy & Per-user Permissions state
+  const [rbacPolicy, setRbacPolicy] = useState<RbacPolicyConfigDto>({
+    isolateSalesLeads: true,
+    userOverrides: {},
+  });
+  const [savingIsolation, setSavingIsolation] = useState(false);
+  const [permTargetUser, setPermTargetUser] = useState<AdminUserDto | null>(null);
+  const [permTabs, setPermTabs] = useState<WorkspaceTabKey[]>([]);
+  const [permAllowPerms, setPermAllowPerms] = useState<BaPermissionKey[]>([]);
+  const [permDenyPerms, setPermDenyPerms] = useState<BaPermissionKey[]>([]);
+  const [permViewOtherSales, setPermViewOtherSales] = useState<'default' | 'allow' | 'deny'>('default');
+  const [savingPerm, setSavingPerm] = useState(false);
+  const [permDialogError, setPermDialogError] = useState<string | null>(null);
+
   const loadUsers = useCallback(async (force = false) => {
     setErrorMsg(null);
     try {
-      const res = await apiRequest<{ users: AdminUserDto[] }>('/api/v1/users', {
-        skipCache: force,
-      });
+      const [res, policyRes] = await Promise.all([
+        apiRequest<{ users: AdminUserDto[] }>('/api/v1/users', {
+          skipCache: force,
+        }),
+        apiRequest<{ policy: RbacPolicyConfigDto }>('/api/v1/admin/rbac-policy', {
+          skipCache: force,
+        }).catch(() => null),
+      ]);
       setUsers(res.users);
+      if (policyRes?.policy) {
+        setRbacPolicy(policyRes.policy);
+      }
     } catch (err) {
       setErrorMsg(
         err instanceof ApiClientError
           ? err.message
-          : 'KhÃ´ng thá»ƒ táº£i danh sÃ¡ch tÃ i khoáº£n nhÃ¢n sá»±.',
+          : 'Không thể tải danh sách tài khoản nhân sự.',
       );
     } finally {
       setLoading(false);
@@ -277,11 +326,11 @@ export default function AdminUsersPage() {
       setShowCreateModal(false);
       setFeedback({
         type: 'ok',
-        text: `ÄÃ£ cáº¥p tÃ i khoáº£n nhÃ¢n sá»± má»›i cho ${fullName} (${email}) thÃ nh cÃ´ng.`,
+        text: `Đã cấp tài khoản nhân sự mới cho ${fullName} (${email}) thành công.`,
       });
       await loadUsers(true);
     } catch (err) {
-      const msg = err instanceof ApiClientError ? err.message : 'KhÃ´ng thá»ƒ táº¡o tÃ i khoáº£n.';
+      const msg = err instanceof ApiClientError ? err.message : 'Không thể tạo tài khoản.';
       setCreateDialogError(msg);
       setFeedback({
         type: 'err',
@@ -306,14 +355,14 @@ export default function AdminUsersPage() {
       setFeedback({
         type: 'ok',
         text: target.isActive
-          ? `ÄÃ£ táº¡m khÃ³a tÃ i khoáº£n ${target.fullName} (${target.email}).`
-          : `ÄÃ£ má»Ÿ khÃ³a tÃ i khoáº£n ${target.fullName} (${target.email}).`,
+          ? `Đã tạm khóa tài khoản ${target.fullName} (${target.email}).`
+          : `Đã mở khóa tài khoản ${target.fullName} (${target.email}).`,
       });
       await loadUsers(true);
     } catch (err) {
       setFeedback({
         type: 'err',
-        text: err instanceof ApiClientError ? err.message : 'KhÃ´ng thá»ƒ Ä‘á»•i tráº¡ng thÃ¡i tÃ i khoáº£n.',
+        text: err instanceof ApiClientError ? err.message : 'Không thể đổi trạng thái tài khoản.',
       });
     }
   };
@@ -336,12 +385,12 @@ export default function AdminUsersPage() {
       setUserToDelete(null);
       setFeedback({
         type: 'ok',
-        text: `ÄÃ£ xÃ³a tÃ i khoáº£n ${deletedName} (${deletedEmail}) vÃ  thu há»“i toÃ n bá»™ phiÃªn Ä‘Äƒng nháº­p liÃªn quan.`,
+        text: `Đã xóa tài khoản ${deletedName} (${deletedEmail}) và thu hồi toàn bộ phiên đăng nhập liên quan.`,
       });
       await loadUsers(true);
     } catch (err) {
       setDeleteDialogError(
-        err instanceof ApiClientError ? err.message : 'KhÃ´ng thá»ƒ xÃ³a tÃ i khoáº£n nhÃ¢n sá»± lÃºc nÃ y.',
+        err instanceof ApiClientError ? err.message : 'Không thể xóa tài khoản nhân sự lúc này.',
       );
     } finally {
       setDeleting(false);
@@ -353,31 +402,167 @@ export default function AdminUsersPage() {
     ['ADMIN', 'BOD', 'SALES_LEAD', 'MKT_LEAD'].includes(u.roleCode),
   ).length;
 
+  const handleToggleSalesIsolation = async () => {
+    if (savingIsolation) return;
+    setSavingIsolation(true);
+    setFeedback(null);
+    const nextValue = !rbacPolicy.isolateSalesLeads;
+    try {
+      const res = await apiRequest<{ policy: RbacPolicyConfigDto }>('/api/v1/admin/rbac-policy', {
+        method: 'PATCH',
+        csrfToken: user.csrfToken,
+        body: { isolateSalesLeads: nextValue },
+      });
+      setRbacPolicy(res.policy);
+      setFeedback({
+        type: 'ok',
+        text: nextValue
+          ? 'Đã BẬT cô lập dữ liệu Kinh doanh: Nhân viên KD không thể xem thông tin khách hàng của nhau.'
+          : 'Đã TẮT cô lập dữ liệu Kinh doanh: Nhân viên KD có thể xem danh sách khách hàng chung của phòng.',
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof ApiClientError ? err.message : 'Không thể cập nhật chính sách cô lập KD.',
+      });
+    } finally {
+      setSavingIsolation(false);
+    }
+  };
+
+  const openPermModal = (target: AdminUserDto) => {
+    const ov = rbacPolicy.userOverrides[String(target.id)];
+    const defaultTabs = DEFAULT_TABS_BY_ROLE(target.roleCode);
+    setPermTargetUser(target);
+    setPermTabs(Array.isArray(ov?.allowedTabs) ? [...ov.allowedTabs] : defaultTabs);
+    setPermAllowPerms(Array.isArray(ov?.allowPermissions) ? [...ov.allowPermissions] : []);
+    setPermDenyPerms(Array.isArray(ov?.denyPermissions) ? [...ov.denyPermissions] : []);
+    setPermViewOtherSales(
+      ov?.canViewOtherSalesLeads === true
+        ? 'allow'
+        : ov?.canViewOtherSalesLeads === false
+          ? 'deny'
+          : 'default',
+    );
+    setPermDialogError(null);
+  };
+
+  const isEffectiveActionPermEnabled = (target: AdminUserDto, permKey: BaPermissionKey): boolean => {
+    if (permAllowPerms.includes(permKey)) return true;
+    if (permDenyPerms.includes(permKey)) return false;
+    return ROLE_PERMISSION_MATRIX[target.roleCode]?.includes(permKey) ?? false;
+  };
+
+  const toggleActionPerm = (target: AdminUserDto, permKey: BaPermissionKey) => {
+    const currentlyEnabled = isEffectiveActionPermEnabled(target, permKey);
+    const roleHasDefault = ROLE_PERMISSION_MATRIX[target.roleCode]?.includes(permKey) ?? false;
+    if (currentlyEnabled) {
+      setPermAllowPerms((prev) => prev.filter((p) => p !== permKey));
+      if (roleHasDefault) {
+        setPermDenyPerms((prev) => (prev.includes(permKey) ? prev : [...prev, permKey]));
+      }
+    } else {
+      setPermDenyPerms((prev) => prev.filter((p) => p !== permKey));
+      if (!roleHasDefault) {
+        setPermAllowPerms((prev) => (prev.includes(permKey) ? prev : [...prev, permKey]));
+      }
+    }
+  };
+
+  const handleSaveUserPermissions = async () => {
+    if (!permTargetUser || savingPerm) return;
+    setSavingPerm(true);
+    setPermDialogError(null);
+    setFeedback(null);
+
+    const override: UserAccessOverrideDto = {
+      allowedTabs: permTabs,
+      allowPermissions: permAllowPerms,
+      denyPermissions: permDenyPerms,
+      canViewOtherSalesLeads:
+        permViewOtherSales === 'allow' ? true : permViewOtherSales === 'deny' ? false : null,
+    };
+
+    try {
+      const res = await apiRequest<{ policy: RbacPolicyConfigDto }>('/api/v1/admin/rbac-policy', {
+        method: 'PATCH',
+        csrfToken: user.csrfToken,
+        body: {
+          userId: permTargetUser.id,
+          override,
+        },
+      });
+      setRbacPolicy(res.policy);
+      const targetName = permTargetUser.fullName;
+      setPermTargetUser(null);
+      setFeedback({
+        type: 'ok',
+        text: `Đã cập nhật phân quyền chi tiết cho ${targetName} (hiệu lực ngay ở lượt truy cập kế tiếp).`,
+      });
+    } catch (err) {
+      setPermDialogError(
+        err instanceof ApiClientError ? err.message : 'Không thể lưu phân quyền cho tài khoản này.',
+      );
+    } finally {
+      setSavingPerm(false);
+    }
+  };
+
+  const handleResetUserPermissions = async () => {
+    if (!permTargetUser || savingPerm) return;
+    setSavingPerm(true);
+    setPermDialogError(null);
+    setFeedback(null);
+    try {
+      const res = await apiRequest<{ policy: RbacPolicyConfigDto }>('/api/v1/admin/rbac-policy', {
+        method: 'PATCH',
+        csrfToken: user.csrfToken,
+        body: {
+          userId: permTargetUser.id,
+          override: null,
+        },
+      });
+      setRbacPolicy(res.policy);
+      const targetName = permTargetUser.fullName;
+      setPermTargetUser(null);
+      setFeedback({
+        type: 'ok',
+        text: `Đã khôi phục quyền mặc định theo vai trò cho ${targetName}.`,
+      });
+    } catch (err) {
+      setPermDialogError(
+        err instanceof ApiClientError ? err.message : 'Không thể khôi phục phân quyền mặc định.',
+      );
+    } finally {
+      setSavingPerm(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
-      {/* Top Executive Header Card (Duy nháº¥t 1 nÃºt Cáº¥p tÃ i khoáº£n nhÃ¢n sá»± má»Ÿ Modal) */}
+      {/* Top Executive Header Card (Duy nhất 1 nút Cấp tài khoản nhân sự mở Modal) */}
       <div className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:px-6 sm:py-5 shadow-card">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                NhÃ¢n sá»±
+                Nhân sự
               </h1>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200/80 text-[#1E3A8A] text-xs font-bold">
                 <Users className="w-3.5 h-3.5" />
-                <span>{users.length} nhÃ¢n sá»±</span>
+                <span>{users.length} nhân sự</span>
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-xs font-bold">
                 <UserCheck className="w-3.5 h-3.5" />
-                <span>{activeCount} Ä‘ang hoáº¡t Ä‘á»™ng</span>
+                <span>{activeCount} đang hoạt động</span>
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200/80 text-amber-800 text-xs font-bold">
                 <Crown className="w-3.5 h-3.5 text-amber-600" />
-                <span>{leadCount} Quáº£n lÃ½ / TrÆ°á»Ÿng nhÃ³m</span>
+                <span>{leadCount} Quản lý / Trưởng nhóm</span>
               </span>
             </div>
             <p className="text-xs text-slate-500">
-              Quáº£n trá»‹ danh sÃ¡ch nhÃ¢n sá»± theo 4 khá»‘i phÃ²ng ban vÃ  phÃ¢n quyá»n chuáº©n 8 vai trÃ² BA.
+              Quản trị danh sách nhân sự theo 4 khối phòng ban và phân quyền chuẩn 8 vai trò BA.
             </p>
           </div>
 
@@ -387,7 +572,7 @@ export default function AdminUsersPage() {
             className="h-10 px-4 rounded-xl bg-[#1E3A8A] hover:bg-[#2563EB] text-white text-xs font-bold inline-flex items-center gap-2 shadow-sm transition-all shrink-0 self-start lg:self-auto"
           >
             <UserPlus className="w-4 h-4" />
-            <span>Cáº¥p tÃ i khoáº£n nhÃ¢n sá»±</span>
+            <span>Cấp tài khoản nhân sự</span>
           </button>
         </div>
 
@@ -396,11 +581,11 @@ export default function AdminUsersPage() {
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
-                { code: 'ALL', label: 'Táº¥t cáº£ phÃ²ng ban' },
-                { code: 'sales', label: 'PhÃ²ng Kinh doanh' },
-                { code: 'marketing', label: 'PhÃ²ng Marketing' },
-                { code: 'management', label: 'Ban GiÃ¡m Ä‘á»‘c' },
-                { code: 'admin', label: 'Quáº£n trá»‹ Há»‡ thá»‘ng' },
+                { code: 'ALL', label: 'Tất cả phòng ban' },
+                { code: 'sales', label: 'Phòng Kinh doanh' },
+                { code: 'marketing', label: 'Phòng Marketing' },
+                { code: 'management', label: 'Ban Giám đốc' },
+                { code: 'admin', label: 'Quản trị Hệ thống' },
               ] as const
             ).map((tab) => {
               const isSelected = selectedDept === tab.code;
@@ -435,7 +620,7 @@ export default function AdminUsersPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="TÃ¬m tÃªn nhÃ¢n sá»±, email, SÄT, vai trÃ²..."
+              placeholder="Tìm tên nhân sự, email, SĐT, vai trò..."
               className="w-full h-8 pl-8 pr-7 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#2563EB] focus:outline-none transition"
             />
             {searchQuery && (
@@ -470,7 +655,7 @@ export default function AdminUsersPage() {
             onClick={() => setFeedback(null)}
             className="text-[11px] font-bold underline opacity-75 hover:opacity-100"
           >
-            ÄÃ³ng
+            Đóng
           </button>
         </div>
       )}
@@ -483,10 +668,65 @@ export default function AdminUsersPage() {
             onClick={() => void loadUsers(true)}
             className="px-2.5 py-1 rounded-lg bg-white border border-red-200 text-red-700 font-bold"
           >
-            Thá»­ láº¡i
+            Thử lại
           </button>
         </div>
       )}
+
+      {/* Chính sách cô lập khách hàng giữa các Nhân viên Kinh doanh */}
+      <section className="rounded-2xl bg-white border border-slate-200/85 px-5 py-4 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <span
+            className={`w-10 h-10 rounded-xl grid place-items-center shrink-0 ${
+              rbacPolicy.isolateSalesLeads
+                ? 'bg-blue-50 text-[#1E3A8A]'
+                : 'bg-amber-50 text-amber-700'
+            }`}
+          >
+            <ShieldCheck className="w-5 h-5" />
+          </span>
+          <div className="space-y-0.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-bold text-slate-900">
+                Bảo mật dữ liệu Khách hàng giữa các Nhân viên Kinh doanh
+              </h2>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                  rbacPolicy.isolateSalesLeads
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    : 'bg-amber-50 text-amber-800 border border-amber-200'
+                }`}
+              >
+                {rbacPolicy.isolateSalesLeads ? 'Đang bật (Khuyên dùng)' : 'Đang tắt'}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500">
+              Khi bật, mỗi nhân viên KD chỉ xem và thao tác được hồ sơ khách hàng do chính mình phụ trách; Trưởng phòng KD, MKT và Admin vẫn xem toàn bộ theo vai trò.
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          role="switch"
+          aria-checked={rbacPolicy.isolateSalesLeads}
+          disabled={savingIsolation}
+          onClick={() => void handleToggleSalesIsolation()}
+          className={`h-9 px-4 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition shrink-0 border disabled:opacity-60 ${
+            rbacPolicy.isolateSalesLeads
+              ? 'bg-[#0F275C] hover:bg-[#1E3A8A] text-white border-transparent'
+              : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-300'
+          }`}
+        >
+          <span>
+            {savingIsolation
+              ? 'Đang lưu...'
+              : rbacPolicy.isolateSalesLeads
+                ? 'Đang chặn KD xem chéo'
+                : 'Bật chặn KD xem chéo'}
+          </span>
+        </button>
+      </section>
 
       {/* Enterprise Directory Table */}
       <section className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-card">
@@ -494,25 +734,25 @@ export default function AdminUsersPage() {
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50/90 text-slate-500 border-b border-slate-200/80 uppercase tracking-wider text-[11px]">
-                <th className="py-3 px-5 font-bold">NhÃ¢n sá»±</th>
-                <th className="py-3 px-4 font-bold">ThÃ´ng tin liÃªn há»‡</th>
-                <th className="py-3 px-4 font-bold">PhÃ²ng ban</th>
-                <th className="py-3 px-4 font-bold">Vai trÃ² &amp; PhÃ¢n quyá»n</th>
-                <th className="py-3 px-4 font-bold">Tráº¡ng thÃ¡i</th>
-                <th className="py-3 px-5 font-bold text-right">Thao tÃ¡c</th>
+                <th className="py-3 px-5 font-bold">Nhân sự</th>
+                <th className="py-3 px-4 font-bold">Thông tin liên hệ</th>
+                <th className="py-3 px-4 font-bold">Phòng ban</th>
+                <th className="py-3 px-4 font-bold">Vai trò &amp; Phân quyền</th>
+                <th className="py-3 px-4 font-bold">Trạng thái</th>
+                <th className="py-3 px-5 font-bold text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-slate-400">
-                    Äang táº£i danh sÃ¡ch nhÃ¢n sá»±...
+                    Đang tải danh sách nhân sự...
                   </td>
                 </tr>
               ) : filteredUsers.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-slate-400">
-                    KhÃ´ng tÃ¬m tháº¥y nhÃ¢n sá»± nÃ o khá»›p vá»›i bá»™ lá»c hiá»‡n táº¡i.
+                    Không tìm thấy nhân sự nào khớp với bộ lọc hiện tại.
                   </td>
                 </tr>
               ) : (
@@ -557,7 +797,7 @@ export default function AdminUsersPage() {
                               </div>
                             )}
                             <span
-                              title={item.isActive ? 'Äang hoáº¡t Ä‘á»™ng' : 'Äang táº¡m khÃ³a'}
+                              title={item.isActive ? 'Đang hoạt động' : 'Đang tạm khóa'}
                               className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-white ${
                                 item.isActive ? 'bg-emerald-500' : 'bg-amber-500'
                               }`}
@@ -570,12 +810,12 @@ export default function AdminUsersPage() {
                               </strong>
                               {isSelf && (
                                 <span className="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-[#1E3A8A] text-[10px] font-bold">
-                                  Báº¡n
+                                  Bạn
                                 </span>
                               )}
                             </div>
                             <p className="text-[11px] text-slate-400 font-medium">
-                              MÃ£ NV: #{String(item.id).padStart(3, '0')}
+                              Mã NV: #{String(item.id).padStart(3, '0')}
                             </p>
                           </div>
                         </div>
@@ -590,7 +830,7 @@ export default function AdminUsersPage() {
                           </div>
                           <div className="flex items-center gap-1.5 text-slate-500 text-[11px] font-mono">
                             <Phone className="w-3 h-3 text-slate-400 shrink-0" />
-                            <span>{item.phone || 'ChÆ°a cáº­p nháº­t'}</span>
+                            <span>{item.phone || 'Chưa cập nhật'}</span>
                           </div>
                         </div>
                       </td>
@@ -607,7 +847,7 @@ export default function AdminUsersPage() {
 
                       {/* Col 4: Role Badge */}
                       <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span
                             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-bold ${roleMeta.badgeClass}`}
                           >
@@ -618,6 +858,11 @@ export default function AdminUsersPage() {
                             )}
                             <span>{roleMeta.label}</span>
                           </span>
+                          {Boolean(rbacPolicy.userOverrides[String(item.id)]) && (
+                            <span className="px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[10px] font-bold">
+                              Tùy chỉnh tab/quyền
+                            </span>
+                          )}
                         </div>
                       </td>
 
@@ -626,12 +871,12 @@ export default function AdminUsersPage() {
                         {item.isActive ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[11px] font-bold">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                            Hoáº¡t Ä‘á»™ng
+                            Hoạt động
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
                             <Lock className="w-3 h-3" />
-                            Táº¡m khÃ³a
+                            Tạm khóa
                           </span>
                         )}
                       </td>
@@ -640,10 +885,21 @@ export default function AdminUsersPage() {
                       <td className="py-3.5 px-5 text-right">
                         {isSelf ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 text-[11px] font-semibold">
-                            Äang Ä‘Äƒng nháº­p
+                            Đang đăng nhập
                           </span>
                         ) : (
                           <div className="inline-flex items-center justify-end gap-1.5">
+                            {item.roleCode !== 'ADMIN' && (
+                              <button
+                                type="button"
+                                onClick={() => openPermModal(item)}
+                                title="Tùy chỉnh tab & quyền xem khách cho tài khoản này"
+                                className="h-8 px-2.5 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-800 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-2xs"
+                              >
+                                <SlidersHorizontal className="w-3.5 h-3.5" />
+                                <span>Phân quyền</span>
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => {
@@ -651,11 +907,11 @@ export default function AdminUsersPage() {
                                 setEditRoleCode(item.roleCode);
                                 setEditDepartment(item.department);
                               }}
-                              title="Äá»•i vai trÃ² & phÃ²ng ban"
+                              title="Đổi vai trò & phòng ban"
                               className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-700 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-2xs"
                             >
                               <Pencil className="w-3.5 h-3.5 text-slate-500" />
-                              <span>Sá»­a</span>
+                              <span>Sửa</span>
                             </button>
 
                             <button
@@ -663,8 +919,8 @@ export default function AdminUsersPage() {
                               onClick={() => void handleToggleActive(item)}
                               title={
                                 item.isActive
-                                  ? 'Táº¡m khÃ³a tÃ i khoáº£n nÃ y'
-                                  : 'Má»Ÿ khÃ³a tÃ i khoáº£n nÃ y'
+                                  ? 'Tạm khóa tài khoản này'
+                                  : 'Mở khóa tài khoản này'
                               }
                               className={`h-8 px-2.5 rounded-lg border font-semibold inline-flex items-center gap-1 transition-colors shadow-2xs ${
                                 item.isActive
@@ -675,12 +931,12 @@ export default function AdminUsersPage() {
                               {item.isActive ? (
                                 <>
                                   <Lock className="w-3.5 h-3.5" />
-                                  <span className="hidden xl:inline">KhÃ³a</span>
+                                  <span className="hidden xl:inline">Khóa</span>
                                 </>
                               ) : (
                                 <>
                                   <Unlock className="w-3.5 h-3.5" />
-                                  <span className="hidden xl:inline">Má»Ÿ</span>
+                                  <span className="hidden xl:inline">Mở</span>
                                 </>
                               )}
                             </button>
@@ -691,7 +947,7 @@ export default function AdminUsersPage() {
                                 setDeleteDialogError(null);
                                 setUserToDelete(item);
                               }}
-                              title="XÃ³a tÃ i khoáº£n"
+                              title="Xóa tài khoản"
                               className="w-8 h-8 rounded-lg border border-red-200/80 bg-red-50/40 hover:bg-red-100/80 text-red-600 grid place-items-center transition-colors"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -708,7 +964,7 @@ export default function AdminUsersPage() {
         </div>
       </section>
 
-      {/* Modal Cáº¥p tÃ i khoáº£n nhÃ¢n sá»± (Chá»‰ báº­t lÃªn khi báº¥m nÃºt Cáº¥p tÃ i khoáº£n) */}
+      {/* Modal Cấp tài khoản nhân sự (Chỉ bật lên khi bấm nút Cấp tài khoản) */}
       {showCreateModal && (
         <div
           role="dialog"
@@ -727,10 +983,10 @@ export default function AdminUsersPage() {
                 </div>
                 <div>
                   <h2 className="font-display text-base font-bold text-slate-900">
-                    Cáº¥p tÃ i khoáº£n nhÃ¢n sá»± má»›i
+                    Cấp tài khoản nhân sự mới
                   </h2>
                   <p className="text-xs text-slate-500">
-                    PhÃ¢n quyá»n chuáº©n 8 vai trÃ² BA Â· KhÃ´ng má»Ÿ Ä‘Äƒng kÃ½ tá»± do
+                    Phân quyền chuẩn 8 vai trò BA · Không mở đăng ký tự do
                   </p>
                 </div>
               </div>
@@ -746,7 +1002,7 @@ export default function AdminUsersPage() {
             <form autoComplete="off" onSubmit={(e) => void handleCreateUser(e)} className="mt-5 space-y-3.5">
               <div>
                 <label htmlFor="create-user-fullname" className="block text-xs font-bold text-slate-700 mb-1">
-                  Há» vÃ  tÃªn nhÃ¢n sá»±
+                  Họ và tên nhân sự
                 </label>
                 <input
                   id="create-user-fullname"
@@ -756,7 +1012,7 @@ export default function AdminUsersPage() {
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="VÃ­ dá»¥: Nguyá»…n VÄƒn An"
+                  placeholder="Ví dụ: Nguyễn Văn An"
                   className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50/40 text-xs text-slate-900 focus:bg-white focus:border-[#2563EB] focus:outline-none"
                 />
               </div>
@@ -764,7 +1020,7 @@ export default function AdminUsersPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="create-user-email" className="block text-xs font-bold text-slate-700 mb-1">
-                    Email cÃ´ng viá»‡c
+                    Email công việc
                   </label>
                   <input
                     id="create-user-email"
@@ -782,7 +1038,7 @@ export default function AdminUsersPage() {
 
                 <div>
                   <label htmlFor="create-user-phone" className="block text-xs font-bold text-slate-700 mb-1">
-                    Sá»‘ Ä‘iá»‡n thoáº¡i
+                    Số điện thoại
                   </label>
                   <input
                     id="create-user-phone"
@@ -800,7 +1056,7 @@ export default function AdminUsersPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="create-user-role" className="block text-xs font-bold text-slate-700 mb-1">
-                    Vai trÃ² BA
+                    Vai trò BA
                   </label>
                   <select
                     id="create-user-role"
@@ -819,7 +1075,7 @@ export default function AdminUsersPage() {
 
                 <div>
                   <label htmlFor="create-user-department" className="block text-xs font-bold text-slate-700 mb-1">
-                    PhÃ²ng ban trá»±c thuá»™c
+                    Phòng ban trực thuộc
                   </label>
                   <select
                     id="create-user-department"
@@ -839,7 +1095,7 @@ export default function AdminUsersPage() {
 
               <div>
                 <label htmlFor="create-user-initial-password" className="block text-xs font-bold text-slate-700 mb-1">
-                  Máº­t kháº©u khá»Ÿi táº¡o (tá»‘i thiá»ƒu 8 kÃ½ tá»±)
+                  Mật khẩu khởi tạo (tối thiểu 8 ký tự)
                 </label>
                 <input
                   id="create-user-initial-password"
@@ -850,7 +1106,7 @@ export default function AdminUsersPage() {
                   required
                   value={initialPassword}
                   onChange={(e) => setInitialPassword(e.target.value)}
-                  placeholder="Nháº­p máº­t kháº©u khá»Ÿi táº¡o ban Ä‘áº§u"
+                  placeholder="Nhập mật khẩu khởi tạo ban đầu"
                   className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50/40 text-xs text-slate-900 focus:bg-white focus:border-[#2563EB] focus:outline-none"
                 />
               </div>
@@ -870,7 +1126,7 @@ export default function AdminUsersPage() {
                   onClick={() => setShowCreateModal(false)}
                   className="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors"
                 >
-                  Há»§y
+                  Hủy
                 </button>
                 <button
                   type="submit"
@@ -878,7 +1134,7 @@ export default function AdminUsersPage() {
                   className="h-10 px-5 rounded-xl bg-[#1E3A8A] hover:bg-[#2563EB] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors disabled:opacity-60"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>{creating ? 'Äang khá»Ÿi táº¡o...' : 'XÃ¡c nháº­n cáº¥p tÃ i khoáº£n'}</span>
+                  <span>{creating ? 'Đang khởi tạo...' : 'Xác nhận cấp tài khoản'}</span>
                 </button>
               </div>
             </form>
@@ -886,7 +1142,7 @@ export default function AdminUsersPage() {
         </div>
       )}
 
-      {/* Modal Sá»­a Vai trÃ² & PhÃ²ng ban */}
+      {/* Modal Sửa Vai trò & Phòng ban */}
       {userToEdit && (
         <div
           role="dialog"
@@ -905,10 +1161,10 @@ export default function AdminUsersPage() {
                 </div>
                 <div>
                   <h2 className="font-display text-base font-bold text-slate-900">
-                    Cáº­p nháº­t PhÃ²ng ban &amp; Vai trÃ²
+                    Cập nhật Phòng ban &amp; Vai trò
                   </h2>
                   <p className="text-xs text-slate-500">
-                    {userToEdit.fullName} Â· {userToEdit.email}
+                    {userToEdit.fullName} · {userToEdit.email}
                   </p>
                 </div>
               </div>
@@ -924,7 +1180,7 @@ export default function AdminUsersPage() {
             <div className="space-y-3.5 text-xs">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
-                  Vai trÃ² phÃ¢n quyá»n (8 vai trÃ² BA)
+                  Vai trò phân quyền (8 vai trò BA)
                 </label>
                 <select
                   value={editRoleCode}
@@ -941,7 +1197,7 @@ export default function AdminUsersPage() {
 
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
-                  PhÃ²ng ban trá»±c thuá»™c
+                  Phòng ban trực thuộc
                 </label>
                 <select
                   value={editDepartment}
@@ -975,7 +1231,7 @@ export default function AdminUsersPage() {
                 }}
                 className="h-9 px-4 rounded-xl border border-slate-200 font-bold text-slate-600 hover:bg-slate-50"
               >
-                Há»§y
+                Hủy
               </button>
               <button
                 type="button"
@@ -995,7 +1251,7 @@ export default function AdminUsersPage() {
                     });
                     setFeedback({
                       type: 'ok',
-                      text: `ÄÃ£ cáº­p nháº­t vai trÃ² & phÃ²ng ban cho ${userToEdit.fullName}.`,
+                      text: `Đã cập nhật vai trò & phòng ban cho ${userToEdit.fullName}.`,
                     });
                     setUserToEdit(null);
                     await loadUsers(true);
@@ -1003,7 +1259,7 @@ export default function AdminUsersPage() {
                     const msg =
                       err instanceof ApiClientError
                         ? err.message
-                        : 'Lá»—i cáº­p nháº­t thÃ´ng tin nhÃ¢n sá»±.';
+                        : 'Lỗi cập nhật thông tin nhân sự.';
                     setEditDialogError(msg);
                     setFeedback({
                       type: 'err',
@@ -1015,7 +1271,7 @@ export default function AdminUsersPage() {
                 }}
                 className="h-9 px-4 rounded-xl bg-[#1E3A8A] hover:bg-[#2563EB] text-white font-bold shadow-xs"
               >
-                {savingEdit ? 'Äang lÆ°u...' : 'LÆ°u thay Ä‘á»•i'}
+                {savingEdit ? 'Đang lưu...' : 'Lưu thay đổi'}
               </button>
             </div>
           </div>
@@ -1045,10 +1301,10 @@ export default function AdminUsersPage() {
                     id="delete-account-dialog-title"
                     className="font-display text-base font-bold text-slate-900"
                   >
-                    XÃ¡c nháº­n xÃ³a tÃ i khoáº£n nhÃ¢n sá»±
+                    Xác nhận xóa tài khoản nhân sự
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Thu há»“i vÄ©nh viá»…n quyá»n truy cáº­p há»‡ thá»‘ng
+                    Thu hồi vĩnh viễn quyền truy cập hệ thống
                   </p>
                 </div>
               </div>
@@ -1056,7 +1312,7 @@ export default function AdminUsersPage() {
                 type="button"
                 disabled={deleting}
                 onClick={() => setUserToDelete(null)}
-                aria-label="ÄÃ³ng há»™p thoáº¡i"
+                aria-label="Đóng hộp thoại"
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
               >
                 <X className="w-4 h-4" />
@@ -1064,21 +1320,21 @@ export default function AdminUsersPage() {
             </div>
 
             <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs space-y-1">
-              <p className="text-slate-500">TÃ i khoáº£n Ä‘Æ°á»£c chá»n:</p>
+              <p className="text-slate-500">Tài khoản được chọn:</p>
               <strong className="font-bold text-slate-900 text-sm block">
                 {userToDelete.fullName}
               </strong>
               <p className="text-slate-600">{userToDelete.email}</p>
               <p className="text-slate-500">
-                Vai trÃ²: <strong>{ROLE_LABELS[userToDelete.roleCode]}</strong> Â·{' '}
+                Vai trò: <strong>{ROLE_LABELS[userToDelete.roleCode]}</strong> ·{' '}
                 {DEPARTMENT_LABELS[userToDelete.department] || userToDelete.department}
               </p>
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed">
-              Sau khi xÃ³a, tÃ i khoáº£n nÃ y sáº½ bá»‹ gá»¡ khá»i danh sÃ¡ch nhÃ¢n sá»± hoáº¡t Ä‘á»™ng vÃ  má»i phiÃªn
-              Ä‘Äƒng nháº­p hiá»‡n táº¡i sáº½ bá»‹ há»§y ngay láº­p tá»©c. ToÃ n bá»™ há»“ sÆ¡ Lead, lá»‹ch sá»­ cÃ´ng viá»‡c vÃ 
-              nháº­t kÃ½ kiá»ƒm toÃ¡n liÃªn quan váº«n Ä‘Æ°á»£c báº£o toÃ n nguyÃªn váº¹n.
+              Sau khi xóa, tài khoản này sẽ bị gỡ khỏi danh sách nhân sự hoạt động và mọi phiên
+              đăng nhập hiện tại sẽ bị hủy ngay lập tức. Toàn bộ hồ sơ Lead, lịch sử công việc và
+              nhật ký kiểm toán liên quan vẫn được bảo toàn nguyên vẹn.
             </p>
 
             {deleteDialogError && (
@@ -1097,7 +1353,7 @@ export default function AdminUsersPage() {
                 onClick={() => setUserToDelete(null)}
                 className="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors disabled:opacity-50"
               >
-                Há»§y
+                Hủy
               </button>
 
               <button
@@ -1107,8 +1363,197 @@ export default function AdminUsersPage() {
                 className="h-10 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-colors disabled:opacity-60"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>{deleting ? 'Äang xÃ³a...' : 'XÃ³a tÃ i khoáº£n'}</span>
+                <span>{deleting ? 'Đang xóa...' : 'Xóa tài khoản'}</span>
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Per-User Granular RBAC Permissions Modal */}
+      {permTargetUser && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Phân quyền chi tiết cho ${permTargetUser.fullName}`}
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 grid place-items-center shrink-0">
+                  <SlidersHorizontal className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    Phân quyền chi tiết tài khoản
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    {permTargetUser.fullName} · {ROLE_LABELS[permTargetUser.roleCode]}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={savingPerm}
+                onClick={() => setPermTargetUser(null)}
+                aria-label="Đóng hộp thoại phân quyền"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* 1. Tab visibility */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+                  1. Các Tab được phép nhìn thấy &amp; truy cập
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setPermTabs(DEFAULT_TABS_BY_ROLE(permTargetUser.roleCode))}
+                  className="text-[11px] font-semibold text-[#1E3A8A] hover:underline"
+                >
+                  Đặt theo vai trò mặc định
+                </button>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {WORKSPACE_TAB_KEYS.map((tabKey) => {
+                  const checked = permTabs.includes(tabKey);
+                  return (
+                    <label
+                      key={tabKey}
+                      className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition ${
+                        checked
+                          ? 'bg-blue-50/75 border-blue-300 text-[#0F275C]'
+                          : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setPermTabs((prev) =>
+                            prev.includes(tabKey)
+                              ? prev.filter((t) => t !== tabKey)
+                              : [...prev, tabKey],
+                          )
+                        }
+                        className="rounded border-slate-300 text-[#1E3A8A] focus:ring-[#1E3A8A]"
+                      />
+                      <span>{WORKSPACE_TAB_LABELS[tabKey]}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 2. Action permissions */}
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-slate-800 uppercase tracking-wide">
+                2. Quyền thao tác chức năng
+              </label>
+              <div className="space-y-1.5">
+                {EDITABLE_ACTION_PERMS.map((perm) => {
+                  const enabled = isEffectiveActionPermEnabled(permTargetUser, perm.key);
+                  return (
+                    <label
+                      key={perm.key}
+                      className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl border border-slate-200/80 bg-slate-50/50 text-xs cursor-pointer hover:bg-slate-50"
+                    >
+                      <span className="font-medium text-slate-800">{perm.label}</span>
+                      <input
+                        type="checkbox"
+                        checked={enabled}
+                        onChange={() => toggleActionPerm(permTargetUser, perm.key)}
+                        className="rounded border-slate-300 text-[#1E3A8A] focus:ring-[#1E3A8A]"
+                      />
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 3. Sales Customer Isolation Override */}
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-slate-800 uppercase tracking-wide">
+                3. Quyền xem Khách hàng của nhân viên KD khác
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {(
+                  [
+                    {
+                      key: 'default',
+                      label: 'Theo chính sách chung',
+                      desc: 'Tuân theo nút bật/tắt hệ thống',
+                    },
+                    {
+                      key: 'deny',
+                      label: 'Chỉ xem khách của mình',
+                      desc: 'Khóa không cho xem khách KD khác',
+                    },
+                    {
+                      key: 'allow',
+                      label: 'Xem tất cả khách',
+                      desc: 'Mở quyền xem toàn bộ danh sách',
+                    },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setPermViewOtherSales(opt.key)}
+                    className={`p-2.5 rounded-xl border text-left transition ${
+                      permViewOtherSales === opt.key
+                        ? 'bg-blue-50/80 border-[#1E3A8A] ring-1 ring-[#1E3A8A]/25'
+                        : 'bg-white border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <p className="text-xs font-bold text-slate-900">{opt.label}</p>
+                    <p className="text-[10.5px] text-slate-500 mt-0.5">{opt.desc}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {permDialogError && (
+              <div
+                role="alert"
+                className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold"
+              >
+                {permDialogError}
+              </div>
+            )}
+
+            <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={savingPerm}
+                onClick={() => void handleResetUserPermissions()}
+                className="h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-semibold transition disabled:opacity-50"
+              >
+                Khôi phục mặc định
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={savingPerm}
+                  onClick={() => setPermTargetUser(null)}
+                  className="h-9 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition disabled:opacity-50"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  disabled={savingPerm}
+                  onClick={() => void handleSaveUserPermissions()}
+                  className="h-9 px-4 rounded-xl bg-[#0F275C] hover:bg-[#1E3A8A] text-white text-xs font-bold shadow-sm transition disabled:opacity-60"
+                >
+                  {savingPerm ? 'Đang lưu...' : 'Lưu phân quyền'}
+                </button>
+              </div>
             </div>
           </div>
         </div>

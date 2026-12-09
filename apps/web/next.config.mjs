@@ -13,6 +13,7 @@ const nextConfig = {
   experimental: {
     externalDir: true,
     instrumentationHook: true,
+    serverComponentsExternalPackages: ['web-push', 'nodemailer'],
     optimizePackageImports: ['lucide-react', '@toantrung/contracts'],
     outputFileTracingRoot: path.join(__dirname, '../..'),
     outputFileTracingIncludes: {

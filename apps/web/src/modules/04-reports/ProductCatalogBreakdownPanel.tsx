@@ -4,6 +4,7 @@ import React, { useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, ChevronDown, ChevronUp, Package, Search } from 'lucide-react';
 import type {
+  M04LedPitchStatDto,
   M04ProductCatalogRowDto,
   M04ProductCategoryGroup,
   M04ProductCategorySummaryDto,
@@ -57,6 +58,7 @@ const PRODUCT_BUILT_IN_PRESETS: ReportColumnPreset[] = [
 
 interface ProductCatalogBreakdownPanelProps {
   catalogRows: M04ProductCatalogRowDto[];
+  ledPitchBreakdown?: M04LedPitchStatDto[];
   categorySummaries: M04ProductCategorySummaryDto[];
   unclassifiedHints: M04UnclassifiedProductHintDto[];
   multiProductNote?: string | null;
@@ -67,6 +69,7 @@ type CategoryTabKey = 'all' | 'led_screen' | 'electronic_board' | 'other';
 
 export function ProductCatalogBreakdownPanel({
   catalogRows,
+  ledPitchBreakdown = [],
   categorySummaries,
   unclassifiedHints,
   multiProductNote,
@@ -306,6 +309,61 @@ export function ProductCatalogBreakdownPanel({
         })}
       </div>
 
+      {/* Thống kê chi tiết theo từng mã Pixel Pitch LED (P0.9 - P10) */}
+      <section className="rounded-[14px] border border-slate-200 bg-white p-4 shadow-xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+              Thống kê theo Mã Pixel Pitch LED (P0.9 – P10 Indoor / Outdoor)
+            </h4>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Tự động trích xuất mã Pitch từ cấu hình kỹ thuật và nhu cầu khách chọn trong từng hồ sơ.
+            </p>
+          </div>
+          <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-[#1E3A8A] text-[11px] font-bold tabular-nums">
+            {ledPitchBreakdown.length} mã phát sinh
+          </span>
+        </div>
+
+        {ledPitchBreakdown.length === 0 ? (
+          <p className="text-xs text-slate-400 py-3 text-center rounded-xl border border-dashed border-slate-200">
+            Chưa có hồ sơ LED gắn mã Pitch cụ thể (P1.25, P2, P2.5, P3, P4, P5...) trong kỳ đang chọn.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+            {ledPitchBreakdown.map((item) => (
+              <div
+                key={item.pitchKey}
+                className="rounded-xl border border-slate-200/85 bg-slate-50/50 px-3 py-2.5 flex items-center justify-between gap-2 text-xs"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-mono font-extrabold text-[#0F275C] text-[13px]">
+                      {item.pitchKey}
+                    </span>
+                    {item.sharePct !== null && (
+                      <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-semibold text-slate-600 tabular-nums">
+                        {item.sharePct}%
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-500 truncate mt-0.5">{item.groupLabel}</p>
+                </div>
+                <div className="text-right tabular-nums shrink-0">
+                  <div className="font-extrabold text-slate-900">
+                    {item.leadCount} <span className="text-[10px] font-normal text-slate-500">hỏi</span>
+                  </div>
+                  <div className="text-[10.5px] text-slate-500">
+                    BG: <strong className="text-indigo-700">{item.quotedCount}</strong> · Chốt:{' '}
+                    <strong className="text-emerald-700">{item.wonCount}</strong>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
       {/* Khu vực gợi ý rà soát cho Lead chưa gắn mã sản phẩm (read-only, không trộn vào số chính thức) */}
       {unclassifiedRow && unclassifiedRow.leadCount > 0 && (
         <section className="rounded-[14px] border border-amber-200 bg-amber-50/60 p-3.5 text-xs text-amber-950 space-y-2.5">
@@ -514,21 +572,30 @@ export function ProductCatalogBreakdownPanel({
             </caption>
             <thead className="sticky top-0 z-10 bg-slate-100 text-slate-700 uppercase">
               <tr>
-                {colCfg.orderedColumns.map((col) => (
-                  <th
-                    key={col.key}
-                    scope="col"
-                    className={
-                      col.key === 'productCode'
-                        ? 'sticky left-0 z-20 bg-slate-100 px-3.5 py-2.5 min-w-[165px]'
-                        : col.key === 'productName'
-                          ? 'px-3 py-2.5 min-w-[210px]'
-                          : `px-2.5 py-2.5 whitespace-nowrap ${col.align === 'right' ? 'text-right' : ''}`
-                    }
-                  >
-                    {col.label}
-                  </th>
-                ))}
+                {colCfg.orderedColumns.map((col) => {
+                  const colTooltip =
+                    col.key === 'newLeadCount'
+                      ? 'Số lượt Lead hỏi mặt hàng này hiện vẫn ở trạng thái Vừa nhận thông tin (chưa báo giá)'
+                      : col.key === 'shareOfClassifiedPct'
+                        ? 'Tỷ trọng (%) số lượt hỏi mặt hàng này trên tổng lượt quan tâm tất cả mặt hàng trong kỳ'
+                        : undefined;
+                  return (
+                    <th
+                      key={col.key}
+                      scope="col"
+                      title={colTooltip}
+                      className={
+                        col.key === 'productCode'
+                          ? 'sticky left-0 z-20 bg-slate-100 px-3.5 py-2.5 min-w-[165px]'
+                          : col.key === 'productName'
+                            ? 'px-3 py-2.5 min-w-[210px]'
+                            : `px-2.5 py-2.5 whitespace-nowrap ${col.align === 'right' ? 'text-right' : ''}`
+                      }
+                    >
+                      {col.label}
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody>

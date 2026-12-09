@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@toantrung/database';
-import { hasBaPermission } from '@toantrung/contracts';
+import { hasUserPermission } from '@toantrung/contracts';
 import { jsonError, jsonSuccess, enforceMutationRateLimit } from '../../../../../../core/http';
 import { bumpDomainRevisions } from '../../../../../../core/cache/server-data-cache';
 import { requirePermissionSession } from '../../../../../../core/permissions';
@@ -78,7 +78,7 @@ export async function GET(
     );
   }
 
-  const canViewAll = hasBaPermission(auth.user.roleCode, 'LEAD_VIEW_ALL');
+  const canViewAll = hasUserPermission(auth.user, 'LEAD_VIEW_ALL');
   if (auth.user.roleCode === 'DESIGNER') {
     const linkedDesignCount = await prisma.designRequest.count({
       where: { leadId },

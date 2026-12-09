@@ -138,6 +138,71 @@ export function hasBaPermission(role: RoleCode, permission: BaPermissionKey): bo
   return ROLE_PERMISSION_MATRIX[role]?.includes(permission) ?? false;
 }
 
+export const WORKSPACE_TAB_KEYS = [
+  'dashboard',
+  'leads',
+  'sales',
+  'tracking',
+  'ads',
+  'reports',
+  'design',
+] as const;
+
+export type WorkspaceTabKey = (typeof WORKSPACE_TAB_KEYS)[number];
+
+export const WORKSPACE_TAB_LABELS: Record<WorkspaceTabKey, string> = {
+  dashboard: 'Tổng quan',
+  leads: 'Quản lí khách',
+  sales: 'Kinh doanh',
+  tracking: 'Chiến dịch',
+  ads: 'Từ khóa & SEO',
+  reports: 'Báo cáo',
+  design: 'Thiết kế AI',
+};
+
+export interface UserAccessOverrideDto {
+  allowedTabs?: WorkspaceTabKey[] | null;
+  allowPermissions?: BaPermissionKey[];
+  denyPermissions?: BaPermissionKey[];
+  canViewOtherSalesLeads?: boolean | null;
+}
+
+export interface RbacPolicyConfigDto {
+  isolateSalesLeads: boolean;
+  userOverrides: Record<string, UserAccessOverrideDto>;
+}
+
+export function hasUserPermission(
+  user: Pick<SessionUserDto, 'roleCode' | 'effectivePermissions'> | null | undefined,
+  permission: BaPermissionKey,
+): boolean {
+  if (!user) return false;
+  if (user.roleCode === 'ADMIN') {
+    return hasBaPermission('ADMIN', permission);
+  }
+  if (Array.isArray(user.effectivePermissions)) {
+    return user.effectivePermissions.includes(permission);
+  }
+  return hasBaPermission(user.roleCode, permission);
+}
+
+export function canUserAccessTab(
+  user:
+    | Pick<SessionUserDto, 'roleCode' | 'effectivePermissions' | 'allowedTabs'>
+    | null
+    | undefined,
+  tabKey: WorkspaceTabKey,
+  fallbackPermission?: BaPermissionKey,
+): boolean {
+  if (!user) return false;
+  if (user.roleCode === 'ADMIN') return true;
+  if (Array.isArray(user.allowedTabs)) {
+    return user.allowedTabs.includes(tabKey);
+  }
+  if (!fallbackPermission) return true;
+  return hasUserPermission(user, fallbackPermission);
+}
+
 /**
  * Standard API Envelopes (docs/API_CONTRACTS.md)
  */
@@ -186,6 +251,9 @@ export interface SessionUserDto {
   department: DepartmentCode;
   isActive: boolean;
   csrfToken: string;
+  effectivePermissions?: BaPermissionKey[];
+  allowedTabs?: WorkspaceTabKey[] | null;
+  salesLeadIsolationActive?: boolean;
 }
 
 /**

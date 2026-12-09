@@ -1,5 +1,5 @@
 import { prisma } from '@toantrung/database';
-import { hasBaPermission } from '@toantrung/contracts';
+import { hasUserPermission } from '@toantrung/contracts';
 import { jsonError, jsonSuccess } from '../../../../../core/http';
 import { requirePermissionSession } from '../../../../../core/permissions';
 import { resolveDatePresetRange } from '../../../../../core/reporting-dates';
@@ -63,7 +63,32 @@ const FIELD_LABELS: Record<string, string> = {
   dealValueVnd: 'Giá trị chốt',
   receivedAt: 'Thời điểm tiếp nhận',
   isSpam: 'Trạng thái Spam',
+  customProductNote: 'Khách hàng yêu cầu',
 };
+
+function formatCleanLeadProductLabel(
+  leadProducts: Array<{
+    customProductName?: string | null;
+    product?: { productName?: string | null } | null;
+  }>,
+): string {
+  if (!leadProducts || leadProducts.length === 0) return 'Chưa chọn SP';
+  const canonicalNames = Array.from(
+    new Set(
+      leadProducts
+        .map((lp) => lp.product?.productName?.trim())
+        .filter((n): n is string => Boolean(n && n !== 'Chưa phân loại')),
+    ),
+  );
+  if (canonicalNames.length === 1) return canonicalNames[0];
+  if (canonicalNames.length > 1) return `${canonicalNames[0]} (+${canonicalNames.length - 1})`;
+
+  const fallbackRaw = (leadProducts[0]?.customProductName || '')
+    .replace(/\[NHU CẦU KHÁCH:[^\]]*\]\s*/gi, '')
+    .split('·')[0]
+    ?.trim();
+  return fallbackRaw || leadProducts[0]?.product?.productName || 'Chưa chọn SP';
+}
 
 const PII_FIELD_KEYS = new Set(['companyName', 'contactName', 'phone', 'email', 'installationAddress']);
 
@@ -204,7 +229,7 @@ export async function GET(req: Request) {
     const actionTypeFilter = (url.searchParams.get('actionType') || 'all').trim();
     const searchQuery = (url.searchParams.get('search') || '').trim().toLowerCase();
 
-    const restrictToSelf = !hasBaPermission(auth.user.roleCode, 'LEAD_VIEW_ALL');
+    const restrictToSelf = !hasUserPermission(auth.user, 'LEAD_VIEW_ALL');
     const isAnonymized = shouldAnonymizeLeadForRole(auth.user.roleCode);
 
     const salesIdParam = url.searchParams.get('salesId');
@@ -616,10 +641,7 @@ export async function GET(req: Request) {
           pipelineStatusLabel: STATUS_LABELS[l.pipelineStatus] || l.pipelineStatus,
           assignedSalesId: l.assignedSalesId,
           assignedSalesName: l.assignedSales?.fullName || 'Chưa phân bổ',
-          productLabel:
-            l.leadProducts[0]?.customProductName ||
-            l.leadProducts[0]?.product?.productName ||
-            'Chưa chọn SP',
+          productLabel: formatCleanLeadProductLabel(l.leadProducts),
           productGroup: l.leadProducts[0]?.product?.categoryGroup || 'other',
           receivedAt: l.receivedAt ? l.receivedAt.toISOString() : null,
           createdAt: l.createdAt.toISOString(),

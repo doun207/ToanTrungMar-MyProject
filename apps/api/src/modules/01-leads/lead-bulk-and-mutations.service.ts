@@ -14,6 +14,7 @@ import {
 import { bumpDomainRevisions } from '../../core/cache/server-data-cache';
 import { recordAuditLog } from '../../core/audit';
 import { upsertActionableNotification } from '../../core/notifications/service';
+import { dispatchExternalNotification } from '../../core/notifications/delivery.service';
 import {
   assertLeadMutationScope,
   canViewPrivateQuoteFinancials,
@@ -112,6 +113,14 @@ export async function reassignLeadSales(
       actionUrl: `/leads?leadId=${existing.id}`,
       requiredPermission: 'LEAD_VIEW_OWN',
     },
+  });
+  void dispatchExternalNotification({
+    userIds: [targetSales.id],
+    title: `Nhận bàn giao Lead ${existing.leadCode}`,
+    summary: `${actor.fullName} vừa chuyển giao Lead ${existing.companyName || existing.phone} cho bạn (${fullReason}).`,
+    category: 'Lead',
+    actionUrl: `/leads?leadId=${existing.id}`,
+    eventType: 'lead_transfer',
   });
   bumpDomainRevisions(['leads', 'reports', 'tracking', 'ads', 'notifications'], 'lead_reassigned');
 

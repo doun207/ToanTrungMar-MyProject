@@ -32,6 +32,7 @@ import {
 } from '../01-leads/service';
 import { normalizeWebsiteDomain } from '../01-leads/gmail-form-parser';
 import { refreshKeywordDerivedCacheFromCanonicalMetrics } from '../03-keywords-ads/service';
+import { dispatchExternalNotification } from '../../core/notifications/delivery.service';
 import {
   getGoogleConnection,
   syncAllGoogleDataAcrossModules,
@@ -325,6 +326,43 @@ export async function ingestWebhookLeadWithErrorProtection(input: WebhookLeadInt
             },
           });
         });
+        let webhookRecipientIds: number[] = [];
+        if (assignment.assignedSalesId) {
+          webhookRecipientIds = [assignment.assignedSalesId];
+        } else {
+          const managers = await prisma.user.findMany({
+            where: { isActive: true, role: { roleCode: { in: ['SALES_LEAD', 'ADMIN'] } } },
+            select: { id: true },
+            take: 5,
+          });
+          webhookRecipientIds = managers.map((m) => m.id);
+        }
+        if (webhookRecipientIds.length > 0) {
+          const webhookTitle = `Lead tự động mới: ${ingested.lead.leadCode}`;
+          const webhookSummary = `Khách hàng ${input.companyName || input.contactName || normalizedPhone} từ ${resolvedWebsite || accountKey} vừa gửi yêu cầu.`;
+          await prisma.notification
+            .createMany({
+              data: webhookRecipientIds.map((uid) => ({
+                userId: uid,
+                title: webhookTitle,
+                summary: webhookSummary,
+                category: 'Lead',
+                isRead: false,
+                actionLabel: 'Xem hồ sơ Lead',
+                actionUrl: `/leads?leadId=${ingested.lead.id}`,
+                requiredPermission: 'LEAD_VIEW_OWN',
+              })),
+            })
+            .catch(() => null);
+          void dispatchExternalNotification({
+            userIds: webhookRecipientIds,
+            title: webhookTitle,
+            summary: webhookSummary,
+            category: 'Lead',
+            actionUrl: `/leads?leadId=${ingested.lead.id}`,
+            eventType: 'lead_auto',
+          });
+        }
         bumpDomainRevisions(['leads', 'tracking', 'reports', 'ads', 'notifications'], 'webhook_lead_ingested');
       }
 

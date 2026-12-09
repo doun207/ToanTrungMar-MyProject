@@ -3,21 +3,24 @@
 import React, { memo, useMemo } from 'react';
 import Link from 'next/link';
 import {
-  AlertCircle,
+  Activity,
   ArrowRight,
-  BellRing,
-  CheckCircle2,
   Globe,
   Layers,
-  PackageSearch,
-  UserCheck,
+  Sparkles,
 } from 'lucide-react';
 import type {
   ProductInsightRowDto,
   ReportsDashboardDto,
-  UnansweredQuoteItemDto,
   WebsiteOverviewItemDto,
 } from '@toantrung/contracts';
+import { formatVnDateTime } from '@/core/format/date';
+import { formatCompactLeadCode } from '@/modules/01-leads/leads-helpers';
+import {
+  getActivityDotColor,
+  type PersonalDesignItem,
+  type RecentTeamActivity,
+} from './dashboard-helpers';
 
 export interface DashboardFunnelStageItem {
   key: string;
@@ -34,13 +37,14 @@ export interface DashboardWebsitesAndActivitySectionProps {
   websiteRows: WebsiteOverviewItemDto[];
   scopeQueryForLinks: string;
   canViewLeads: boolean;
-  rightCardTab: 'lead_overview' | 'lead_attention';
-  onChangeRightCardTab: (tab: 'lead_overview' | 'lead_attention') => void;
+  canViewDesign?: boolean;
+  rightCardTab: 'lead_overview' | 'team_activity';
+  onChangeRightCardTab: (tab: 'lead_overview' | 'team_activity') => void;
   funnelStages: DashboardFunnelStageItem[];
   productInsights: ProductInsightRowDto[];
   overview: ReportsDashboardDto['overview'] | null;
-  dataQualitySummary: ReportsDashboardDto['dataQualitySummary'] | null;
-  unansweredQuotes: UnansweredQuoteItemDto[];
+  recentActivities: RecentTeamActivity[];
+  recentDesigns: PersonalDesignItem[];
 }
 
 export const DashboardWebsitesAndActivitySection = memo(function DashboardWebsitesAndActivitySection({
@@ -49,13 +53,14 @@ export const DashboardWebsitesAndActivitySection = memo(function DashboardWebsit
   websiteRows,
   scopeQueryForLinks,
   canViewLeads,
+  canViewDesign = false,
   rightCardTab,
   onChangeRightCardTab,
   funnelStages,
   productInsights,
   overview,
-  dataQualitySummary,
-  unansweredQuotes,
+  recentActivities,
+  recentDesigns,
 }: DashboardWebsitesAndActivitySectionProps) {
   const websiteTotals = useMemo(() => {
     return websiteRows.reduce(
@@ -78,81 +83,7 @@ export const DashboardWebsitesAndActivitySection = memo(function DashboardWebsit
   }, [productInsights]);
 
   const maxProductInquiry = Math.max(1, ...topProducts.map((p) => p.inquiryCount));
-
-  const attentionItems = useMemo(() => {
-    const unreceivedCount = overview?.unreceivedLeadsCount ?? 0;
-    const overdueCount = overview?.overdue7DaysQuoteCount ?? 0;
-    const missingWebsiteCount = dataQualitySummary?.missingWebsiteCount ?? 0;
-    const missingProductCount = dataQualitySummary?.missingProductCount ?? 0;
-    const firstOverdue = unansweredQuotes[0];
-
-    return [
-      {
-        key: 'unreceived',
-        label: 'Khách chưa xác nhận tiếp nhận',
-        sub:
-          unreceivedCount > 0
-            ? 'Cần Sales bấm tiếp nhận để không trễ phản hồi'
-            : 'Tất cả khách đã được Sales tiếp nhận',
-        count: unreceivedCount,
-        href: canViewLeads ? `/leads?unreceived=1&${scopeQueryForLinks}` : '/reports',
-        tone:
-          unreceivedCount > 0
-            ? { box: 'bg-rose-50 text-rose-600', pill: 'bg-rose-100 text-rose-800' }
-            : { box: 'bg-slate-100 text-slate-500', pill: 'bg-slate-100 text-slate-500' },
-        icon: UserCheck,
-      },
-      {
-        key: 'overdue',
-        label: 'Báo giá quá 7 ngày chưa phản hồi',
-        sub: firstOverdue
-          ? `${firstOverdue.companyOrContact} · Chờ ${firstOverdue.daysWaiting} ngày`
-          : 'Không có báo giá quá hạn 7 ngày',
-        count: overdueCount,
-        href: canViewLeads ? `/leads?overdue7d=1&${scopeQueryForLinks}` : '/reports',
-        tone:
-          overdueCount > 0
-            ? { box: 'bg-amber-50 text-amber-700', pill: 'bg-amber-100 text-amber-900' }
-            : { box: 'bg-slate-100 text-slate-500', pill: 'bg-slate-100 text-slate-500' },
-        icon: BellRing,
-      },
-      {
-        key: 'missingWebsite',
-        label: 'Chờ Team MKT gắn Website nguồn',
-        sub:
-          missingWebsiteCount > 0
-            ? 'Lead Zalo / Hotline / Email chưa gắn về 4 web để tính CPL'
-            : 'Tất cả Lead đều đã phân bổ Website nguồn',
-        count: missingWebsiteCount,
-        href: canViewLeads ? `/leads?missingWebsite=1&${scopeQueryForLinks}` : '/reports',
-        tone:
-          missingWebsiteCount > 0
-            ? { box: 'bg-blue-50 text-[#1E3A8A]', pill: 'bg-blue-100 text-[#1E3A8A]' }
-            : { box: 'bg-slate-100 text-slate-500', pill: 'bg-slate-100 text-slate-500' },
-        icon: Globe,
-      },
-      {
-        key: 'missingProduct',
-        label: 'Hồ sơ chưa chọn sản phẩm quan tâm',
-        sub:
-          missingProductCount > 0
-            ? 'Bổ sung nhóm LED / Bảng điện tử để thống kê mặt hàng'
-            : 'Đã gắn đầy đủ sản phẩm quan tâm',
-        count: missingProductCount,
-        href: canViewLeads ? `/leads?missingProduct=1&${scopeQueryForLinks}` : '/reports',
-        tone:
-          missingProductCount > 0
-            ? { box: 'bg-violet-50 text-violet-700', pill: 'bg-violet-100 text-violet-800' }
-            : { box: 'bg-slate-100 text-slate-500', pill: 'bg-slate-100 text-slate-500' },
-        icon: PackageSearch,
-      },
-    ];
-  }, [overview, dataQualitySummary, unansweredQuotes, canViewLeads, scopeQueryForLinks]);
-
-  const totalAttentionCount = useMemo(
-    () => attentionItems.reduce((sum, item) => sum + item.count, 0),
-    [attentionItems],
-  );
+  const totalTeamUpdates = recentActivities.length + recentDesigns.length;
 
   const totalWinRateLabel =
     websiteTotals.validL2 > 0
@@ -343,18 +274,18 @@ export const DashboardWebsitesAndActivitySection = memo(function DashboardWebsit
               </button>
               <button
                 type="button"
-                onClick={() => onChangeRightCardTab('lead_attention')}
+                onClick={() => onChangeRightCardTab('team_activity')}
                 className={`px-3 py-1 rounded-lg font-semibold inline-flex items-center gap-1.5 transition ${
-                  rightCardTab === 'lead_attention'
+                  rightCardTab === 'team_activity'
                     ? 'bg-white text-slate-900 shadow-2xs'
                     : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
-                <AlertCircle className="w-3.5 h-3.5" />
-                <span>Cần xử lý ngay</span>
-                {totalAttentionCount > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold tabular-nums">
-                    {totalAttentionCount}
+                <Activity className="w-3.5 h-3.5" />
+                <span>Hoạt động KD &amp; Design</span>
+                {totalTeamUpdates > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-blue-50 text-[#1E3A8A] text-[10px] font-extrabold tabular-nums">
+                    {totalTeamUpdates}
                   </span>
                 )}
               </button>
@@ -473,42 +404,107 @@ export const DashboardWebsitesAndActivitySection = memo(function DashboardWebsit
               </div>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100 rounded-xl border border-slate-200/80 overflow-hidden">
-              {attentionItems.map((item) => {
-                const Icon = item.icon;
-                return (
+            <div className="space-y-3">
+              {/* Cập nhật hoạt động Kinh doanh gần nhất */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                  <span>Cập nhật Kinh doanh mới nhất</span>
                   <Link
-                    key={item.key}
-                    href={item.href}
-                    className="group px-3.5 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/90 transition bg-white"
+                    href={canViewLeads ? '/sales' : '/reports'}
+                    className="normal-case font-semibold text-[#1E3A8A] hover:underline"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span
-                        className={`w-8 h-8 rounded-lg grid place-items-center shrink-0 ${item.tone.box}`}
-                      >
-                        <Icon className="w-4 h-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900 group-hover:text-[#1E3A8A] truncate">
-                          {item.label}
-                        </p>
-                        <p className="text-[11px] text-slate-500 truncate mt-0.5">{item.sub}</p>
-                      </div>
-                    </div>
-                    <span
-                      className={`px-2.5 py-1 rounded-full text-xs font-extrabold tabular-nums shrink-0 ${item.tone.pill}`}
-                    >
-                      {item.count}
-                    </span>
+                    Xem tab Kinh doanh →
                   </Link>
-                );
-              })}
-              {totalAttentionCount === 0 && (
-                <div className="px-3.5 py-3 bg-emerald-50/60 text-emerald-800 text-xs font-medium flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Các hồ sơ khách hàng trong kỳ đều đang được xử lý gọn!</span>
                 </div>
-              )}
+                {recentActivities.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-4 text-center rounded-xl border border-dashed border-slate-200">
+                    Chưa ghi nhận hoạt động Kinh doanh mới gần đây.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-slate-100 rounded-xl border border-slate-200/80 overflow-hidden max-h-[225px] overflow-y-auto [scrollbar-width:thin]">
+                    {recentActivities.slice(0, 6).map((act) => (
+                      <Link
+                        key={act.id}
+                        href={canViewLeads ? `/leads?highlight=${act.leadId}` : '/reports'}
+                        className="px-3 py-2.5 flex items-start justify-between gap-2.5 bg-white hover:bg-slate-50/90 transition text-xs"
+                      >
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <span
+                            className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${getActivityDotColor(
+                              act.actionType,
+                            )}`}
+                          />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-mono text-[11px] font-bold text-[#1E3A8A]">
+                                {formatCompactLeadCode(act.leadCode)}
+                              </span>
+                              {act.customerLabel && (
+                                <span className="font-semibold text-slate-900 truncate max-w-[170px]">
+                                  · {act.customerLabel}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-600 truncate mt-0.5">
+                              <strong className="text-slate-700">{act.actorName}</strong>: {act.summary}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="text-[10.5px] text-slate-400 tabular-nums shrink-0 whitespace-nowrap">
+                          {formatVnDateTime(act.createdAt)}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Cập nhật Thiết kế AI 3D / Banner */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                  <span className="inline-flex items-center gap-1">
+                    <Sparkles className="w-3.5 h-3.5 text-violet-600" />
+                    <span>Tiến độ Thiết kế AI gần đây</span>
+                  </span>
+                  {canViewDesign && (
+                    <Link href="/design" className="normal-case font-semibold text-violet-700 hover:underline">
+                      Mở Studio →
+                    </Link>
+                  )}
+                </div>
+                {recentDesigns.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-3 text-center rounded-xl border border-dashed border-slate-200">
+                    Chưa có yêu cầu Thiết kế AI phát sinh.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {recentDesigns.slice(0, 3).map((des) => (
+                      <Link
+                        key={des.id}
+                        href={canViewDesign ? '/design' : '/reports'}
+                        className="px-3 py-2 rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-violet-50/40 flex items-center justify-between gap-2 text-xs transition"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-semibold text-slate-800 truncate">{des.projectName}</p>
+                          <p className="text-[11px] text-slate-500">
+                            {des.leadCode ? `${formatCompactLeadCode(des.leadCode)} · ` : ''}
+                            {formatVnDateTime(des.updatedAt)}
+                          </p>
+                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                            des.designStatus === 'completed'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : 'bg-violet-50 text-violet-700 border border-violet-200'
+                          }`}
+                        >
+                          {des.designStatus === 'completed' ? 'Hoàn tất' : 'Đang xử lý'}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>

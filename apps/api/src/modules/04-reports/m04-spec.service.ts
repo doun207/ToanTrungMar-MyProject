@@ -634,6 +634,7 @@ export async function getM04ResultsReportSpec(
     classifiedProductRows,
     byProduct,
     byProductCatalog,
+    ledPitchBreakdown,
     productCategorySummaries,
     unclassifiedProductHints,
   } = aggregateM04ProductCatalog({
@@ -1642,6 +1643,7 @@ export async function getM04ResultsReportSpec(
       byCampaign,
       byProduct,
       byProductCatalog,
+      ledPitchBreakdown,
       productCategorySummaries,
       unclassifiedProductHints,
       monthlySummaryMatrix,

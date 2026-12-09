@@ -20,7 +20,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { hasBaPermission, type BaPermissionKey, type SessionUserDto } from '@toantrung/contracts';
+import { hasUserPermission, type BaPermissionKey, type SessionUserDto } from '@toantrung/contracts';
 import { apiRequest } from '../../http/client';
 
 interface SearchResultItem {
@@ -45,10 +45,10 @@ interface QuickCommandDef {
 }
 
 const GROUP_LABELS: Record<SearchResultItem['group'], string> = {
-  leads: 'Há»“ sÆ¡ Lead & KhÃ¡ch hÃ ng',
-  campaigns: 'Chiáº¿n dá»‹ch Quáº£ng cÃ¡o (M02)',
-  seo: 'BÃ i viáº¿t & Tá»« khÃ³a SEO (M03)',
-  design: 'Dá»± Ã¡n Thiáº¿t káº¿ Phá»‘i cáº£nh LED (M05)',
+  leads: 'Hồ sơ Lead & Khách hàng',
+  campaigns: 'Chiến dịch Quảng cáo (M02)',
+  seo: 'Bài viết & Từ khóa SEO (M03)',
+  design: 'Dự án Thiết kế Phối cảnh LED (M05)',
 };
 
 export function GlobalCommandPalette({
@@ -84,8 +84,8 @@ export function GlobalCommandPalette({
     const all: QuickCommandDef[] = [
       {
         id: 'cmd-create-lead',
-        label: 'Táº¡o há»“ sÆ¡ Lead má»›i',
-        description: 'Má»Ÿ nhanh biá»ƒu máº«u tiáº¿p nháº­n Lead má»›i táº¡i M01',
+        label: 'Tạo hồ sơ Lead mới',
+        description: 'Mở nhanh biểu mẫu tiếp nhận Lead mới tại M01',
         keywords: 'tao lead moi khach hang nhap tay intake',
         shortcut: 'M01',
         icon: FolderPlus,
@@ -97,8 +97,8 @@ export function GlobalCommandPalette({
       },
       {
         id: 'cmd-split-view',
-        label: 'Cháº¿ Ä‘á»™ Duyá»‡t LiÃªn HoÃ n 2 Cá»™t (Split-View)',
-        description: 'Duyá»‡t nhanh danh sÃ¡ch Lead bÃªn trÃ¡i + Há»“ sÆ¡ chi tiáº¿t cá»‘ Ä‘á»‹nh bÃªn pháº£i báº±ng phÃ­m â†‘/â†“',
+        label: 'Chế độ Duyệt Liên Hoàn 2 Cột (Split-View)',
+        description: 'Duyệt nhanh danh sách Lead bên trái + Hồ sơ chi tiết cố định bên phải bằng phím ↑/↓',
         keywords: 'split view duyet nhanh 2 cot triage lead',
         shortcut: 'Split',
         icon: Columns2,
@@ -110,8 +110,8 @@ export function GlobalCommandPalette({
       },
       {
         id: 'cmd-led-spec',
-        label: 'Báº£ng tÃ­nh Cabinet & Xuáº¥t Phiáº¿u Ká»¹ thuáº­t LED',
-        description: 'TÃ­nh Pixel Pitch, sá»‘ lÆ°á»£ng Cabinet, Ä‘á»™ phÃ¢n giáº£i & cÃ´ng suáº¥t Ä‘iá»‡n kW chuáº©n ToÃ n Trung',
+        label: 'Bảng tính Cabinet & Xuất Phiếu Kỹ thuật LED',
+        description: 'Tính Pixel Pitch, số lượng Cabinet, độ phân giải & công suất điện kW chuẩn Toàn Trung',
         keywords: 'bang tinh cabinet led pixel pitch p2 p2.5 p3 p4 phieu ky thuat pdf',
         shortcut: 'LED Spec',
         icon: Calculator,
@@ -123,8 +123,8 @@ export function GlobalCommandPalette({
       },
       {
         id: 'cmd-overdue-leads',
-        label: 'Lá»c Lead quÃ¡ háº¡n bÃ¡o giÃ¡ / ChÆ°a tiáº¿p nháº­n',
-        description: 'Má»Ÿ ngay danh sÃ¡ch cÃ¡c há»“ sÆ¡ cáº§n xá»­ lÃ½ gáº¥p trong ngÃ y',
+        label: 'Lọc Lead quá hạn báo giá / Chưa tiếp nhận',
+        description: 'Mở ngay danh sách các hồ sơ cần xử lý gấp trong ngày',
         keywords: 'lead qua han bao gia chua tiep nhan sla',
         shortcut: 'SLA',
         icon: Clock,
@@ -136,8 +136,8 @@ export function GlobalCommandPalette({
       },
       {
         id: 'cmd-export-reports',
-        label: 'Xuáº¥t bÃ¡o cÃ¡o Excel Ä‘iá»u hÃ nh',
-        description: 'Chuyá»ƒn tá»›i phÃ¢n há»‡ BÃ¡o cÃ¡o M04 vÃ  táº£i bÃ¡o cÃ¡o Excel chuáº©n cÃ´ng thá»©c',
+        label: 'Xuất báo cáo Excel điều hành',
+        description: 'Chuyển tới phân hệ Báo cáo M04 và tải báo cáo Excel chuẩn công thức',
         keywords: 'xuat bao cao excel m04 thong ke kpi',
         shortcut: 'Excel',
         icon: FileSpreadsheet,
@@ -146,8 +146,8 @@ export function GlobalCommandPalette({
       },
       {
         id: 'cmd-open-design',
-        label: 'Chuyá»ƒn sang Studio Thiáº¿t káº¿ Phá»‘i cáº£nh AI',
-        description: 'Má»Ÿ khÃ´ng gian dá»±ng phá»‘i cáº£nh 3D mÃ n hÃ¬nh LED & so sÃ¡nh TrÆ°á»›c/Sau',
+        label: 'Chuyển sang Studio Thiết kế Phối cảnh AI',
+        description: 'Mở không gian dựng phối cảnh 3D màn hình LED & so sánh Trước/Sau',
         keywords: 'thiet ke ai studio phoi canh 3d banner m05',
         shortcut: 'M05',
         icon: Sparkles,
@@ -156,8 +156,8 @@ export function GlobalCommandPalette({
       },
       {
         id: 'cmd-open-tracking',
-        label: 'Má»Ÿ Quáº£n lÃ½ Chiáº¿n dá»‹ch & Kiá»ƒm toÃ¡n Tracking',
-        description: 'Theo dÃµi Google Ads, GA4, CPL vÃ  cáº£nh bÃ¡o phá»…u thu tháº­p M02',
+        label: 'Mở Quản lý Chiến dịch & Kiểm toán Tracking',
+        description: 'Theo dõi Google Ads, GA4, CPL và cảnh báo phễu thu thập M02',
         keywords: 'chien dich google ads tracking ga4 cpl m02',
         shortcut: 'M02',
         icon: Crosshair,
@@ -166,8 +166,8 @@ export function GlobalCommandPalette({
       },
       {
         id: 'cmd-open-seo',
-        label: 'Má»Ÿ Tá»« khÃ³a & Kiá»ƒm Ä‘á»‹nh BÃ i viáº¿t SEO ngÃ nh LED',
-        description: 'PhÃ¢n tÃ­ch Search Console & cháº¥m Ä‘iá»ƒm ká»¹ thuáº­t B2B bÃ i viáº¿t M03',
+        label: 'Mở Từ khóa & Kiểm định Bài viết SEO ngành LED',
+        description: 'Phân tích Search Console & chấm điểm kỹ thuật B2B bài viết M03',
         keywords: 'seo tu khoa bai viet search console m03',
         shortcut: 'M03',
         icon: Megaphone,
@@ -176,8 +176,8 @@ export function GlobalCommandPalette({
       },
       {
         id: 'cmd-open-dashboard',
-        label: 'Vá» Trang Tá»•ng Quan Äiá»u HÃ nh',
-        description: 'Xem KPI thá»i gian thá»±c, bÃ n giao Lead vÃ  cáº£nh bÃ¡o phá»…u',
+        label: 'Về Trang Tổng Quan Điều Hành',
+        description: 'Xem KPI thời gian thực, bàn giao Lead và cảnh báo phễu',
         keywords: 'tong quan dashboard trang chu',
         shortcut: 'Home',
         icon: LayoutGrid,
@@ -186,8 +186,8 @@ export function GlobalCommandPalette({
       },
       {
         id: 'cmd-admin-governance',
-        label: 'Nháº­t kÃ½ Kiá»ƒm toÃ¡n & Tráº¡m Cháº©n Ä‘oÃ¡n Local (Admin)',
-        description: 'Tra cá»©u Audit Log TrÆ°á»›c â†’ Sau, sá»©c khá»e DB vÃ  giáº£ láº­p Webhook 1-click',
+        label: 'Nhật ký Kiểm toán & Trạm Chẩn đoán Local (Admin)',
+        description: 'Tra cứu Audit Log Trước → Sau, sức khỏe DB và giả lập Webhook 1-click',
         keywords: 'audit log nhat ky kiem toan chan doan webhook sandbox backup admin',
         shortcut: 'Admin',
         icon: ShieldCheck,
@@ -197,8 +197,8 @@ export function GlobalCommandPalette({
       },
       {
         id: 'cmd-admin-users',
-        label: 'Quáº£n lÃ½ NhÃ¢n sá»± & PhÃ¢n quyá»n 8 Vai trÃ²',
-        description: 'Má»Ÿ danh sÃ¡ch tÃ i khoáº£n, tráº¡ng thÃ¡i nháº­n Lead tá»± Ä‘á»™ng vÃ  khÃ³a phiÃªn',
+        label: 'Quản lý Nhân sự & Phân quyền 8 Vai trò',
+        description: 'Mở danh sách tài khoản, trạng thái nhận Lead tự động và khóa phiên',
         keywords: 'nhan su tai khoan user phan quyen admin',
         shortcut: 'Users',
         icon: Users,
@@ -208,8 +208,8 @@ export function GlobalCommandPalette({
       },
       {
         id: 'cmd-reports-hub',
-        label: 'Má»Ÿ BÃ¡o cÃ¡o Hiá»‡u suáº¥t LiÃªn phÃ²ng ban',
-        description: 'Äá»‘i chiáº¿u sá»‘ liá»‡u Kinh doanh â€“ Marketing â€“ Thiáº¿t káº¿ minh báº¡ch',
+        label: 'Mở Báo cáo Hiệu suất Liên phòng ban',
+        description: 'Đối chiếu số liệu Kinh doanh – Marketing – Thiết kế minh bạch',
         keywords: 'bao cao hieu suat phong ban m04',
         shortcut: 'M04',
         icon: BarChart3,
@@ -221,9 +221,9 @@ export function GlobalCommandPalette({
     return all.filter(
       (cmd) =>
         (!cmd.adminOnly || user.roleCode === 'ADMIN') &&
-        (!cmd.requiredPermission || hasBaPermission(user.roleCode, cmd.requiredPermission)),
+        (!cmd.requiredPermission || hasUserPermission(user, cmd.requiredPermission)),
     );
-  }, [user.roleCode, navigateAndDispatch]);
+  }, [user, navigateAndDispatch]);
 
   useEffect(() => {
     if (!open) {
@@ -332,7 +332,7 @@ export function GlobalCommandPalette({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Thanh lá»‡nh vÃ  tÃ¬m kiáº¿m toÃ n cá»¥c"
+      aria-label="Thanh lệnh và tìm kiếm toàn cục"
       className="fixed inset-0 z-[80] bg-slate-950/45 flex items-start justify-center pt-[10vh] px-3 sm:px-4"
       onClick={onClose}
     >
@@ -375,7 +375,7 @@ export function GlobalCommandPalette({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder='TÃ¬m mÃ£ TT-..., cÃ´ng ty, SÄT, chiáº¿n dá»‹ch hoáº·c gÃµ ">" Ä‘á»ƒ gá»i lá»‡nh nhanh...'
+            placeholder='Tìm mã TT-..., công ty, SĐT, chiến dịch hoặc gõ ">" để gọi lệnh nhanh...'
             className="flex-1 bg-transparent text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none"
             autoComplete="off"
             spellCheck={false}
@@ -386,13 +386,13 @@ export function GlobalCommandPalette({
               onClick={() => setQuery('')}
               className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-600"
             >
-              XÃ³a
+              Xóa
             </button>
           )}
           <button
             type="button"
             onClick={onClose}
-            aria-label="ÄÃ³ng báº£ng lá»‡nh"
+            aria-label="Đóng bảng lệnh"
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
           >
             <X className="w-4 h-4" />
@@ -404,9 +404,9 @@ export function GlobalCommandPalette({
           {filteredCommands.length > 0 && (
             <div>
               <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
-                <span>Lá»‡nh thao tÃ¡c nhanh ({filteredCommands.length})</span>
+                <span>Lệnh thao tác nhanh ({filteredCommands.length})</span>
                 <span className="font-normal normal-case text-slate-400">
-                  GÃµ <kbd className="px-1 py-0.5 bg-slate-100 rounded text-[10px]">&gt;</kbd> Ä‘á»ƒ chá»‰ lá»c lá»‡nh
+                  Gõ <kbd className="px-1 py-0.5 bg-slate-100 rounded text-[10px]">&gt;</kbd> để chỉ lọc lệnh
                 </span>
               </div>
               <div className="space-y-0.5">
@@ -467,11 +467,11 @@ export function GlobalCommandPalette({
             <div className="pt-1 border-t border-slate-100">
               {loading ? (
                 <div className="px-3 py-4 text-xs text-slate-400 text-center">
-                  Äang tra cá»©u dá»¯ liá»‡u theo phÃ¢n quyá»n {user.roleName}...
+                  Đang tra cứu dữ liệu theo phân quyền {user.roleName}...
                 </div>
               ) : results.length === 0 ? (
                 <div className="px-3 py-5 text-xs text-slate-400 text-center">
-                  KhÃ´ng tÃ¬m tháº¥y káº¿t quáº£ dá»¯ liá»‡u khá»›p vá»›i &ldquo;{query.trim()}&rdquo; trong pháº¡m vi quyá»n cá»§a báº¡n.
+                  Không tìm thấy kết quả dữ liệu khớp với &ldquo;{query.trim()}&rdquo; trong phạm vi quyền của bạn.
                 </div>
               ) : (
                 (['leads', 'campaigns', 'seo', 'design'] as const).map((grp) => {
@@ -529,25 +529,25 @@ export function GlobalCommandPalette({
           <div className="flex items-center gap-3">
             <span>
               <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px]">
-                â†‘â†“
+                ↑↓
               </kbd>{' '}
-              Di chuyá»ƒn
+              Di chuyển
             </span>
             <span>
               <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px]">
                 Enter
               </kbd>{' '}
-              Thá»±c thi
+              Thực thi
             </span>
             <span>
               <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px]">
                 Esc
               </kbd>{' '}
-              ÄÃ³ng
+              Đóng
             </span>
           </div>
           <span className="text-[10.5px] text-slate-400">
-            Báº£o máº­t ma tráº­n BA Â· Vai trÃ²: <strong className="text-slate-600">{user.roleName}</strong>
+            Bảo mật ma trận BA · Vai trò: <strong className="text-slate-600">{user.roleName}</strong>
           </span>
         </div>
       </div>

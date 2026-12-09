@@ -1,0 +1,22 @@
+{
+  "name": "Toàn Trung CRM — Quản trị Marketing & Kinh doanh",
+  "short_name": "Toàn Trung",
+  "description": "Hệ thống CRM Toàn Trung — Tiếp nhận Lead, Theo dõi Chiến dịch, SEO & Báo cáo.",
+  "start_url": "/leads",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0F275C",
+  "icons": [
+    {
+      "src": "/brand/logo-toan-trung.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/brand/logo-toan-trung.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

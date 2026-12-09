@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Bell,
   Building2,
   Check,
   CheckCircle2,
@@ -30,6 +31,7 @@ import { apiRequest, ApiClientError } from '@/core/http/client';
 import { useSession } from '@/core/session/SessionContext';
 import { GoogleOAuthManager } from '@/components/google-oauth/GoogleOAuthManager';
 import { AdminSyncCenterPanel } from '@/components/settings/AdminSyncCenterPanel';
+import { NotificationDeliverySettingsPanel } from '@/components/settings/NotificationDeliverySettingsPanel';
 import dynamic from 'next/dynamic';
 const EnterpriseGovernancePanel = dynamic(
   () => import('@/components/settings/EnterpriseGovernancePanel'),
@@ -60,8 +62,10 @@ export default function SettingsPage() {
   const [adminBranding, setAdminBranding] = useState<PublicBrandingDto>(branding);
   const [audits, setAudits] = useState<AuditItem[]>([]);
 
-  // Sub-tab navigation: 'system_health' | 'branding_identity' | 'google_integrations' | 'governance'
-  const [activeSettingsTab, setActiveSettingsTab] = useState<'system_health' | 'branding_identity' | 'google_integrations' | 'governance'>('google_integrations');
+  // Sub-tab navigation: 'system_health' | 'branding_identity' | 'google_integrations' | 'notifications_delivery' | 'governance'
+  const [activeSettingsTab, setActiveSettingsTab] = useState<
+    'system_health' | 'branding_identity' | 'google_integrations' | 'notifications_delivery' | 'governance'
+  >('google_integrations');
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -69,6 +73,7 @@ export default function SettingsPage() {
     if (t === 'branding' || t === 'branding_identity') setActiveSettingsTab('branding_identity');
     else if (t === 'health' || t === 'system_health') setActiveSettingsTab('system_health');
     else if (t === 'sync' || t === 'google_integrations') setActiveSettingsTab('google_integrations');
+    else if (t === 'notifications_delivery' || t === 'notifications') setActiveSettingsTab('notifications_delivery');
     else if (t === 'governance' || t === 'diagnostics' || t === 'audit') setActiveSettingsTab('governance');
   }, []);
 
@@ -691,6 +696,20 @@ export default function SettingsPage() {
           <button
             type="button"
             role="tab"
+            aria-selected={activeSettingsTab === 'notifications_delivery'}
+            onClick={() => setActiveSettingsTab('notifications_delivery')}
+            className={`px-4 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition-all ${
+              activeSettingsTab === 'notifications_delivery'
+                ? 'bg-[#1E3A8A] text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Bell className="w-3.5 h-3.5" />
+            <span>Thông báo &amp; Giờ hành chính</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeSettingsTab === 'system_health'}
             onClick={() => setActiveSettingsTab('system_health')}
             className={`px-4 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition-all ${
@@ -723,6 +742,10 @@ export default function SettingsPage() {
           SUB-TAB: GOOGLE OAUTH 2.0 INTEGRATION (MODULES 02, 03, 04)
       ===================================================================== */}
       {activeSettingsTab === 'governance' && <EnterpriseGovernancePanel />}
+
+      {activeSettingsTab === 'notifications_delivery' && (
+        <NotificationDeliverySettingsPanel />
+      )}
 
       {activeSettingsTab === 'google_integrations' && (
         <div className="space-y-6">

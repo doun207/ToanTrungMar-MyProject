@@ -52,7 +52,7 @@ import {
   composeLeadDistrictField,
   formatContactChannelClean,
   formatLeadLocationLabel,
-  hasBaPermission,
+  hasUserPermission,
   inferAreaTypeFromProvince,
   splitLeadDistrictField,
   type ContactChannel,
@@ -278,7 +278,7 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
         e.preventDefault();
         (document.getElementById('tt-global-search-input') as HTMLInputElement | null)?.focus();
       } else if (e.key === 'n' || e.key === 'N') {
-        if (user && hasBaPermission(user.roleCode, 'LEAD_CREATE')) {
+        if (user && hasUserPermission(user, 'LEAD_CREATE')) {
           e.preventDefault();
           setShowCreateModal(true);
         }
@@ -558,7 +558,7 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get('create') === '1' && user && hasBaPermission(user.roleCode, 'LEAD_CREATE')) {
+    if (params.get('create') === '1' && user && hasUserPermission(user, 'LEAD_CREATE')) {
       setShowCreateModal(true);
       params.delete('create');
       const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
@@ -675,8 +675,8 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
   const canEditLead = useCallback(
     (lead: LeadItemDto | null): boolean => {
       if (!lead || !user || lead.isAnonymized) return false;
-      if (!hasBaPermission(user.roleCode, 'LEAD_UPDATE_PIPELINE')) return false;
-      if (hasBaPermission(user.roleCode, 'LEAD_VIEW_ALL')) return true;
+      if (!hasUserPermission(user, 'LEAD_UPDATE_PIPELINE')) return false;
+      if (hasUserPermission(user, 'LEAD_VIEW_ALL')) return true;
       // Strict Sales scope: chỉ sửa Lead đang gán cho chính mình (hoặc chưa gán nào)
       return lead.assignedSalesId !== null ? lead.assignedSalesId === user.id : true;
     },
@@ -758,10 +758,10 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
     return ['BOD', 'ADMIN', 'SALES_LEAD', 'SALES'].includes(user.roleCode);
   }, [user]);
 
-  const canCreate = user ? hasBaPermission(user.roleCode, 'LEAD_CREATE') : false;
-  const canUpdatePipeline = user ? hasBaPermission(user.roleCode, 'LEAD_UPDATE_PIPELINE') : false;
-  const canReassign = user ? hasBaPermission(user.roleCode, 'LEAD_REASSIGN') : false;
-  const canUploadAttachment = user ? hasBaPermission(user.roleCode, 'ATTACHMENT_UPLOAD_VIEW') : false;
+  const canCreate = user ? hasUserPermission(user, 'LEAD_CREATE') : false;
+  const canUpdatePipeline = user ? hasUserPermission(user, 'LEAD_UPDATE_PIPELINE') : false;
+  const canReassign = user ? hasUserPermission(user, 'LEAD_REASSIGN') : false;
+  const canUploadAttachment = user ? hasUserPermission(user, 'ATTACHMENT_UPLOAD_VIEW') : false;
 
   const groupedProducts = useMemo(() => {
     return {

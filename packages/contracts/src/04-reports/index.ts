@@ -269,6 +269,17 @@ export interface M04ProductCatalogRowDto {
   requestedDimensions: string[];
 }
 
+export interface M04LedPitchStatDto {
+  pitchKey: string;
+  groupLabel: string;
+  leadCount: number;
+  validCount: number;
+  quotedCount: number;
+  wonCount: number;
+  winRatePct: number | null;
+  sharePct: number | null;
+}
+
 export interface M04ProductCategorySummaryDto {
   categoryGroup: M04ProductCategoryGroup;
   categoryLabel: string;

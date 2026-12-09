@@ -410,6 +410,9 @@ export function SalesActivityWorkspace() {
   const initialSalesId = searchParams?.get('salesId') || 'all';
 
   const [salesId, setSalesId] = useState<string>(initialSalesId);
+  const [barMetricMode, setBarMetricMode] = useState<
+    'grouped' | 'new_lead' | 'quoting' | 'won' | 'lost'
+  >('grouped');
   const [preset, setPreset] = useState<string>('30D');
   const [from, setFrom] = useState<string>('');
   const [to, setTo] = useState<string>('');
@@ -487,10 +490,25 @@ export function SalesActivityWorkspace() {
     setTo(next.to);
   };
 
-  const maxSalesBarTotal = useMemo(() => {
+  const maxSalesBarValue = useMemo(() => {
     if (!data || data.bySalesChart.length === 0) return 1;
-    return Math.max(1, ...data.bySalesChart.map((r) => r.total));
-  }, [data]);
+    if (barMetricMode === 'new_lead') {
+      return Math.max(1, ...data.bySalesChart.map((r) => r.newLead));
+    }
+    if (barMetricMode === 'quoting') {
+      return Math.max(1, ...data.bySalesChart.map((r) => r.quoting + r.quoteSent));
+    }
+    if (barMetricMode === 'won') {
+      return Math.max(1, ...data.bySalesChart.map((r) => r.won));
+    }
+    if (barMetricMode === 'lost') {
+      return Math.max(1, ...data.bySalesChart.map((r) => r.lost));
+    }
+    return Math.max(
+      1,
+      ...data.bySalesChart.flatMap((r) => [r.newLead, r.quoting + r.quoteSent, r.won, r.lost]),
+    );
+  }, [data, barMetricMode]);
 
   const donutGeometry = useMemo(() => {
     const items = (data?.byStatusDonut || []).filter((s) => s.count > 0);
@@ -829,19 +847,33 @@ export function SalesActivityWorkspace() {
                 Biểu đồ cột: Hiệu suất &amp; Tiến độ Lead theo Sales
               </h2>
             </div>
-            <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
-              <span className="inline-flex items-center gap-1">
-                <i className="w-2.5 h-2.5 rounded-xs bg-sky-500 inline-block" /> Mới
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <i className="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block" /> Báo giá
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <i className="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block" /> Đã chốt
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <i className="w-2.5 h-2.5 rounded-xs bg-rose-400 inline-block" /> Thất bại
-              </span>
+            <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100/90 p-1 text-[11px]">
+              {(
+                [
+                  { key: 'grouped', label: 'Tất cả (tách cột)', dot: '' },
+                  { key: 'new_lead', label: 'Mới', dot: 'bg-sky-500' },
+                  { key: 'quoting', label: 'Báo giá', dot: 'bg-amber-400' },
+                  { key: 'won', label: 'Đã chốt', dot: 'bg-emerald-500' },
+                  { key: 'lost', label: 'Thất bại', dot: 'bg-rose-400' },
+                ] as const
+              ).map((opt) => {
+                const active = barMetricMode === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setBarMetricMode(opt.key)}
+                    className={`px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 transition ${
+                      active
+                        ? 'bg-white text-slate-900 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {opt.dot && <i className={`w-2 h-2 rounded-xs ${opt.dot} inline-block`} />}
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -851,25 +883,29 @@ export function SalesActivityWorkspace() {
             </div>
           ) : (
             <div className="overflow-x-auto pb-1">
-              <div className="min-w-[420px] h-[250px] pt-6 pb-2 px-2 flex items-end justify-around gap-3 border-b border-slate-200/90">
+              <div className="min-w-[440px] h-[240px] pt-6 pb-2 px-2 flex items-end justify-around gap-3 border-b border-slate-200/90">
                 {data.bySalesChart.map((row) => {
                   const isSelected =
                     row.salesUserId !== null && String(row.salesUserId) === salesId;
                   const quotingCombined = row.quoting + row.quoteSent;
-                  const barMaxPx = 156;
-                  const totalPx =
-                    row.total > 0
-                      ? Math.max(18, Math.round((row.total / maxSalesBarTotal) * barMaxPx))
-                      : 6;
-                  const segPx = (val: number) =>
-                    row.total > 0 && val > 0
-                      ? Math.max(4, Math.round((val / row.total) * totalPx))
-                      : 0;
+                  const barMaxPx = 152;
+                  const scaleBar = (val: number) =>
+                    val > 0 ? Math.max(10, Math.round((val / maxSalesBarValue) * barMaxPx)) : 4;
                   const shortName = row.salesFullName
                     .trim()
                     .split(/\s+/)
                     .slice(-2)
                     .join(' ');
+
+                  const metricSeries = [
+                    { key: 'new_lead', label: 'Mới', value: row.newLead, color: 'bg-sky-500' },
+                    { key: 'quoting', label: 'Báo giá', value: quotingCombined, color: 'bg-amber-400' },
+                    { key: 'won', label: 'Đã chốt', value: row.won, color: 'bg-emerald-500' },
+                    { key: 'lost', label: 'Thất bại', value: row.lost, color: 'bg-rose-400' },
+                  ] as const;
+
+                  const singleSeries = metricSeries.find((m) => m.key === barMetricMode);
+
                   return (
                     <button
                       key={row.salesUserId ?? 'unassigned'}
@@ -882,58 +918,62 @@ export function SalesActivityWorkspace() {
                           );
                         }
                       }}
-                      className={`group flex-1 max-w-[96px] flex flex-col items-center justify-end gap-1.5 px-1.5 py-1 rounded-xl transition ${
+                      className={`group flex-1 max-w-[118px] flex flex-col items-center justify-end gap-1.5 px-1.5 py-1 rounded-xl transition ${
                         isSelected ? 'bg-blue-50/70 ring-1 ring-[#1E3A8A]/30' : 'hover:bg-slate-50'
                       }`}
                     >
-                      <span className="text-xs font-extrabold text-slate-900 tabular-nums">
-                        {row.total}
-                      </span>
-                      <div
-                        style={{ height: `${totalPx}px` }}
-                        className="w-10 sm:w-11 rounded-t-lg bg-slate-100 overflow-hidden flex flex-col-reverse shadow-2xs group-hover:scale-[1.03] transition-transform"
-                      >
-                        {row.won > 0 && (
-                          <div
-                            style={{ height: `${segPx(row.won)}px` }}
-                            className="w-full bg-emerald-500"
-                          />
-                        )}
-                        {quotingCombined > 0 && (
-                          <div
-                            style={{ height: `${segPx(quotingCombined)}px` }}
-                            className="w-full bg-amber-400"
-                          />
-                        )}
-                        {row.newLead > 0 && (
-                          <div
-                            style={{ height: `${segPx(row.newLead)}px` }}
-                            className="w-full bg-sky-500"
-                          />
-                        )}
-                        {row.lost > 0 && (
-                          <div
-                            style={{ height: `${segPx(row.lost)}px` }}
-                            className="w-full bg-rose-400"
-                          />
-                        )}
-                      </div>
+                      {barMetricMode === 'grouped' ? (
+                        <div className="h-[168px] flex items-end justify-center gap-1.5">
+                          {metricSeries.map((seg) => (
+                            <div
+                              key={seg.key}
+                              className="flex flex-col items-center justify-end gap-0.5"
+                              title={`${seg.label}: ${seg.value}`}
+                            >
+                              <span className="text-[10px] font-bold text-slate-600 tabular-nums leading-none">
+                                {seg.value}
+                              </span>
+                              <div
+                                style={{ height: `${scaleBar(seg.value)}px` }}
+                                className={`w-3.5 sm:w-4 rounded-t-md transition-transform group-hover:scale-y-[1.03] ${
+                                  seg.value > 0 ? seg.color : 'bg-slate-200/80'
+                                }`}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        singleSeries && (
+                          <div className="h-[168px] flex flex-col items-center justify-end gap-1">
+                            <span className="text-xs font-extrabold text-slate-900 tabular-nums">
+                              {singleSeries.value}
+                            </span>
+                            <div
+                              style={{ height: `${scaleBar(singleSeries.value)}px` }}
+                              className={`w-10 sm:w-11 rounded-t-lg transition-transform group-hover:scale-[1.03] ${
+                                singleSeries.value > 0 ? singleSeries.color : 'bg-slate-200/80'
+                              }`}
+                            />
+                          </div>
+                        )
+                      )}
+
                       <span
-                        className={`text-[11px] font-semibold truncate max-w-[88px] text-center leading-tight mt-1 ${
+                        className={`text-[11px] font-semibold truncate max-w-[96px] text-center leading-tight mt-1 ${
                           isSelected ? 'text-[#1E3A8A] font-bold' : 'text-slate-700'
                         }`}
                       >
                         {shortName}
                       </span>
-                      <span className="text-[10px] text-emerald-700 font-semibold tabular-nums">
-                        Chốt {row.won}
+                      <span className="text-[10px] text-slate-500 font-semibold tabular-nums">
+                        Tổng {row.total} · Chốt <strong className="text-emerald-700">{row.won}</strong>
                       </span>
                     </button>
                   );
                 })}
               </div>
               <p className="text-[11px] text-slate-400 mt-2">
-                Nhấn trực tiếp vào cột từng nhân viên Sales để lọc toàn bộ bảng tiến độ &amp; nhật ký bên dưới.
+                Chọn từng trạng thái ở góc trên để xem biểu đồ riêng hoặc nhấn trực tiếp vào cột nhân viên để lọc bảng tiến độ bên dưới.
               </p>
             </div>
           )}
@@ -1430,11 +1470,6 @@ export function SalesActivityWorkspace() {
                   const isExpanded =
                     expandedSalesIds.includes(s.salesId) ||
                     (expandedSalesIds.length === 0 && sIdx === 0);
-                  const wNew = Math.round((s.newLeadCount / s.stageTotal) * 100);
-                  const wQuoting = Math.round((s.quotingCount / s.stageTotal) * 100);
-                  const wSent = Math.round((s.quoteSentCount / s.stageTotal) * 100);
-                  const wWon = Math.round((s.wonCount / s.stageTotal) * 100);
-                  const wLost = Math.max(0, 100 - wNew - wQuoting - wSent - wWon);
 
                   return (
                     <div
@@ -1450,6 +1485,9 @@ export function SalesActivityWorkspace() {
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                               <h3 className="text-sm font-bold text-slate-900">{s.salesName}</h3>
+                              <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#1E3A8A] text-[11px] font-semibold tabular-nums">
+                                Tổng kỳ: {s.assignedInPeriod}
+                              </span>
                               <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold tabular-nums">
                                 Đang mở: {s.openLeadCount} Lead
                               </span>
@@ -1472,26 +1510,7 @@ export function SalesActivityWorkspace() {
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-3">
-                          <div className="grid grid-cols-4 gap-2 text-center bg-slate-50/90 border border-slate-200/80 rounded-xl px-3 py-1.5 text-[11px] tabular-nums">
-                            <div>
-                              <span className="text-slate-400 block">Giao (kỳ)</span>
-                              <strong className="text-slate-900 text-xs">{s.assignedInPeriod}</strong>
-                            </div>
-                            <div>
-                              <span className="text-slate-400 block">Đã nhận</span>
-                              <strong className="text-emerald-700 text-xs">{s.receivedInPeriod}</strong>
-                            </div>
-                            <div>
-                              <span className="text-slate-400 block">Báo giá</span>
-                              <strong className="text-indigo-700 text-xs">{s.quotesSentInPeriod}</strong>
-                            </div>
-                            <div>
-                              <span className="text-slate-400 block">Đã chốt</span>
-                              <strong className="text-emerald-700 text-xs">{s.wonCount}</strong>
-                            </div>
-                          </div>
-
+                        <div className="flex items-center gap-2 shrink-0">
                           <button
                             type="button"
                             onClick={() =>
@@ -1513,21 +1532,50 @@ export function SalesActivityWorkspace() {
                         </div>
                       </div>
 
-                      {/* Thanh phân bổ 5 bước của Sales */}
-                      <div className="px-4 pb-3 space-y-1.5">
-                        <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex">
-                          {wNew > 0 && <div style={{ width: `${wNew}%` }} className="bg-sky-400" title={`Vừa nhận: ${s.newLeadCount}`} />}
-                          {wQuoting > 0 && <div style={{ width: `${wQuoting}%` }} className="bg-amber-400" title={`Đang báo giá: ${s.quotingCount}`} />}
-                          {wSent > 0 && <div style={{ width: `${wSent}%` }} className="bg-indigo-500" title={`Đã gửi BG: ${s.quoteSentCount}`} />}
-                          {wWon > 0 && <div style={{ width: `${wWon}%` }} className="bg-emerald-500" title={`Chốt: ${s.wonCount}`} />}
-                          {wLost > 0 && <div style={{ width: `${wLost}%` }} className="bg-rose-400" title={`Thất bại: ${s.lostCount}`} />}
+                      {/* 5 ô trạng thái tách rời rõ ràng giống tab Quản lí khách */}
+                      <div className="px-4 pb-3.5 grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                        <div className="rounded-xl border border-sky-200/80 bg-sky-50/45 px-3 py-2 flex flex-col justify-between gap-1">
+                          <span className="text-[11px] font-semibold text-sky-900">
+                            Vừa nhận thông tin
+                          </span>
+                          <div className="flex items-baseline justify-between gap-2">
+                            <strong className="text-lg font-extrabold text-sky-700 tabular-nums leading-none">
+                              {s.newLeadCount}
+                            </strong>
+                            <span className="text-[10px] text-sky-700/80">Đã nhận: {s.receivedInPeriod}</span>
+                          </div>
                         </div>
-                        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 tabular-nums">
-                          <span><i className="inline-block w-2 h-2 rounded-full bg-sky-400 mr-1" />Vừa nhận: <strong>{s.newLeadCount}</strong></span>
-                          <span><i className="inline-block w-2 h-2 rounded-full bg-amber-400 mr-1" />Đang báo giá: <strong>{s.quotingCount}</strong></span>
-                          <span><i className="inline-block w-2 h-2 rounded-full bg-indigo-500 mr-1" />Đã gửi BG: <strong>{s.quoteSentCount}</strong></span>
-                          <span><i className="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1" />Chốt: <strong>{s.wonCount}</strong></span>
-                          <span><i className="inline-block w-2 h-2 rounded-full bg-rose-400 mr-1" />Thất bại: <strong>{s.lostCount}</strong></span>
+                        <div className="rounded-xl border border-amber-200/80 bg-amber-50/45 px-3 py-2 flex flex-col justify-between gap-1">
+                          <span className="text-[11px] font-semibold text-amber-900">
+                            Đang soạn báo giá
+                          </span>
+                          <strong className="text-lg font-extrabold text-amber-700 tabular-nums leading-none">
+                            {s.quotingCount}
+                          </strong>
+                        </div>
+                        <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/45 px-3 py-2 flex flex-col justify-between gap-1">
+                          <span className="text-[11px] font-semibold text-indigo-900">
+                            Đã gửi báo giá
+                          </span>
+                          <strong className="text-lg font-extrabold text-indigo-700 tabular-nums leading-none">
+                            {s.quoteSentCount}
+                          </strong>
+                        </div>
+                        <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/45 px-3 py-2 flex flex-col justify-between gap-1">
+                          <span className="text-[11px] font-semibold text-emerald-900">
+                            Chốt thành công
+                          </span>
+                          <strong className="text-lg font-extrabold text-emerald-700 tabular-nums leading-none">
+                            {s.wonCount}
+                          </strong>
+                        </div>
+                        <div className="rounded-xl border border-rose-200/80 bg-rose-50/40 px-3 py-2 flex flex-col justify-between gap-1 col-span-2 sm:col-span-1">
+                          <span className="text-[11px] font-semibold text-rose-900">
+                            Thất bại
+                          </span>
+                          <strong className="text-lg font-extrabold text-rose-700 tabular-nums leading-none">
+                            {s.lostCount}
+                          </strong>
                         </div>
                       </div>
 
@@ -1872,7 +1920,7 @@ export function SalesActivityWorkspace() {
                                   <span className="text-slate-500">{chg.fieldLabel}:</span>
                                   {chg.from && chg.from !== '—' && (
                                     <>
-                                      <span className="line-through text-slate-400">{chg.from}</span>
+                                      <span className="text-slate-600">{chg.from}</span>
                                       <span className="text-slate-400">→</span>
                                     </>
                                   )}

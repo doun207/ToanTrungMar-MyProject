@@ -23,6 +23,10 @@ import {
   verifyPassword,
 } from './password';
 import {
+  getRbacPolicyConfig,
+  resolveEffectiveAccessForUser,
+} from './rbac-policy.service';
+import {
   createSessionRecord,
   findActiveSessionByTokenHash,
   findUserById,
@@ -275,7 +279,15 @@ export async function authenticateUser(input: {
     ipAddress: input.ipAddress,
   });
 
-  const coverMap = await getUserCoverMap();
+  const [coverMap, rbacPolicy] = await Promise.all([
+    getUserCoverMap(),
+    getRbacPolicyConfig(),
+  ]);
+  const effectiveAccess = resolveEffectiveAccessForUser(
+    user.id,
+    user.role.roleCode as RoleCode,
+    rbacPolicy,
+  );
 
   return {
     user: {
@@ -290,6 +302,7 @@ export async function authenticateUser(input: {
       department: user.department as DepartmentCode,
       isActive: user.isActive,
       csrfToken,
+      ...effectiveAccess,
     },
     rawSessionToken: rawToken,
     expiresAt,
@@ -309,9 +322,10 @@ export async function resolveSessionFromToken(rawToken: string | undefined | nul
     return cached.value;
   }
 
-  const [session, coverMap] = await Promise.all([
+  const [session, coverMap, rbacPolicy] = await Promise.all([
     findActiveSessionByTokenHash(tokenHash),
     getUserCoverMap(),
+    getRbacPolicyConfig(),
   ]);
   if (!session) {
     sessionCache.delete(tokenHash);
@@ -325,6 +339,12 @@ export async function resolveSessionFromToken(rawToken: string | undefined | nul
     sessionCache.delete(tokenHash);
     return null;
   }
+
+  const effectiveAccess = resolveEffectiveAccessForUser(
+    session.user.id,
+    session.user.role.roleCode as RoleCode,
+    rbacPolicy,
+  );
 
   const resolved = {
     sessionId: session.id,
@@ -340,6 +360,7 @@ export async function resolveSessionFromToken(rawToken: string | undefined | nul
       department: session.user.department as DepartmentCode,
       isActive: session.user.isActive,
       csrfToken: session.csrfToken,
+      ...effectiveAccess,
     },
   };
 

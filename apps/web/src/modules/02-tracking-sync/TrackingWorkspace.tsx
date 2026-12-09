@@ -23,7 +23,7 @@ import {
 import {
   UI_VOCABULARY,
   formatSafePeriodComparison,
-  hasBaPermission,
+  hasUserPermission,
   type M02CampaignRowDto,
   type M02TrafficInteractionDto,
   type WebsiteConfigItemDto,
@@ -98,7 +98,7 @@ import {
 export function TrackingWorkspace() {
   const { user } = useSession();
   const [auditLineageMetric, setAuditLineageMetric] = useState<LineageMetricType | null>(null);
-  const canDirectDesign = Boolean(user && hasBaPermission(user.roleCode, 'AI_DESIGN'));
+  const canDirectDesign = Boolean(user && hasUserPermission(user, 'AI_DESIGN'));
   const { scope, hydrated, updateScope } = useDashboardScope();
   const [compareEnabled, setCompareEnabled] = useState(false);
   const [activeSection, setActiveSection] = useState<TrackingSectionId>(() => {
@@ -106,6 +106,7 @@ export function TrackingWorkspace() {
       const qs = new URLSearchParams(window.location.search);
       const sec = qs.get('section');
       if (sec === 'devices_geo' || sec === 'actions') return 'landing_pages';
+      if (sec === 'ads_search_terms') return 'ads_campaigns';
       if (sec && VALID_TRACKING_SECTIONS.has(sec)) return sec as TrackingSectionId;
       const t = qs.get('tab');
       if (t === 'ads') return 'ads_campaigns';
@@ -117,6 +118,9 @@ export function TrackingWorkspace() {
       }>('tracking');
       if (saved?.activeSection === 'devices_geo' || saved?.activeSection === 'actions') {
         return 'landing_pages';
+      }
+      if (saved?.activeSection === 'ads_search_terms') {
+        return 'ads_campaigns';
       }
       if (saved?.activeSection && VALID_TRACKING_SECTIONS.has(saved.activeSection)) {
         return saved.activeSection as TrackingSectionId;
@@ -513,7 +517,7 @@ export function TrackingWorkspace() {
                 },
               ]}
             />
-            {user && hasBaPermission(user.roleCode, 'LEAD_VIEW_OWN') && (
+            {user && hasUserPermission(user, 'LEAD_VIEW_OWN') && (
               <button
                 type="button"
                 onClick={() => setAuditLineageMetric('ad_attributed_leads')}
@@ -628,14 +632,6 @@ export function TrackingWorkspace() {
                   icon: Link2,
                   badge: ads?.breakdowns.landingPages?.length
                     ? ads.breakdowns.landingPages.length
-                    : null,
-                },
-                {
-                  id: 'ads_search_terms',
-                  label: 'Cụm từ tìm kiếm',
-                  icon: Search,
-                  badge: ads?.breakdowns.searchTerms?.length
-                    ? ads.breakdowns.searchTerms.length
                     : null,
                 },
                 {

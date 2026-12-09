@@ -74,7 +74,7 @@ export function GoogleOAuthManager({
         setAdsMccIdInput((prev) => prev || res.adsConfig?.loginCustomerId || '');
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lá»—i láº¥y tráº¡ng thÃ¡i káº¿t ná»‘i Google.');
+      setErrorMsg(err instanceof Error ? err.message : 'Lỗi lấy trạng thái kết nối Google.');
     } finally {
       setLoading(false);
     }
@@ -88,14 +88,14 @@ export function GoogleOAuthManager({
       const params = new URLSearchParams(window.location.search);
       const authState = params.get('google_auth');
       if (authState === 'success') {
-        const email = params.get('email') || 'tÃ i khoáº£n Google';
-        setFeedbackMsg(`ÄÃ£ káº¿t ná»‘i Google OAuth 2.0 thÃ nh cÃ´ng vá»›i email: ${email}!`);
+        const email = params.get('email') || 'tài khoản Google';
+        setFeedbackMsg(`Đã kết nối Google OAuth 2.0 thành công với email: ${email}!`);
         // Remove query params cleanly
         window.history.replaceState({}, document.title, window.location.pathname);
         void fetchStatus();
       } else if (authState === 'error') {
-        const msg = params.get('msg') || 'XÃ¡c thá»±c Google khÃ´ng thÃ nh cÃ´ng.';
-        setErrorMsg(`Lá»—i Google OAuth: ${msg}`);
+        const msg = params.get('msg') || 'Xác thực Google không thành công.';
+        setErrorMsg(`Lỗi Google OAuth: ${msg}`);
         window.history.replaceState({}, document.title, window.location.pathname);
       }
     }
@@ -120,7 +120,7 @@ export function GoogleOAuthManager({
       // Redirect browser directly to Google OAuth Consent screen
       window.location.href = res.authUrl;
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'KhÃ´ng thá»ƒ khá»Ÿi Ä‘á»™ng káº¿t ná»‘i Google.');
+      setErrorMsg(err instanceof Error ? err.message : 'Không thể khởi động kết nối Google.');
     } finally {
       setBusy(false);
     }
@@ -128,7 +128,7 @@ export function GoogleOAuthManager({
 
   const handleSaveClientConfig = async () => {
     if (!clientIdInput.trim() || !clientSecretInput.trim()) {
-      setErrorMsg('Vui lÃ²ng Ä‘iá»n Ä‘áº§y Ä‘á»§ cáº£ Google Client ID vÃ  Client Secret.');
+      setErrorMsg('Vui lòng điền đầy đủ cả Google Client ID và Client Secret.');
       return;
     }
     setBusy(true);
@@ -160,7 +160,7 @@ export function GoogleOAuthManager({
         window.location.href = authRes.authUrl;
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lá»—i lÆ°u cáº¥u hÃ¬nh Google Client.');
+      setErrorMsg(err instanceof Error ? err.message : 'Lỗi lưu cấu hình Google Client.');
     } finally {
       setBusy(false);
     }
@@ -183,7 +183,7 @@ export function GoogleOAuthManager({
       setFeedbackMsg(res.message);
       if (onSyncCompleted) onSyncCompleted();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lá»—i kÃ­ch hoáº¡t káº¿t ná»‘i máº«u.');
+      setErrorMsg(err instanceof Error ? err.message : 'Lỗi kích hoạt kết nối mẫu.');
     } finally {
       setBusy(false);
     }
@@ -209,7 +209,7 @@ export function GoogleOAuthManager({
       setFeedbackMsg(res.message);
       setShowDisconnectConfirm(false);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lá»—i ngáº¯t káº¿t ná»‘i Google.');
+      setErrorMsg(err instanceof Error ? err.message : 'Lỗi ngắt kết nối Google.');
     } finally {
       setBusy(false);
     }
@@ -245,7 +245,7 @@ export function GoogleOAuthManager({
       setFeedbackMsg(res.message);
       if (onSyncCompleted) onSyncCompleted();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lá»—i lÆ°u cáº¥u hÃ¬nh Google Ads API.');
+      setErrorMsg(err instanceof Error ? err.message : 'Lỗi lưu cấu hình Google Ads API.');
     } finally {
       setBusy(false);
     }
@@ -268,7 +268,7 @@ export function GoogleOAuthManager({
       setFeedbackMsg(res.message);
       if (onSyncCompleted) onSyncCompleted();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lá»—i Ä‘á»“ng bá»™ dá»¯ liá»‡u Google.');
+      setErrorMsg(err instanceof Error ? err.message : 'Lỗi đồng bộ dữ liệu Google.');
     } finally {
       setBusy(false);
     }
@@ -278,7 +278,7 @@ export function GoogleOAuthManager({
     return (
       <div className="flex items-center gap-2 p-3 text-xs text-slate-500 bg-slate-50 rounded-xl border border-slate-200">
         <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
-        <span>Äang kiá»ƒm tra káº¿t ná»‘i Google OAuth...</span>
+        <span>Đang kiểm tra kết nối Google OAuth...</span>
       </div>
     );
   }
@@ -300,8 +300,8 @@ export function GoogleOAuthManager({
             <div>
               <div className="flex items-center gap-2 font-bold text-xs sm:text-sm text-emerald-950 flex-wrap">
                 <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                <span>Google Ä‘Ã£ káº¿t ná»‘i:</span>
-                <span className="font-mono text-emerald-900">{status.connectedEmail || 'TÃ i khoáº£n CÃ´ng ty'}</span>
+                <span>Google đã kết nối:</span>
+                <span className="font-mono text-emerald-900">{status.connectedEmail || 'Tài khoản Công ty'}</span>
                 {status.isSandboxDemo && (
                   <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-semibold border border-amber-300">
                     Demo Sandbox
@@ -309,9 +309,9 @@ export function GoogleOAuthManager({
                 )}
               </div>
               <div className="text-[11px] text-emerald-800 mt-0.5 flex items-center gap-2 flex-wrap">
-                <span>Chá»‘t dá»¯ liá»‡u 02:00 Â· 11:00 Â· 17:00</span>
-                <span>Â·</span>
-                <span>Gáº§n nháº¥t: {status.lastSyncAt ? new Date(status.lastSyncAt).toLocaleTimeString('vi-VN') : 'Vá»«a xong'}</span>
+                <span>Chốt dữ liệu 02:00 · 11:00 · 17:00</span>
+                <span>·</span>
+                <span>Gần nhất: {status.lastSyncAt ? new Date(status.lastSyncAt).toLocaleTimeString('vi-VN') : 'Vừa xong'}</span>
               </div>
             </div>
           </div>
@@ -324,14 +324,14 @@ export function GoogleOAuthManager({
               className="h-9 px-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />
-              <span>{busy ? 'Äang Ä‘á»“ng bá»™...' : 'Äá»“ng bá»™ ngay'}</span>
+              <span>{busy ? 'Đang đồng bộ...' : 'Đồng bộ ngay'}</span>
             </button>
             <button
               type="button"
               disabled={busy}
               onClick={() => void handleDisconnect()}
               className="h-9 px-2.5 rounded-xl bg-white border border-slate-300 hover:bg-rose-50 hover:text-rose-700 text-slate-700 font-semibold inline-flex items-center transition shadow-2xs"
-              title="Ngáº¯t káº¿t ná»‘i Google"
+              title="Ngắt kết nối Google"
             >
               <Unlink className="w-3.5 h-3.5" />
             </button>
@@ -347,10 +347,10 @@ export function GoogleOAuthManager({
             <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
             <div>
               <div className="font-bold text-rose-950">
-                PhiÃªn káº¿t ná»‘i Google ({status.connectedEmail}) Ä‘Ã£ háº¿t háº¡n
+                Phiên kết nối Google ({status.connectedEmail}) đã hết hạn
               </div>
               <div className="text-[11px] text-rose-800 mt-0.5">
-                Vui lÃ²ng káº¿t ná»‘i láº¡i Ä‘á»ƒ tiáº¿p tá»¥c Ä‘á»“ng bá»™ GA4, Google Ads vÃ  Search Console.
+                Vui lòng kết nối lại để tiếp tục đồng bộ GA4, Google Ads và Search Console.
               </div>
             </div>
           </div>
@@ -361,7 +361,7 @@ export function GoogleOAuthManager({
             className="h-8 px-3.5 rounded-xl bg-[#1E3A8A] hover:bg-blue-900 text-white font-semibold inline-flex items-center gap-1.5 shadow-2xs transition"
           >
             <LinkIcon className="w-3.5 h-3.5" />
-            <span>Káº¿t ná»‘i láº¡i Google</span>
+            <span>Kết nối lại Google</span>
           </button>
         </div>
       );
@@ -375,10 +375,10 @@ export function GoogleOAuthManager({
           </div>
           <div>
             <div className="font-bold text-slate-900 flex items-center gap-1.5">
-              <span>Káº¿t ná»‘i dá»¯ liá»‡u Google Analytics 4 &amp; Google Ads</span>
+              <span>Kết nối dữ liệu Google Analytics 4 &amp; Google Ads</span>
             </div>
             <div className="text-[11px] text-slate-600 mt-0.5">
-              1-Click ÄÄƒng nháº­p &amp; Cáº¥p quyá»n OAuth 2.0 Ä‘á»ƒ há»‡ thá»‘ng tá»± Ä‘á»™ng táº£i sá»‘ liá»‡u vá» má»—i ngÃ y (02:00, 11:00, 17:00).
+              1-Click Đăng nhập &amp; Cấp quyền OAuth 2.0 để hệ thống tự động tải số liệu về mỗi ngày (02:00, 11:00, 17:00).
             </div>
           </div>
         </div>
@@ -391,7 +391,7 @@ export function GoogleOAuthManager({
             className="h-8 px-3.5 rounded-xl bg-[#1E3A8A] hover:bg-blue-900 text-white font-bold inline-flex items-center gap-1.5 shadow-2xs transition"
           >
             <LinkIcon className="w-3.5 h-3.5" />
-            <span>ÄÄƒng nháº­p Google (OAuth 2.0)</span>
+            <span>Đăng nhập Google (OAuth 2.0)</span>
           </button>
         </div>
       </div>
@@ -411,7 +411,7 @@ export function GoogleOAuthManager({
             onClick={() => setFeedbackMsg(null)}
             className="text-xs text-emerald-700 hover:underline font-bold"
           >
-            ÄÃ³ng
+            Đóng
           </button>
         </div>
       )}
@@ -425,7 +425,7 @@ export function GoogleOAuthManager({
             onClick={() => setErrorMsg(null)}
             className="text-xs text-rose-700 hover:underline font-bold"
           >
-            ÄÃ³ng
+            Đóng
           </button>
         </div>
       )}
@@ -456,32 +456,32 @@ export function GoogleOAuthManager({
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900 flex items-center gap-2 flex-wrap">
-                <span>TÃ i khoáº£n Google káº¿t ná»‘i</span>
+                <span>Tài khoản Google kết nối</span>
                 {status?.connectionStatus === 'EXPIRED' ? (
                   <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-bold inline-flex items-center gap-1">
                     <AlertTriangle className="w-3.5 h-3.5" />
-                    Háº¿t háº¡n káº¿t ná»‘i
+                    Hết hạn kết nối
                   </span>
                 ) : status?.connectionStatus === 'PERMISSION_ERROR' || status?.connectionStatus === 'SYNC_ERROR' ? (
                   <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold inline-flex items-center gap-1">
                     <AlertTriangle className="w-3.5 h-3.5" />
-                    Cáº§n káº¿t ná»‘i láº¡i
+                    Cần kết nối lại
                   </span>
                 ) : status?.connected ? (
                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold inline-flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    ÄÃ£ káº¿t ná»‘i
+                    Đã kết nối
                   </span>
                 ) : (
                   <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold">
-                    ChÆ°a káº¿t ná»‘i
+                    Chưa kết nối
                   </span>
                 )}
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 {status?.lastErrorMessage && (status?.connectionStatus === 'EXPIRED' || status?.connectionStatus === 'PERMISSION_ERROR' || status?.connectionStatus === 'SYNC_ERROR')
                   ? status.lastErrorMessage
-                  : 'DÃ¹ng chung cho Gmail Lead, Google Analytics 4, Google Ads vÃ  Search Console.'}
+                  : 'Dùng chung cho Gmail Lead, Google Analytics 4, Google Ads và Search Console.'}
               </p>
             </div>
           </div>
@@ -500,7 +500,7 @@ export function GoogleOAuthManager({
                   }`}
                 >
                   <LinkIcon className="w-3.5 h-3.5" />
-                  <span>Káº¿t ná»‘i láº¡i Google</span>
+                  <span>Kết nối lại Google</span>
                 </button>
                 <button
                   type="button"
@@ -509,7 +509,7 @@ export function GoogleOAuthManager({
                   className="h-9 px-3 rounded-xl bg-white border border-rose-200 hover:bg-rose-50 text-rose-700 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition"
                 >
                   <Unlink className="w-3.5 h-3.5" />
-                  <span>Ngáº¯t káº¿t ná»‘i</span>
+                  <span>Ngắt kết nối</span>
                 </button>
               </>
             ) : (
@@ -520,7 +520,7 @@ export function GoogleOAuthManager({
                 className="h-9 px-4 rounded-xl bg-[#1E3A8A] hover:bg-blue-900 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition"
               >
                 <LinkIcon className="w-3.5 h-3.5" />
-                <span>ÄÄƒng nháº­p Google</span>
+                <span>Đăng nhập Google</span>
               </button>
             )}
           </div>
@@ -531,19 +531,19 @@ export function GoogleOAuthManager({
             {/* Box 1: Account Info */}
             <div className="p-4 rounded-2xl bg-slate-50/70 border border-slate-200/80">
               <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
-                Email liÃªn káº¿t
+                Email liên kết
               </div>
               {status?.connected ? (
                 <div>
-                  <div className="font-bold text-slate-900 text-sm">{status.connectedName || 'ToÃ n Trung'}</div>
+                  <div className="font-bold text-slate-900 text-sm">{status.connectedName || 'Toàn Trung'}</div>
                   <div className="font-mono text-xs text-blue-700 mt-0.5 break-all">{status.connectedEmail}</div>
                   <div className="text-[11px] text-slate-500 mt-1.5">
-                    Káº¿t ná»‘i lÃºc: {status.connectedAt ? new Date(status.connectedAt).toLocaleString('vi-VN') : 'â€”'}
+                    Kết nối lúc: {status.connectedAt ? new Date(status.connectedAt).toLocaleString('vi-VN') : '—'}
                   </div>
                 </div>
               ) : (
                 <div className="text-xs text-slate-400">
-                  ChÆ°a cÃ³ tÃ i khoáº£n Google nÃ o Ä‘Æ°á»£c liÃªn káº¿t.
+                  Chưa có tài khoản Google nào được liên kết.
                 </div>
               )}
             </div>
@@ -552,7 +552,7 @@ export function GoogleOAuthManager({
             <div className="p-4 rounded-2xl bg-slate-50/70 border border-slate-200/80">
               <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-blue-600" />
-                <span>Lá»‹ch chá»‘t dá»¯ liá»‡u tá»± Ä‘á»™ng</span>
+                <span>Lịch chốt dữ liệu tự động</span>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
                 <span className="font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-1 rounded">02:00</span>
@@ -560,7 +560,7 @@ export function GoogleOAuthManager({
                 <span className="font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-1 rounded">17:00</span>
               </div>
               <div className="text-[11px] text-slate-500 mt-2">
-                Náº¿u Google Cloud á»Ÿ cháº¿ Ä‘á»™ Testing, token háº¿t háº¡n sau 7 ngÃ y vÃ  cáº§n báº¥m Káº¿t ná»‘i láº¡i.
+                Nếu Google Cloud ở chế độ Testing, token hết hạn sau 7 ngày và cần bấm Kết nối lại.
               </div>
             </div>
           </div>
@@ -573,7 +573,7 @@ export function GoogleOAuthManager({
               {clientConfig?.hasClientId ? (
                 <span className="font-mono text-slate-700 font-semibold">{clientConfig.clientIdMasked}</span>
               ) : (
-                <span className="text-amber-700 font-semibold">ChÆ°a cáº¥u hÃ¬nh</span>
+                <span className="text-amber-700 font-semibold">Chưa cấu hình</span>
               )}
             </div>
 
@@ -584,13 +584,13 @@ export function GoogleOAuthManager({
               }}
               className="text-blue-700 hover:underline font-semibold"
             >
-              Äá»•i Client ID / Secret â†’
+              Đổi Client ID / Secret →
             </button>
           </div>
         </div>
       </div>
 
-      {/* Khá»‘i Cáº¥u hÃ¬nh Google Ads API */}
+      {/* Khối Cấu hình Google Ads API */}
       <form
         autoComplete="off"
         onSubmit={(e) => {
@@ -602,7 +602,7 @@ export function GoogleOAuthManager({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2 flex-wrap">
-              <span>Cáº¥u hÃ¬nh Google Ads</span>
+              <span>Cấu hình Google Ads</span>
               {(status?.selectedGadsCustomerId || adsConfig?.customerId) && (
                 <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-mono font-semibold">
                   ID: {status?.selectedGadsCustomerId || adsConfig?.customerId}
@@ -610,7 +610,7 @@ export function GoogleOAuthManager({
               )}
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Nháº­p Customer ID (10 sá»‘) hoáº·c MCC ID Ä‘á»ƒ láº¥y sá»‘ liá»‡u chiáº¿n dá»‹ch vÃ  cá»¥m tá»« tÃ¬m kiáº¿m.
+              Nhập Customer ID (10 số) hoặc MCC ID để lấy số liệu chiến dịch và cụm từ tìm kiếm.
             </p>
           </div>
         </div>
@@ -618,7 +618,7 @@ export function GoogleOAuthManager({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div>
             <label htmlFor="gads-dev-token-input" className="block text-xs font-semibold text-slate-700 mb-1">
-              Developer Token (tÃ¹y chá»n)
+              Developer Token (tùy chọn)
             </label>
             <input
               id="gads-dev-token-input"
@@ -631,8 +631,8 @@ export function GoogleOAuthManager({
               onChange={(e) => setDevTokenInput(e.target.value)}
               placeholder={
                 adsConfig?.hasDeveloperToken
-                  ? `Äang lÆ°u: ${adsConfig.developerTokenMasked}`
-                  : 'Nháº­p náº¿u tÃ i khoáº£n yÃªu cáº§u'
+                  ? `Đang lưu: ${adsConfig.developerTokenMasked}`
+                  : 'Nhập nếu tài khoản yêu cầu'
               }
               className="w-full min-h-9 px-3 rounded-xl border border-slate-300 text-xs font-mono focus:border-[#1E3A8A] outline-none"
             />
@@ -640,7 +640,7 @@ export function GoogleOAuthManager({
 
           <div>
             <label htmlFor="gads-customer-id-input" className="block text-xs font-semibold text-slate-700 mb-1">
-              Customer ID (10 sá»‘)
+              Customer ID (10 số)
             </label>
             <input
               id="gads-customer-id-input"
@@ -658,7 +658,7 @@ export function GoogleOAuthManager({
 
           <div>
             <label htmlFor="gads-mcc-id-input" className="block text-xs font-semibold text-slate-700 mb-1">
-              MCC ID (tÃ¹y chá»n)
+              MCC ID (tùy chọn)
             </label>
             <input
               id="gads-mcc-id-input"
@@ -682,7 +682,7 @@ export function GoogleOAuthManager({
             className="min-h-9 px-4 rounded-xl bg-[#0F275C] hover:bg-[#1E3A8A] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition disabled:opacity-50"
           >
             {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-            <span>LÆ°u &amp; Äá»“ng bá»™ Ads</span>
+            <span>Lưu &amp; Đồng bộ Ads</span>
           </button>
         </div>
       </form>
@@ -701,20 +701,20 @@ export function GoogleOAuthManager({
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
                 <Key className="w-5 h-5 text-blue-600" />
-                <span>Cáº¥u hÃ¬nh Google OAuth Client</span>
+                <span>Cấu hình Google OAuth Client</span>
               </h3>
               <button
                 type="button"
-                aria-label="ÄÃ³ng cáº¥u hÃ¬nh OAuth Client"
+                aria-label="Đóng cấu hình OAuth Client"
                 onClick={() => setShowConfigModal(false)}
                 className="text-slate-400 hover:text-slate-600 text-sm font-bold"
               >
-                âœ•
+                ✕
               </button>
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed">
-              Äá»ƒ dÃ¹ng tÃ i khoáº£n Google tháº­t cá»§a cÃ´ng ty, báº¡n cáº§n táº¡o OAuth Client ID trÃªn{' '}
+              Để dùng tài khoản Google thật của công ty, bạn cần tạo OAuth Client ID trên{' '}
               <a
                 href="https://console.cloud.google.com/apis/credentials"
                 target="_blank"
@@ -723,7 +723,7 @@ export function GoogleOAuthManager({
               >
                 Google Cloud Console <ExternalLink className="w-3 h-3" />
               </a>
-              . ThÃªm Ä‘Æ°á»ng dáº«n Callback sau vÃ o má»¥c <strong>Authorized redirect URIs</strong>:
+              . Thêm đường dẫn Callback sau vào mục <strong>Authorized redirect URIs</strong>:
             </p>
 
             <div className="p-2.5 rounded-xl bg-slate-100 font-mono text-[11px] text-slate-800 break-all select-all border border-slate-200">
@@ -765,10 +765,10 @@ export function GoogleOAuthManager({
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700 space-y-1">
               <div className="flex items-center gap-1.5 font-bold text-emerald-800">
                 <Lock className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Báº£o máº­t &amp; Quyá»n riÃªng tÆ° tuyá»‡t Ä‘á»‘i</span>
+                <span>Bảo mật &amp; Quyền riêng tư tuyệt đối</span>
               </div>
               <p className="text-slate-600">
-                MÃ£ nÃ y Ä‘Æ°á»£c lÆ°u trá»¯ riÃªng biá»‡t trÃªn mÃ¡y tÃ­nh cá»§a báº¡n vÃ  khÃ´ng bao giá» hiá»ƒn thá»‹ cÃ´ng khai. Báº¡n cÅ©ng cÃ³ thá»ƒ má»Ÿ file <code>.env</code> trá»±c tiáº¿p trong mÃ£ nguá»“n Ä‘á»ƒ dÃ¡n vÃ o biáº¿n <code>GOOGLE_CLIENT_ID</code> vÃ  <code>GOOGLE_CLIENT_SECRET</code> náº¿u khÃ´ng muá»‘n thao tÃ¡c trÃªn giao diá»‡n.
+                Mã này được lưu trữ riêng biệt trên máy tính của bạn và không bao giờ hiển thị công khai. Bạn cũng có thể mở file <code>.env</code> trực tiếp trong mã nguồn để dán vào biến <code>GOOGLE_CLIENT_ID</code> và <code>GOOGLE_CLIENT_SECRET</code> nếu không muốn thao tác trên giao diện.
               </p>
             </div>
 
@@ -779,7 +779,7 @@ export function GoogleOAuthManager({
                   onClick={() => setShowConfigModal(false)}
                   className="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"
                 >
-                  ÄÃ³ng
+                  Đóng
                 </button>
                 <button
                   type="submit"
@@ -787,7 +787,7 @@ export function GoogleOAuthManager({
                   className="h-9 px-4 rounded-xl bg-[#1E3A8A] hover:bg-blue-900 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition"
                 >
                   {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                  <span>LÆ°u &amp; ÄÄƒng nháº­p ngay</span>
+                  <span>Lưu &amp; Đăng nhập ngay</span>
                 </button>
               </div>
             </div>
@@ -799,10 +799,10 @@ export function GoogleOAuthManager({
         open={showDisconnectConfirm}
         onClose={() => setShowDisconnectConfirm(false)}
         onConfirm={confirmDisconnectGoogle}
-        title="Ngáº¯t káº¿t ná»‘i tÃ i khoáº£n Google"
-        message="Báº¡n cÃ³ cháº¯c cháº¯n muá»‘n ngáº¯t káº¿t ná»‘i tÃ i khoáº£n Google khá»i há»‡ thá»‘ng? CÃ¡c Ä‘á»“ng bá»™ GA4, Search Console vÃ  Gmail Sync sáº½ táº¡m dá»«ng cho tá»›i khi káº¿t ná»‘i láº¡i."
-        confirmLabel="Ngáº¯t káº¿t ná»‘i"
-        cancelLabel="Giá»¯ káº¿t ná»‘i"
+        title="Ngắt kết nối tài khoản Google"
+        message="Bạn có chắc chắn muốn ngắt kết nối tài khoản Google khỏi hệ thống? Các đồng bộ GA4, Search Console và Gmail Sync sẽ tạm dừng cho tới khi kết nối lại."
+        confirmLabel="Ngắt kết nối"
+        cancelLabel="Giữ kết nối"
         variant="danger"
         busy={busy}
       />

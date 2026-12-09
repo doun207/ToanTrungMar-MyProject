@@ -26,7 +26,7 @@ import {
 import {
   BA_PERMISSIONS,
   DEPARTMENT_LABELS,
-  hasBaPermission,
+  hasUserPermission,
   type BaPermissionKey,
   type TeamDirectoryMemberDto,
 } from '@toantrung/contracts';
@@ -238,7 +238,7 @@ export default function ProfilePage() {
   };
 
   const assignedPermissionKeys = (Object.keys(BA_PERMISSIONS) as BaPermissionKey[]).filter((key) =>
-    hasBaPermission(user.roleCode, key),
+    hasUserPermission(user, key),
   );
   const employeeCode = `TT-NV-${String(user.id).padStart(4, '0')}`;
   const joiningDate = '15/06/2023';

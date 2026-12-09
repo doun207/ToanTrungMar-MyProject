@@ -7,10 +7,12 @@ import {
 } from '@toantrung/database';
 import { bumpDomainRevisions, getOrComputeScopedCache } from '../../core/cache/server-data-cache';
 import { recordAuditLog } from '../../core/audit';
+import { dispatchExternalNotification } from '../../core/notifications/delivery.service';
 import {
   PIPELINE_STATUS_LABELS,
   containsMonetaryAmountText,
   hasBaPermission,
+  hasUserPermission,
   hasPlaceholderMacro,
   inferAreaTypeFromProvince,
   normalizeMarketingChannelDisplay,
@@ -485,7 +487,7 @@ export async function listLeadsForUser(
     fromCache: boolean;
   };
 }> {
-  const canViewAll = hasBaPermission(user.roleCode, 'LEAD_VIEW_ALL');
+  const canViewAll = hasUserPermission(user, 'LEAD_VIEW_ALL');
   const isAnonymized = shouldAnonymizeLeadForRole(user.roleCode);
 
   const whereClause: Record<string, unknown> = {};
@@ -594,7 +596,8 @@ export async function listLeadsForUser(
   const skipCount = usePagePagination && !filters?.cursorId ? (page - 1) * pageSize : 0;
 
   const filterKey = JSON.stringify({
-    uid: user.roleCode === 'SALES' ? user.id : user.roleCode,
+    uid: canViewAll ? user.roleCode : user.id,
+    viewAll: canViewAll,
     anon: isAnonymized,
     status: filters?.status || '',
     sourceWebsite: filters?.sourceWebsite || '',
@@ -1272,8 +1275,11 @@ async function createManualLeadInternal(
   await prisma.$transaction(async (tx) => {
     const manualContactTime = input.contactedAt ? new Date(input.contactedAt) : new Date();
     const normalizedWebsite = normalizeSourceWebsiteInput(input.sourceWebsite);
+    const isReassignedToOther = Boolean(
+      input.reassignToSalesId && input.reassignToSalesId !== actor.id,
+    );
     const isManualAutoReceived =
-      input.contactChannel === 'hotline' || input.contactChannel === 'zalo';
+      !isReassignedToOther && (input.contactChannel === 'hotline' || input.contactChannel === 'zalo');
     await tx.lead.update({
       where: { id: ingested.lead.id },
       data: {
@@ -1359,12 +1365,14 @@ async function createManualLeadInternal(
   });
 
   if (input.reassignToSalesId && input.reassignToSalesId !== actor.id) {
+    const transferTitle = `Nhận bàn giao Lead ${ingested.lead.leadCode}`;
+    const transferSummary = `${actor.fullName} vừa tạo và chuyển giao Lead ${input.companyName || normalizedPhone} cho bạn (${input.reassignReason || 'Chuyển ngay khi tạo mới'}).`;
     await prisma.notification
       .create({
         data: {
           userId: input.reassignToSalesId,
-          title: `Nhận bàn giao Lead ${ingested.lead.leadCode}`,
-          summary: `${actor.fullName} vừa tạo và chuyển giao Lead ${input.companyName || normalizedPhone} cho bạn (${input.reassignReason || 'Chuyển ngay khi tạo mới'}).`,
+          title: transferTitle,
+          summary: transferSummary,
           category: 'Lead',
           actionLabel: 'Mở hồ sơ Lead',
           actionUrl: `/leads?leadId=${ingested.lead.id}`,
@@ -1372,9 +1380,52 @@ async function createManualLeadInternal(
         },
       })
       .catch(() => null);
+    void dispatchExternalNotification({
+      userIds: [input.reassignToSalesId],
+      title: transferTitle,
+      summary: transferSummary,
+      category: 'Lead',
+      actionUrl: `/leads?leadId=${ingested.lead.id}`,
+      eventType: 'lead_transfer',
+    });
     bumpDomainRevisions(['leads', 'reports', 'tracking', 'ads', 'notifications'], 'lead_created_and_reassigned');
   } else {
-    bumpDomainRevisions(['leads', 'reports', 'tracking', 'ads'], 'lead_created');
+    // Nếu nhân sự MKT / Ads / Admin tự tạo Lead (chưa chuyển riêng cho NVKD khác), vẫn thông báo Trưởng phòng Sales & Admin nắm thông tin
+    if (!['SALES', 'SALES_LEAD'].includes(actor.roleCode)) {
+      const managers = await prisma.user.findMany({
+        where: { isActive: true, role: { roleCode: { in: ['SALES_LEAD', 'ADMIN'] } }, id: { not: actor.id } },
+        select: { id: true },
+        take: 5,
+      });
+      const mgrIds = managers.map((m) => m.id);
+      if (mgrIds.length > 0) {
+        const newLeadTitle = `Lead mới từ ${actor.fullName}: ${ingested.lead.leadCode}`;
+        const newLeadSummary = `${input.companyName || input.contactName || normalizedPhone}${input.projectName ? ` · ${input.projectName}` : ''}`;
+        await prisma.notification
+          .createMany({
+            data: mgrIds.map((uid) => ({
+              userId: uid,
+              title: newLeadTitle,
+              summary: newLeadSummary,
+              category: 'Lead',
+              isRead: false,
+              actionLabel: 'Xem hồ sơ Lead',
+              actionUrl: `/leads?leadId=${ingested.lead.id}`,
+              requiredPermission: 'LEAD_VIEW_OWN',
+            })),
+          })
+          .catch(() => null);
+        void dispatchExternalNotification({
+          userIds: mgrIds,
+          title: newLeadTitle,
+          summary: newLeadSummary,
+          category: 'Lead',
+          actionUrl: `/leads?leadId=${ingested.lead.id}`,
+          eventType: 'lead_new',
+        });
+      }
+    }
+    bumpDomainRevisions(['leads', 'reports', 'tracking', 'ads', 'notifications'], 'lead_created');
   }
 
   return ingested.lead;

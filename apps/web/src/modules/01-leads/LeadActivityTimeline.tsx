@@ -647,7 +647,7 @@ export function LeadActivityTimeline({
                                   </span>
                                   {chg.from && chg.from !== '—' && chg.from !== 'Trống' && (
                                     <>
-                                      <span className="text-rose-600 line-through">{chg.from}</span>
+                                      <span className="text-slate-600 font-medium">{chg.from}</span>
                                       <ArrowRight className="w-3 h-3 text-slate-400 shrink-0" />
                                     </>
                                   )}

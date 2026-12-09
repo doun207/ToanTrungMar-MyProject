@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@toantrung/database';
-import { CreatePriceCheckAlertSchema, hasBaPermission } from '@toantrung/contracts';
+import { CreatePriceCheckAlertSchema, hasUserPermission } from '@toantrung/contracts';
 import { enforceMutationRateLimit, jsonError, jsonSuccess } from '../../../../../core/http';
 import { bumpDomainRevisions } from '../../../../../core/cache/server-data-cache';
 import { requirePermissionSession } from '../../../../../core/permissions';
@@ -40,7 +40,7 @@ export async function GET(req: Request) {
     }
 
     // Horizontal RBAC / IDOR enforcement matching leads/attachments/[attachmentId]
-    const hasViewAll = hasBaPermission(auth.user.roleCode, 'LEAD_VIEW_ALL');
+    const hasViewAll = hasUserPermission(auth.user, 'LEAD_VIEW_ALL');
     if (!hasViewAll) {
       if (auth.user.roleCode === 'DESIGNER') {
         const hasDesignReq = await prisma.designRequest.count({

@@ -73,7 +73,7 @@ export const UI_VOCABULARY = {
     CUSTOM: 'Tùy chọn',
   },
   actions: {
-    createLead: 'Tạo Lead',
+    createLead: 'Tạo Khách',
     viewDetails: 'Xem chi tiết',
     refresh: 'Làm mới',
     exportExcel: 'Xuất Excel',
