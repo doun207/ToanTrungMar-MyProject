@@ -193,7 +193,7 @@ export function WebsiteDashboardHeader({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0 print:hidden">
             {timeSelectorEl}
             {actions}
           </div>
@@ -247,7 +247,7 @@ export function WebsiteDashboardHeader({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0 print:hidden">
           {hideWebsiteTabs && timeSelectorEl}
           {actions}
         </div>
@@ -255,7 +255,7 @@ export function WebsiteDashboardHeader({
 
       {/* Hàng 2: Thanh điều hướng Website dạng Segmented Dock 1 dòng mượt & bắt mắt + Thời gian */}
       {!hideWebsiteTabs && (
-        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5 pt-2.5 border-t border-slate-100">
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5 pt-2.5 border-t border-slate-100 print:hidden">
           <div
             role="group"
             aria-label="Chọn website nguồn"

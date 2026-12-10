@@ -206,64 +206,125 @@ export function buildGenuineDocxArchive(params: {
 </w:ftr>`,
   );
 
+  const makeSectionHeading = (label: string) => `<w:tbl>
+    <w:tblPr>
+      <w:tblW w:w="5000" w:type="pct"/>
+      <w:tblBorders>
+        <w:top w:val="none"/><w:right w:val="none"/>
+        <w:bottom w:val="single" w:sz="10" w:space="0" w:color="1E3A8A"/>
+        <w:left w:val="single" w:sz="24" w:space="0" w:color="1553A2"/>
+      </w:tblBorders>
+    </w:tblPr>
+    <w:tr><w:tc>
+      <w:tcPr>
+        <w:shd w:val="clear" w:color="auto" w:fill="EFF6FF"/>
+        <w:tcMar><w:top w:w="90" w:type="dxa"/><w:bottom w:w="90" w:type="dxa"/><w:left w:w="160" w:type="dxa"/><w:right w:w="140" w:type="dxa"/></w:tcMar>
+      </w:tcPr>
+      <w:p>
+        <w:pPr><w:spacing w:before="20" w:after="20"/></w:pPr>
+        <w:r>
+          <w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/><w:b/><w:sz w:val="23"/><w:color w:val="0F275C"/></w:rPr>
+          <w:t xml:space="preserve">${escXml(label)}</w:t>
+        </w:r>
+      </w:p>
+    </w:tc></w:tr>
+  </w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="80"/></w:pPr></w:p>`;
+
+  const bannerXml = `<w:tbl>
+    <w:tblPr>
+      <w:tblW w:w="5000" w:type="pct"/>
+      <w:tblBorders>
+        <w:top w:val="none"/><w:left w:val="none"/><w:right w:val="none"/>
+        <w:bottom w:val="single" w:sz="24" w:space="0" w:color="38BDF8"/>
+      </w:tblBorders>
+    </w:tblPr>
+    <w:tr><w:tc>
+      <w:tcPr>
+        <w:shd w:val="clear" w:color="auto" w:fill="0B1D48"/>
+        <w:tcMar><w:top w:w="180" w:type="dxa"/><w:bottom w:w="180" w:type="dxa"/><w:left w:w="220" w:type="dxa"/><w:right w:w="220" w:type="dxa"/></w:tcMar>
+      </w:tcPr>
+      <w:p>
+        <w:pPr><w:spacing w:before="20" w:after="40"/></w:pPr>
+        <w:r>
+          <w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/><w:b/><w:sz w:val="20"/><w:color w:val="93C5FD"/></w:rPr>
+          <w:t xml:space="preserve">CÔNG TY TNHH ĐIỆN TỬ VIỄN THÔNG TOÀN TRUNG · HỆ THỐNG CRM NỘI BỘ</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr><w:spacing w:before="20" w:after="40"/></w:pPr>
+        <w:r>
+          <w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/><w:b/><w:sz w:val="32"/><w:color w:val="FFFFFF"/></w:rPr>
+          <w:t xml:space="preserve">${escXml(params.reportTitle.toUpperCase())}</w:t>
+        </w:r>
+      </w:p>
+      <w:p>
+        <w:pPr><w:spacing w:before="20" w:after="20"/></w:pPr>
+        <w:r>
+          <w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/><w:sz w:val="18"/><w:color w:val="E2E8F0"/></w:rPr>
+          <w:t xml:space="preserve">Kỳ báo cáo: ${escXml(params.reportingPeriod)}  ·  Phạm vi: ${escXml(params.scopeLabel)}</w:t>
+        </w:r>
+      </w:p>
+    </w:tc></w:tr>
+  </w:tbl>`;
+
+  const metadataXml = `<w:tbl>
+    <w:tblPr>
+      <w:tblW w:w="5000" w:type="pct"/>
+      <w:tblBorders>
+        <w:top w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>
+        <w:left w:val="single" w:sz="18" w:space="0" w:color="1E3A8A"/>
+        <w:bottom w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>
+        <w:right w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>
+        <w:insideV w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/>
+      </w:tblBorders>
+    </w:tblPr>
+    <w:tr>
+      <w:tc><w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="F8FAFC"/><w:tcMar><w:top w:w="80" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/><w:left w:w="140" w:type="dxa"/><w:right w:w="140" w:type="dxa"/></w:tcMar></w:tcPr><w:p><w:r><w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/><w:sz w:val="19"/><w:color w:val="334155"/></w:rPr><w:t xml:space="preserve">Mã văn bản: ${escXml(params.docCode)}</w:t></w:r></w:p></w:tc>
+      <w:tc><w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="F8FAFC"/><w:tcMar><w:top w:w="80" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/><w:left w:w="140" w:type="dxa"/><w:right w:w="140" w:type="dxa"/></w:tcMar></w:tcPr><w:p><w:r><w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/><w:sz w:val="19"/><w:color w:val="334155"/></w:rPr><w:t xml:space="preserve">Người lập: ${escXml(params.authorName)} (${escXml(params.authorRole)})</w:t></w:r></w:p></w:tc>
+    </w:tr>
+    <w:tr>
+      <w:tc><w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="FFFFFF"/><w:tcMar><w:top w:w="80" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/><w:left w:w="140" w:type="dxa"/><w:right w:w="140" w:type="dxa"/></w:tcMar></w:tcPr><w:p><w:r><w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/><w:sz w:val="19"/><w:color w:val="334155"/></w:rPr><w:t xml:space="preserve">Phạm vi dữ liệu: ${escXml(params.scopeLabel)}</w:t></w:r></w:p></w:tc>
+      <w:tc><w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="FFFFFF"/><w:tcMar><w:top w:w="80" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/><w:left w:w="140" w:type="dxa"/><w:right w:w="140" w:type="dxa"/></w:tcMar></w:tcPr><w:p><w:r><w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/><w:sz w:val="19"/><w:color w:val="334155"/></w:rPr><w:t xml:space="preserve">Ngày xuất: ${escXml(new Date().toLocaleString('vi-VN'))} (GMT+7)</w:t></w:r></w:p></w:tc>
+    </w:tr>
+  </w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="160"/></w:pPr></w:p>`;
+
+  const signatureXml = `<w:p><w:pPr><w:spacing w:before="160" w:after="60"/></w:pPr></w:p><w:tbl>
+    <w:tblPr>
+      <w:tblW w:w="5000" w:type="pct"/>
+      <w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/></w:tblBorders>
+    </w:tblPr>
+    <w:tr>
+      <w:tc><w:tcPr><w:tcMar><w:top w:w="140" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/></w:tcMar></w:tcPr>
+        <w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="20" w:after="40"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI"/><w:b/><w:sz w:val="20"/><w:color w:val="0F275C"/></w:rPr><w:t xml:space="preserve">NGƯỜI LẬP BÁO CÁO</w:t></w:r></w:p>
+        <w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="10" w:after="360"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI"/><w:sz w:val="18"/><w:color w:val="64748B"/></w:rPr><w:t xml:space="preserve">(Ký, ghi rõ họ tên)</w:t></w:r></w:p>
+        <w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI"/><w:b/><w:sz w:val="20"/><w:color w:val="1E293B"/></w:rPr><w:t xml:space="preserve">${escXml(params.authorName)}</w:t></w:r></w:p>
+      </w:tc>
+      <w:tc><w:tcPr><w:tcMar><w:top w:w="140" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/></w:tcMar></w:tcPr>
+        <w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="20" w:after="40"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI"/><w:b/><w:sz w:val="20"/><w:color w:val="0F275C"/></w:rPr><w:t xml:space="preserve">BAN GIÁM ĐỐC PHÊ DUYỆT</w:t></w:r></w:p>
+        <w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="10" w:after="360"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI"/><w:sz w:val="18"/><w:color w:val="64748B"/></w:rPr><w:t xml:space="preserve">TP. Hồ Chí Minh, ngày ${new Date().getDate()} tháng ${new Date().getMonth() + 1} năm ${new Date().getFullYear()}</w:t></w:r></w:p>
+      </w:tc>
+    </w:tr>
+  </w:tbl>`;
+
   const bodyParts: string[] = [
-    makeDocxParagraph('CÔNG TY TNHH ĐIỆN TỬ VIỄN THÔNG TOÀN TRUNG', {
-      bold: true,
-      sizeHalfPt: 26,
-      colorHex: '1B365D',
-      align: 'center',
-      spacingAfter: 60,
-    }),
-    `<w:p>
-      <w:pPr><w:pBdr><w:bottom w:val="single" w:sz="12" w:space="6" w:color="1B365D"/></w:pBdr><w:spacing w:before="20" w:after="200"/><w:jc w:val="center"/></w:pPr>
-      <w:r>
-        <w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/><w:sz w:val="18"/><w:color w:val="475569"/></w:rPr>
-        <w:t xml:space="preserve">HỆ THỐNG CRM &amp; BÁO CÁO QUẢN TRỊ NỘI BỘ</w:t>
-      </w:r>
-    </w:p>`,
-    makeDocxParagraph(params.reportTitle.toUpperCase(), {
-      bold: true,
-      sizeHalfPt: 30,
-      colorHex: '0F172A',
-      align: 'center',
-      spacingAfter: 120,
-    }),
-    makeDocxParagraph(
-      `Mã văn bản: ${params.docCode}  |  Kỳ báo cáo: ${params.reportingPeriod}  |  Phạm vi: ${params.scopeLabel}`,
-      { bold: true, sizeHalfPt: 20, colorHex: '334155', align: 'center', spacingAfter: 80 },
-    ),
-    makeDocxParagraph(
-      `Người lập: ${params.authorName} (${params.authorRole})  |  Ngày xuất: ${new Date().toLocaleString('vi-VN')} (GMT+7)`,
-      { bold: false, sizeHalfPt: 18, colorHex: '64748B', align: 'center', spacingAfter: 240 },
-    ),
+    bannerXml,
+    '<w:p><w:pPr><w:spacing w:before="40" w:after="80"/></w:pPr></w:p>',
+    metadataXml,
     ...(params.matrixSection && params.matrixSection.rows.length > 0
       ? [
-          makeDocxParagraph(params.matrixSection.heading, {
-            bold: true,
-            sizeHalfPt: 24,
-            colorHex: '1E3A8A',
-            spacingAfter: 120,
-          }),
+          makeSectionHeading(params.matrixSection.heading),
           makeDocxTable(params.matrixSection.headers, params.matrixSection.rows),
+          '<w:p><w:pPr><w:spacing w:before="0" w:after="140"/></w:pPr></w:p>',
         ]
       : []),
-    makeDocxParagraph('I. TỔNG HỢP CHỈ SỐ CHÍNH', {
-      bold: true,
-      sizeHalfPt: 24,
-      colorHex: '1E3A8A',
-      spacingAfter: 120,
-    }),
+    makeSectionHeading('I. TỔNG HỢP CHỈ SỐ CHÍNH'),
     makeDocxTable(['Chỉ tiêu', 'Giá trị ghi nhận', 'Ghi chú'], params.kpiRows),
   ];
 
   if (params.sourceRows.length > 0) {
     bodyParts.push(
-      makeDocxParagraph('II. HIỆU QUẢ THEO KÊNH MARKETING', {
-        bold: true,
-        sizeHalfPt: 24,
-        colorHex: '1E3A8A',
-        spacingAfter: 120,
-      }),
+      '<w:p><w:pPr><w:spacing w:before="0" w:after="140"/></w:pPr></w:p>',
+      makeSectionHeading('II. HIỆU QUẢ THEO KÊNH MARKETING'),
       makeDocxTable(
         ['Kênh marketing', 'Tiếp nhận', 'Hợp lệ', 'Đã báo giá', 'Chốt thành công', 'Tỷ lệ chốt'],
         params.sourceRows,
@@ -273,12 +334,8 @@ export function buildGenuineDocxArchive(params: {
 
   if (params.salesRows.length > 0) {
     bodyParts.push(
-      makeDocxParagraph('III. ĐỐI SOÁT KẾT QUẢ THEO NHÂN SỰ PHỤ TRÁCH', {
-        bold: true,
-        sizeHalfPt: 24,
-        colorHex: '1E3A8A',
-        spacingAfter: 120,
-      }),
+      '<w:p><w:pPr><w:spacing w:before="0" w:after="140"/></w:pPr></w:p>',
+      makeSectionHeading('III. ĐỐI SOÁT KẾT QUẢ THEO NHÂN SỰ PHỤ TRÁCH'),
       makeDocxTable(
         [
           'Nhân sự phụ trách',
@@ -295,31 +352,15 @@ export function buildGenuineDocxArchive(params: {
 
   if (params.narrativeLines.length > 0) {
     bodyParts.push(
-      makeDocxParagraph('IV. NHẬN ĐỊNH & ĐỀ XUẤT HÀNH ĐỘNG TRỌNG TÂM', {
-        bold: true,
-        sizeHalfPt: 24,
-        colorHex: '1E3A8A',
-        spacingAfter: 120,
-      }),
+      '<w:p><w:pPr><w:spacing w:before="0" w:after="140"/></w:pPr></w:p>',
+      makeSectionHeading('IV. NHẬN ĐỊNH & ĐỀ XUẤT HÀNH ĐỘNG TRỌNG TÂM'),
     );
     for (const line of params.narrativeLines) {
       bodyParts.push(makeDocxParagraph(line, { sizeHalfPt: 21, spacingAfter: 90 }));
     }
   }
 
-  bodyParts.push(
-    makeDocxParagraph(
-      `TP. Hồ Chí Minh, ngày ${new Date().getDate()} tháng ${new Date().getMonth() + 1} năm ${new Date().getFullYear()}`,
-      { align: 'right', sizeHalfPt: 20, colorHex: '475569', spacingAfter: 80 },
-    ),
-    makeDocxParagraph(`NGƯỜI LẬP BÁO CÁO: ${params.authorName}`, {
-      bold: true,
-      align: 'right',
-      sizeHalfPt: 21,
-      colorHex: '1E3A8A',
-      spacingAfter: 120,
-    }),
-  );
+  bodyParts.push(signatureXml);
 
   const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">

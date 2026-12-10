@@ -12,8 +12,6 @@ import {
   Bold,
   CheckCircle2,
   FilePlus2,
-  FileSpreadsheet,
-  FileText,
   Heading2,
   History,
   Italic,
@@ -601,27 +599,23 @@ export function SeoAiReportPanel({
             )}
             <a
               href={`/api/v1/ads/seo-reports/${encodeURIComponent(activeReport.id)}/export?format=docx`}
-              className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-blue-50 text-slate-700 hover:text-[#1E3A8A] font-semibold inline-flex items-center gap-1 transition"
+              className="h-8 px-2.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[#1E3A8A] text-[11px] font-bold inline-flex items-center transition"
             >
-              <FileText className="w-3.5 h-3.5 text-blue-600" />
-              <span>Tải Word</span>
+              Word
             </a>
             <a
               href={`/api/v1/ads/seo-reports/${encodeURIComponent(activeReport.id)}/export?format=xlsx`}
-              className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 font-semibold inline-flex items-center gap-1 transition"
+              className="h-8 px-2.5 rounded-lg border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold inline-flex items-center transition"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Tải Excel</span>
+              Excel
             </a>
             <a
               href={`/api/v1/ads/seo-reports/${encodeURIComponent(activeReport.id)}/export?format=pdf`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="h-8 px-2.5 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-800 font-semibold inline-flex items-center gap-1 transition"
-              title="Mở bản in A4 chuẩn để lưu PDF gửi lãnh đạo"
+              download
+              className="h-8 px-2.5 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-800 text-[11px] font-bold inline-flex items-center gap-1 transition"
             >
-              <Printer className="w-3.5 h-3.5 text-rose-600" />
-              <span>Xuất PDF</span>
+              <Printer className="w-3 h-3" />
+              <span>PDF A4</span>
             </a>
           </div>
         )}

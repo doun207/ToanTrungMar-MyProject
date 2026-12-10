@@ -303,3 +303,67 @@ progress.loading-spinner.loading-spinner-sm:indeterminate {
     --arc-end: 363deg;
   }
 }
+
+/* Chuẩn định dạng in A4 / Lưu PDF toàn hệ thống Toàn Trung CRM */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm 14mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 10pt !important;
+    line-height: 1.45 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  header,
+  nav,
+  aside,
+  input,
+  select,
+  textarea,
+  [data-print-hide='true'],
+  .print\:hidden {
+    display: none !important;
+  }
+
+  main,
+  #main-workspace-content {
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  .overflow-x-auto,
+  .overflow-auto,
+  .responsive-table-wrapper {
+    overflow: visible !important;
+    max-height: none !important;
+    contain: none !important;
+  }
+
+  section {
+    box-shadow: none !important;
+    break-inside: avoid-page;
+  }
+
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

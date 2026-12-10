@@ -954,6 +954,9 @@ export interface ShiftBriefingDto {
   scheduleSummary: string;
   totalPendingCount: number;
   offHoursCount: number;
+  overdueQuotesCount?: number;
+  missingWebsiteCount?: number;
+  pendingDesignCount?: number;
   unreceivedLeads: ShiftBriefingLeadItem[];
   pendingHandovers: ShiftBriefingLeadItem[];
   unreadNotifications: ShiftBriefingNotificationItem[];
@@ -996,7 +999,19 @@ export async function getShiftBriefingForUser(
     }>;
   };
 
-  const [rawUnreceived, rawPendingReassign, rawUnreadNotifs] = await Promise.all([
+  const canSeeMktMissingWeb = ['MKT_STAFF', 'MKT_LEAD', 'ADS', 'ADMIN', 'BOD'].includes(roleCode);
+  const canSeeAllDesign = ['DESIGNER', 'ADMIN', 'BOD', 'SALES_LEAD', 'MKT_LEAD'].includes(roleCode);
+  const canSeeOwnDesign = canSeeAllDesign || ['SALES', 'MKT_STAFF'].includes(roleCode);
+  const quoteOverdueCutoff = new Date(now.getTime() - 7 * 86400_000);
+
+  const [
+    rawUnreceived,
+    rawPendingReassign,
+    rawUnreadNotifs,
+    overdueQuotesCount,
+    missingWebsiteCount,
+    pendingDesignCount,
+  ] = await Promise.all([
     canSeeOwnLeads
       ? (prisma.lead.findMany({
           where: {
@@ -1083,6 +1098,36 @@ export async function getShiftBriefingForUser(
         createdAt: true,
       },
     }),
+    canSeeOwnLeads
+      ? prisma.lead.count({
+          where: {
+            isSpam: false,
+            pipelineStatus: 'quote_sent',
+            firstQuoteSentAt: { lte: quoteOverdueCutoff },
+            ...(canSeeAllLeads ? {} : { assignedSalesId: userId }),
+          },
+        })
+      : Promise.resolve(0),
+    canSeeMktMissingWeb
+      ? prisma.lead.count({
+          where: {
+            isSpam: false,
+            OR: [{ sourceWebsite: null }, { sourceWebsite: '' }],
+          },
+        })
+      : Promise.resolve(0),
+    canSeeOwnDesign
+      ? prisma.designRequest.count({
+          where: {
+            designStatus: { in: ['pending', 'ai_drafting', 'revision_needed'] },
+            ...(canSeeAllDesign
+              ? {}
+              : {
+                  OR: [{ assignedDesignerId: userId }, { requestedBySalesId: userId }],
+                }),
+          },
+        })
+      : Promise.resolve(0),
   ]);
 
   const seenLeadIds = new Set<number>();
@@ -1133,11 +1178,10 @@ export async function getShiftBriefingForUser(
 
   const offHoursCount =
     pendingHandovers.filter((i) => i.isOffHours).length +
-    unreceivedLeads.filter((i) => i.isOffHours).length +
-    unreadNotifications.filter((i) => i.isOffHours).length;
+    unreceivedLeads.filter((i) => i.isOffHours).length;
 
   const totalPendingCount =
-    pendingHandovers.length + unreceivedLeads.length + unreadNotifications.length;
+    pendingHandovers.length + unreceivedLeads.length + overdueQuotesCount;
 
   return {
     shiftKey: getCurrentShiftKey(now),
@@ -1145,6 +1189,9 @@ export async function getShiftBriefingForUser(
     scheduleSummary: formatScheduleSummary(cfg),
     totalPendingCount,
     offHoursCount,
+    overdueQuotesCount,
+    missingWebsiteCount,
+    pendingDesignCount,
     unreceivedLeads,
     pendingHandovers,
     unreadNotifications,

@@ -87,6 +87,59 @@ export function sanitizeForFormulaInjection(val: string): string {
   return val;
 }
 
+/**
+ * Formats a phone number with spaces (e.g. 0988 123 456) so Excel/CSV never
+ * strips leading zeros or turns it into scientific notation (9.88E+08).
+ */
+export function formatSpreadsheetSafePhone(raw?: string | null): string {
+  if (!raw) return '';
+  const trimmed = String(raw).trim();
+  if (!trimmed || trimmed.includes('*')) return trimmed;
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length === 10 && digits.startsWith('0')) {
+    return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
+  }
+  if (digits.length === 11 && digits.startsWith('0')) {
+    return `${digits.slice(0, 4)} ${digits.slice(4, 8)} ${digits.slice(8)}`;
+  }
+  if (/^\d{7,15}$/.test(trimmed)) {
+    return trimmed.replace(/(\d{4})(\d{3})(\d+)/, '$1 $2 $3');
+  }
+  return trimmed;
+}
+
+/**
+ * Formats an ISO timestamp or date string as plain text (DD/MM/YYYY · HH:mm)
+ * so Excel never displays ######## in narrow default CSV columns.
+ */
+export function formatSpreadsheetSafeDateTime(raw?: string | Date | null): string {
+  if (!raw) return '';
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    const ymdHm = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2}))?/);
+    if (ymdHm && !trimmed.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(trimmed)) {
+      const [, y, m, d, hh, mm] = ymdHm;
+      return hh && mm ? `${d}/${m}/${y} · ${hh}:${mm}` : `${d}/${m}/${y}`;
+    }
+  }
+  const d = raw instanceof Date ? raw : new Date(raw);
+  if (Number.isNaN(d.getTime())) return String(raw);
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(d);
+  const map: Record<string, string> = {};
+  for (const p of parts) {
+    map[p.type] = p.value;
+  }
+  return `${map.day}/${map.month}/${map.year} · ${map.hour}:${map.minute}`;
+}
+
 export function sanitizeXlsxSheetName(rawName: string, usedNames: Set<string>): string {
   const cleaned =
     (rawName || 'Sheet')

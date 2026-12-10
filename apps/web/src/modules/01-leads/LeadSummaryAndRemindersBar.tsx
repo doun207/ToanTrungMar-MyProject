@@ -180,9 +180,9 @@ export const LeadSummaryAndRemindersBar = memo(function LeadSummaryAndRemindersB
   onOpenProductCatalogModal,
   onOpenPriceAlertDirectory,
 }: LeadSummaryAndRemindersBarProps) {
-  const exportSheetHref = exportHref.includes('?')
-    ? `${exportHref}&format=csv`
-    : `${exportHref}?format=csv`;
+  const exportPdfHref = exportHref.includes('?')
+    ? `${exportHref}&format=pdf`
+    : `${exportHref}?format=pdf`;
   const isAdminUser = user?.roleCode === 'ADMIN';
   const canExportData = Boolean(user && hasUserPermission(user, 'EXPORT_DATA'));
 
@@ -202,20 +202,32 @@ export const LeadSummaryAndRemindersBar = memo(function LeadSummaryAndRemindersB
     ...(canExportData
       ? [
           {
+            id: 'open-leads-gsheet-direct',
+            label: 'Mở thẳng trên Google Sheets',
+            description: 'Mở trực tiếp bảng tính Lead trên Google Sheets',
+            kind: 'open_gsheet' as const,
+            googleSheetExport: {
+              source: 'leads' as const,
+              params: Object.fromEntries(
+                new URLSearchParams(exportHref.split('?')[1] || '').entries(),
+              ),
+            },
+          },
+          {
             id: 'export-xlsx',
             label: UI_VOCABULARY.actions.exportExcel,
-            description: 'Tải danh sách Lead đang lọc về máy',
+            description: 'Tải danh sách Lead đang lọc về máy (.xlsx)',
             extension: 'XLSX',
             kind: 'export_xlsx' as const,
             href: exportHref,
           },
           {
-            id: 'export-csv',
-            label: 'Xuất file Google Sheet',
-            description: 'Định dạng CSV chuẩn mở trên Google Sheets',
-            extension: 'CSV',
-            kind: 'export_csv' as const,
-            href: exportSheetHref,
+            id: 'export-pdf',
+            label: 'Tải file PDF (.pdf)',
+            description: 'Tải trực tiếp tệp PDF danh sách Lead chuẩn A4',
+            extension: 'PDF',
+            kind: 'export_pdf' as const,
+            href: exportPdfHref,
           },
         ]
       : []),
@@ -474,7 +486,7 @@ export const LeadSummaryAndRemindersBar = memo(function LeadSummaryAndRemindersB
         <div className="flex flex-wrap items-center justify-between lg:justify-end gap-1.5 flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             {(canExportData || canCreate) && (
-              <ExcelGoogleSheetMenuButton items={excelMenuItems} />
+              <ExcelGoogleSheetMenuButton includePdfPrint={false} items={excelMenuItems} />
             )}
 
             {isAdminUser && (

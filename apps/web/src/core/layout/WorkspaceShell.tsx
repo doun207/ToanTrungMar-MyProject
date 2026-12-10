@@ -5,27 +5,18 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  AlertTriangle,
-  ArrowRightLeft,
   ArrowUpRight,
   BarChart3,
   Bell,
-  BellRing,
-  CheckCheck,
-  CheckCircle2,
-  ChevronDown,
-  Clock,
   Crosshair,
   FileSpreadsheet,
   LayoutGrid,
-  LogOut,
   Megaphone,
   Menu,
   Search,
   Settings,
   Sparkles,
   UserCheck,
-  UserCircle2,
   Users,
   X,
 } from 'lucide-react';
@@ -33,203 +24,38 @@ import {
   UI_VOCABULARY,
   canUserAccessTab,
   hasUserPermission,
-  type BaPermissionKey,
   type NotificationDto,
-  type WorkspaceTabKey,
 } from '@toantrung/contracts';
-import { apiRequest, prefetchApiCache } from '../http/client';
+import { apiRequest } from '../http/client';
 import { publishDataSync, subscribeDataSync } from '../http/data-sync-bus';
 import { useSession } from '../session/SessionContext';
-import { readCurrentDashboardScope } from '../dashboard/useDashboardScope';
-import { formatCompactLeadCode } from '@/modules/01-leads/leads-helpers';
 import { SectionErrorBoundary } from '../components/common/WorkspaceFaultIsolation';
 import { ShiftCatchUpModal } from '@/components/notifications/ShiftCatchUpModal';
 import {
   enableWebPush,
   getWebPushStatus,
-  isWebPushSupported,
 } from '@/components/notifications/web-push-client';
+import {
+  BREADCRUMB_LABELS,
+  ROUTE_REQUIRED_PERMISSION,
+  ROUTE_TAB_KEY,
+  prefetchRouteApiData,
+  type IncomingHandoverLite,
+  type NavItem,
+} from './workspace-shell-config';
+import { WorkspaceTopbarMenus } from './WorkspaceTopbarMenus';
+import {
+  WorkspaceGlobalHandoverStrip,
+  WorkspaceMobileBottomNav,
+  WorkspaceMobileDrawer,
+} from './WorkspaceHandoverAndMobileNav';
 
-function appendCustomScopeParams(
-  qs: URLSearchParams,
-  scope: { preset: string; from: string; to: string },
-): void {
-  if (scope.preset === 'CUSTOM' && scope.from && scope.to) {
-    qs.set('from', scope.from);
-    qs.set('to', scope.to);
-  }
-}
-
-function prefetchRouteApiData(href: string): void {
-  const scope = readCurrentDashboardScope();
-  const preset = scope.preset || '7D';
-  const websiteId = scope.websiteId || 'all';
-
-  if (href === '/dashboard') {
-    const qs = new URLSearchParams({
-      websiteId: 'all',
-      preset,
-      compact: '1',
-    });
-    appendCustomScopeParams(qs, scope);
-    prefetchApiCache(`/api/v1/reports?${qs.toString()}`);
-    prefetchApiCache('/api/v1/dashboard/personal');
-    return;
-  }
-
-  if (href === '/leads') {
-    prefetchApiCache('/api/v1/leads?includeSpam=true');
-    return;
-  }
-
-  if (href === '/sales') {
-    prefetchApiCache('/api/v1/sales/activity?preset=30D');
-    return;
-  }
-
-  if (href === '/tracking') {
-    const qs = new URLSearchParams({
-      view: 'spec',
-      websiteId,
-      preset,
-      page: '1',
-      pageSize: '60',
-      adsPage: '1',
-      adsPageSize: '100',
-      adsScope: 'all',
-    });
-    appendCustomScopeParams(qs, scope);
-    prefetchApiCache(`/api/v1/tracking?${qs.toString()}`);
-    return;
-  }
-
-  if (href === '/ads') {
-    const qs = new URLSearchParams({
-      view: 'spec',
-      websiteId,
-      preset,
-      page: '1',
-      pageSize: '60',
-      contentPage: '1',
-      minImpr: '30',
-      maxCtr: '3',
-    });
-    appendCustomScopeParams(qs, scope);
-    prefetchApiCache(`/api/v1/ads?${qs.toString()}`);
-    return;
-  }
-
-  if (href === '/reports') {
-    const qs = new URLSearchParams({
-      view: 'spec',
-      websiteId,
-      preset,
-      granularity: 'day',
-      pendingPage: '1',
-      pageSize: '20',
-    });
-    appendCustomScopeParams(qs, scope);
-    prefetchApiCache(`/api/v1/reports?${qs.toString()}`);
-
-    const legacyQs = new URLSearchParams({
-      websiteId,
-      preset,
-    });
-    appendCustomScopeParams(legacyQs, scope);
-    prefetchApiCache(`/api/v1/reports?${legacyQs.toString()}`);
-    return;
-  }
-
-  if (href === '/design') {
-    prefetchApiCache('/api/v1/design');
-  }
-}
+export { getInitials, formatWaitingDuration } from './workspace-shell-config';
 
 const GlobalCommandPalette = dynamic(
   () => import('../components/common/GlobalCommandPalette'),
   { ssr: false },
 );
-
-interface NavItem {
-  href: string;
-  tabKey?: WorkspaceTabKey;
-  label: string;
-  shortLabel?: string;
-  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>;
-  badge?: number;
-  adminOnly?: boolean;
-  requiredPermission?: BaPermissionKey;
-}
-
-interface IncomingHandoverLite {
-  leadId: number;
-  leadCode: string;
-  version: number;
-  customerLabel: string;
-  projectName: string | null;
-  fromSalesName: string | null;
-  transferReason: string | null;
-  waitingMinutes: number;
-  slaLevel: 'normal' | 'warning' | 'overdue';
-}
-
-const ROUTE_TAB_KEY: Record<string, WorkspaceTabKey> = {
-  '/dashboard': 'dashboard',
-  '/leads': 'leads',
-  '/leads/preview': 'leads',
-  '/sales': 'sales',
-  '/sales/preview': 'sales',
-  '/tracking': 'tracking',
-  '/ads': 'ads',
-  '/reports': 'reports',
-  '/design': 'design',
-};
-
-const ROUTE_REQUIRED_PERMISSION: Record<string, BaPermissionKey> = {
-  '/dashboard': 'DASHBOARD_VIEW',
-  '/leads': 'LEAD_VIEW_OWN',
-  '/leads/preview': 'LEAD_VIEW_OWN',
-  '/sales': 'LEAD_VIEW_OWN',
-  '/sales/preview': 'LEAD_VIEW_OWN',
-  '/tracking': 'TRACKING_ADS_OPTIMIZE',
-  '/ads': 'AI_MARKETING_SEO',
-  '/reports': 'DASHBOARD_VIEW',
-  '/design': 'AI_DESIGN',
-  '/admin/users': 'SYSTEM_USER_ADMIN',
-  '/settings': 'SYSTEM_USER_ADMIN',
-};
-
-const BREADCRUMB_LABELS: Record<string, string> = {
-  '/dashboard': UI_VOCABULARY.menu.dashboard,
-  '/leads': UI_VOCABULARY.menu.leads,
-  '/leads/preview': `${UI_VOCABULARY.menu.leads} (Xem trước)`,
-  '/sales': UI_VOCABULARY.menu.sales,
-  '/sales/preview': `${UI_VOCABULARY.menu.sales} (Xem trước)`,
-  '/tracking': UI_VOCABULARY.menu.campaigns,
-  '/ads': UI_VOCABULARY.menu.seo,
-  '/reports': UI_VOCABULARY.menu.reports,
-  '/design': UI_VOCABULARY.menu.design,
-  '/notifications': UI_VOCABULARY.menu.notifications,
-  '/profile': UI_VOCABULARY.menu.profile,
-  '/admin/users': UI_VOCABULARY.menu.users,
-  '/settings': UI_VOCABULARY.menu.settings,
-};
-
-export function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 0) return 'TT';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-
-export function formatWaitingDuration(minutes: number): string {
-  if (minutes < 1) return 'Vừa xong';
-  if (minutes < 60) return `${minutes} phút trước`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} giờ trước`;
-  const days = Math.floor(hours / 24);
-  return `${days} ngày trước`;
-}
 
 export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || '/dashboard';
@@ -737,132 +563,21 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       </a>
 
       {/* Drawer điều hướng chỉ dành cho tablet / mobile (< lg) */}
-      {mobileOpen && (
-        <>
-          <button
-            type="button"
-            aria-label="Đóng thanh điều hướng"
-            onClick={() => setMobileOpen(false)}
-            className="fixed inset-0 z-40 bg-slate-900/45 lg:hidden"
-          />
-          <aside
-            aria-label="Menu điều hướng di động"
-            className="fixed inset-y-0 left-0 z-50 w-[264px] bg-gradient-to-b from-[#071128] via-[#0B1938] to-[#0E224A] text-white shadow-2xl flex flex-col lg:hidden"
-          >
-            <div className="h-[54px] px-4 flex items-center justify-between border-b border-white/10">
-              <Link
-                href="/dashboard"
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-2.5"
-              >
-                <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-sky-500 to-blue-700 text-white font-extrabold text-xs grid place-items-center">
-                  TT
-                </span>
-                <span className="font-display font-bold text-sm text-white">Toàn Trung CRM</span>
-              </Link>
-              <button
-                type="button"
-                onClick={() => setMobileOpen(false)}
-                aria-label="Đóng menu"
-                className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-4">
-              <ul role="list" className="space-y-1">
-                {visibleWorkNav.map((item) => {
-                  const Icon = item.icon;
-                  const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        onClick={() => setMobileOpen(false)}
-                        className={`flex items-center gap-3 min-h-10 px-3 rounded-xl text-sm font-medium transition ${active
-                            ? 'bg-blue-600/35 text-white font-semibold border border-sky-400/30'
-                            : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                          }`}
-                      >
-                        <Icon className="w-4 h-4 shrink-0" />
-                        <span className="flex-1 truncate">{item.label}</span>
-                        {item.badge !== undefined && item.badge > 0 && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-bold">
-                            {item.badge}
-                          </span>
-                        )}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-
-              {visibleSystemNav.length > 0 && (
-                <div className="pt-3 border-t border-white/10">
-                  <div className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    Quản trị hệ thống
-                  </div>
-                  <ul role="list" className="space-y-1">
-                    {visibleSystemNav.map((item) => {
-                      const Icon = item.icon;
-                      const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-                      return (
-                        <li key={item.href}>
-                          <Link
-                            href={item.href}
-                            onClick={() => setMobileOpen(false)}
-                            className={`flex items-center gap-3 min-h-10 px-3 rounded-xl text-sm font-medium transition ${active
-                                ? 'bg-blue-600/35 text-white font-semibold'
-                                : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                              }`}
-                          >
-                            <Icon className="w-4 h-4 shrink-0" />
-                            <span>{item.label}</span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              )}
-            </nav>
-
-            <div className="p-3 border-t border-white/10 space-y-2">
-              <Link
-                href="/profile"
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-2.5 p-2 rounded-xl bg-white/5 hover:bg-white/10"
-              >
-                <span className="w-8 h-8 rounded-full bg-[#2563EB] text-white font-bold text-xs grid place-items-center shrink-0">
-                  {getInitials(user.fullName)}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-white truncate">{user.fullName}</p>
-                  <p className="text-[11px] text-sky-200/80 truncate">{user.roleName}</p>
-                </div>
-              </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileOpen(false);
-                  void logout();
-                }}
-                className="w-full h-9 px-3 rounded-xl bg-white/5 hover:bg-rose-500/20 text-rose-200 text-xs font-semibold inline-flex items-center justify-center gap-2"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Đăng xuất</span>
-              </button>
-            </div>
-          </aside>
-        </>
-      )}
+      <WorkspaceMobileDrawer
+        open={mobileOpen}
+        onClose={() => setMobileOpen(false)}
+        pathname={pathname}
+        user={user}
+        visibleWorkNav={visibleWorkNav}
+        visibleSystemNav={visibleSystemNav}
+        logout={logout}
+      />
 
       {/* ===================================================================== */}
       {/* TOPBAR TINH GIẢN CHUẨN LINEAR / STRIPE (54px, không khung hộp thô)     */}
       {/* Chỉ 3 điểm chạm bên phải: Tìm nhanh mềm · Chuông mảnh · Menu Avatar   */}
       {/* ===================================================================== */}
-      <header className="sticky top-0 z-30 h-[54px] shrink-0 bg-white border-b border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] px-3 sm:px-5 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-30 h-[54px] shrink-0 bg-white border-b border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] px-3 sm:px-5 flex items-center justify-between gap-3 print:hidden">
         {/* Trái: Thương hiệu thanh thoát + Menu 6 phân hệ có vạch nhấn mảnh */}
         <div className="flex items-center gap-2.5 lg:gap-4 min-w-0 h-full">
           <button
@@ -1033,425 +748,43 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             </button>
           )}
 
-          {/* Chuông thông báo không viền hộp */}
-          <div ref={bellRef} className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                setAccountMenuOpen(false);
-                setBellOpen((prev) => !prev);
-              }}
-              aria-label={unreadCount > 0 ? `Thông báo (${unreadCount} chưa đọc)` : 'Thông báo'}
-              aria-expanded={bellOpen}
-              aria-haspopup="dialog"
-              className={`relative w-8 h-8 rounded-full grid place-items-center transition-colors focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${bellOpen
-                  ? 'bg-blue-50 text-[#1E3A8A]'
-                  : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-            >
-              <Bell aria-hidden="true" className="w-[17px] h-[17px]" />
-              {unreadCount > 0 && (
-                <span className="absolute top-0.5 right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[#2563EB] text-white text-[9px] font-bold grid place-items-center ring-2 ring-white tabular-nums">
-                  {unreadCount > 9 ? '9+' : unreadCount}
-                </span>
-              )}
-            </button>
-
-            {bellOpen && (
-              <div
-                role="dialog"
-                aria-label="Thông báo gần đây"
-                className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white border border-slate-200/90 shadow-2xl shadow-slate-900/10 z-50 overflow-hidden"
-              >
-                <div className="px-4 py-3 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-slate-900">Thông báo</span>
-                    {unreadCount > 0 && (
-                      <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#1E3A8A] text-[11px] font-semibold">
-                        {unreadCount} mới
-                      </span>
-                    )}
-                  </div>
-                  {unreadCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => void handleMarkAllReadQuick()}
-                      className="text-xs font-semibold text-[#1E3A8A] hover:underline inline-flex items-center gap-1"
-                    >
-                      <CheckCheck aria-hidden="true" className="w-3.5 h-3.5" />
-                      <span>Đọc hết</span>
-                    </button>
-                  )}
-                </div>
-
-                {isWebPushSupported() && !webPushSubscribed && (
-                  <div className="px-4 py-2.5 bg-indigo-50/75 border-b border-indigo-100 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-indigo-950 font-semibold flex items-center gap-1.5">
-                        <BellRing className="w-3.5 h-3.5 text-indigo-700 shrink-0" />
-                        <span>Bật thông báo cả khi đóng web:</span>
-                      </span>
-                      <button
-                        type="button"
-                        disabled={webPushBusy}
-                        onClick={() => void handleEnableWebPushFromBell()}
-                        className="shrink-0 px-2.5 py-1 rounded-lg bg-[#0F275C] text-white text-[11px] font-bold hover:bg-[#1E3A8A] transition disabled:opacity-50"
-                      >
-                        {webPushBusy ? 'Đang bật...' : 'Bật ngay'}
-                      </button>
-                    </div>
-                    {webPushHint && (
-                      <p className="text-[10px] text-indigo-800">{webPushHint}</p>
-                    )}
-                  </div>
-                )}
-                {!isWebPushSupported() && desktopNotifPermission !== 'unsupported' && desktopNotifPermission === 'default' && (
-                  <div className="px-4 py-2 bg-blue-50/50 border-b border-blue-100/80 flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-slate-700 font-medium">
-                      Nhận báo Lead im lặng khi mở tab khác:
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => void requestDesktopNotifPermission()}
-                      className="shrink-0 px-2.5 py-1 rounded-lg bg-[#0F275C] text-white text-[11px] font-semibold hover:bg-[#1E3A8A] transition"
-                    >
-                      Bật ngay
-                    </button>
-                  </div>
-                )}
-
-                <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
-                  {loadingBell ? (
-                    <div className="p-6 text-center text-xs text-slate-400">Đang tải...</div>
-                  ) : recentNotifications.length === 0 ? (
-                    <div className="p-6 text-center text-xs text-slate-400">
-                      Không có thông báo mới.
-                    </div>
-                  ) : (
-                    recentNotifications.map((item) => {
-                      const isWarn =
-                        item.category.toLowerCase().includes('cảnh báo') ||
-                        item.category.toLowerCase().includes('quá hạn') ||
-                        item.category.toLowerCase().includes('nhắc');
-                      return (
-                        <Link
-                          key={item.id}
-                          href={item.actionUrl || '/notifications'}
-                          onClick={() => setBellOpen(false)}
-                          className={`block px-4 py-3 hover:bg-slate-50/80 transition ${!item.isRead ? 'bg-blue-50/35' : ''
-                            }`}
-                        >
-                          <div className="flex items-start gap-2.5">
-                            <div
-                              className={`mt-0.5 w-7 h-7 rounded-lg grid place-items-center shrink-0 ${isWarn
-                                  ? 'bg-amber-50 text-amber-700'
-                                  : 'bg-blue-50 text-[#1E3A8A]'
-                                }`}
-                            >
-                              {isWarn ? (
-                                <AlertTriangle aria-hidden="true" className="w-3.5 h-3.5" />
-                              ) : (
-                                <Bell aria-hidden="true" className="w-3.5 h-3.5" />
-                              )}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center justify-between gap-2">
-                                <p className="text-xs font-semibold text-slate-900 truncate">
-                                  {item.title}
-                                </p>
-                                {!item.isRead && (
-                                  <span className="w-1.5 h-1.5 rounded-full bg-[#2563EB] shrink-0" />
-                                )}
-                              </div>
-                              <p className="text-xs text-slate-600 line-clamp-2 mt-0.5">
-                                {item.summary}
-                              </p>
-                              <span className="text-[11px] text-slate-400 flex items-center gap-1 mt-1">
-                                <Clock aria-hidden="true" className="w-3 h-3" />
-                                {new Date(item.createdAt).toLocaleString('vi-VN')}
-                              </span>
-                            </div>
-                          </div>
-                        </Link>
-                      );
-                    })
-                  )}
-                </div>
-
-                <div className="p-2 bg-slate-50/70 border-t border-slate-100 text-center">
-                  <Link
-                    href="/notifications"
-                    onClick={() => setBellOpen(false)}
-                    className="w-full h-8 rounded-xl hover:bg-slate-200/60 text-[#1E3A8A] text-xs font-semibold inline-flex items-center justify-center gap-1 transition"
-                  >
-                    <span>Xem tất cả thông báo</span>
-                    <ArrowUpRight aria-hidden="true" className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <span className="hidden sm:block h-4 w-px bg-slate-200/80" aria-hidden="true" />
-
-          {/* 1 Nút Avatar hợp nhất: Hồ sơ · Nhân sự · Cài đặt · Đăng xuất (không còn khung hộp rời rạc) */}
-          <div ref={accountMenuRef} className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                setBellOpen(false);
-                setAccountMenuOpen((prev) => !prev);
-              }}
-              aria-label={`Tài khoản ${user.fullName}`}
-              aria-expanded={accountMenuOpen}
-              aria-haspopup="menu"
-              className={`h-8 pl-1 pr-2 rounded-full inline-flex items-center gap-2 transition-colors focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${accountMenuOpen
-                  ? 'bg-slate-100 text-slate-900'
-                  : 'hover:bg-slate-100/90 text-slate-700'
-                }`}
-            >
-              {user.avatarUrl && !avatarBroken ? (
-                <img
-                  src={user.avatarUrl}
-                  alt=""
-                  onError={() => {
-                    setAvatarBroken(true);
-                    try {
-                      const raw = window.sessionStorage.getItem('tt_broken_avatar_urls');
-                      const list = raw ? (JSON.parse(raw) as string[]) : [];
-                      if (user.avatarUrl && !list.includes(user.avatarUrl)) {
-                        window.sessionStorage.setItem(
-                          'tt_broken_avatar_urls',
-                          JSON.stringify([...list.slice(-10), user.avatarUrl]),
-                        );
-                      }
-                    } catch {
-                      // ignore storage quota errors
-                    }
-                  }}
-                  className="w-6 h-6 rounded-full object-cover ring-1 ring-slate-200 shrink-0"
-                />
-              ) : (
-                <span className="w-6 h-6 rounded-full bg-gradient-to-br from-[#0F275C] to-[#2563EB] text-white font-bold text-[10px] grid place-items-center shrink-0">
-                  {getInitials(user.fullName)}
-                </span>
-              )}
-              <span className="hidden sm:inline text-xs font-semibold max-w-[124px] truncate text-slate-800">
-                {user.fullName}
-              </span>
-              <ChevronDown
-                aria-hidden="true"
-                className={`w-3.5 h-3.5 text-slate-400 transition-transform ${accountMenuOpen ? 'rotate-180 text-slate-700' : ''
-                  }`}
-              />
-            </button>
-
-            {accountMenuOpen && (
-              <div
-                role="menu"
-                aria-label="Menu tài khoản và hệ thống"
-                className="absolute right-0 mt-2 w-60 rounded-2xl bg-white border border-slate-200/90 shadow-2xl shadow-slate-900/10 py-1.5 z-50"
-              >
-                <div className="px-3.5 py-2.5 border-b border-slate-100">
-                  <p className="text-xs font-bold text-slate-900 truncate">{user.fullName}</p>
-                  <p className="text-[11px] text-slate-500 truncate mt-0.5">{user.email}</p>
-                  <span className="inline-block mt-1.5 px-2 py-0.5 rounded-md bg-blue-50 text-[#1E3A8A] text-[10px] font-semibold">
-                    {user.roleName}
-                  </span>
-                </div>
-
-                <div className="py-1">
-                  <Link
-                    href="/profile"
-                    role="menuitem"
-                    onClick={() => setAccountMenuOpen(false)}
-                    className={`flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium transition ${pathname === '/profile'
-                        ? 'bg-blue-50/80 text-[#0F275C] font-semibold'
-                        : 'text-slate-700 hover:bg-slate-50'
-                      }`}
-                  >
-                    <UserCircle2 className="w-4 h-4 text-slate-400" />
-                    <span>Hồ sơ cá nhân</span>
-                  </Link>
-                  <Link
-                    href="/notifications"
-                    role="menuitem"
-                    onClick={() => setAccountMenuOpen(false)}
-                    className={`flex items-center justify-between gap-2.5 px-3.5 py-2 text-xs font-medium transition ${pathname === '/notifications'
-                        ? 'bg-blue-50/80 text-[#0F275C] font-semibold'
-                        : 'text-slate-700 hover:bg-slate-50'
-                      }`}
-                  >
-                    <span className="inline-flex items-center gap-2.5">
-                      <Bell className="w-4 h-4 text-slate-400" />
-                      <span>Trung tâm thông báo</span>
-                    </span>
-                    {unreadCount > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-full bg-blue-100 text-[#1E3A8A] text-[10px] font-bold">
-                        {unreadCount}
-                      </span>
-                    )}
-                  </Link>
-                </div>
-
-                {visibleSystemNav.length > 0 && (
-                  <div className="py-1 border-t border-slate-100">
-                    <div className="px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Quản trị hệ thống
-                    </div>
-                    {visibleSystemNav.map((item) => {
-                      const Icon = item.icon;
-                      const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-                      return (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          role="menuitem"
-                          onClick={() => setAccountMenuOpen(false)}
-                          className={`flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium transition ${active
-                              ? 'bg-blue-50/80 text-[#0F275C] font-semibold'
-                              : 'text-slate-700 hover:bg-slate-50'
-                            }`}
-                        >
-                          <Icon className="w-4 h-4 text-slate-400" />
-                          <span>{item.label}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                )}
-
-                <div className="pt-1 border-t border-slate-100">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setAccountMenuOpen(false);
-                      void logout();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50/80 transition text-left"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    <span>Đăng xuất</span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+          <WorkspaceTopbarMenus
+            user={user}
+            pathname={pathname}
+            unreadCount={unreadCount}
+            bellOpen={bellOpen}
+            setBellOpen={setBellOpen}
+            bellRef={bellRef}
+            loadingBell={loadingBell}
+            recentNotifications={recentNotifications}
+            handleMarkAllReadQuick={handleMarkAllReadQuick}
+            webPushSubscribed={webPushSubscribed}
+            webPushBusy={webPushBusy}
+            webPushHint={webPushHint}
+            handleEnableWebPushFromBell={handleEnableWebPushFromBell}
+            desktopNotifPermission={desktopNotifPermission}
+            requestDesktopNotifPermission={requestDesktopNotifPermission}
+            accountMenuOpen={accountMenuOpen}
+            setAccountMenuOpen={setAccountMenuOpen}
+            accountMenuRef={accountMenuRef}
+            avatarBroken={avatarBroken}
+            setAvatarBroken={setAvatarBroken}
+            visibleSystemNav={visibleSystemNav}
+            logout={logout}
+          />
         </div>
       </header>
 
       {/* Dải nhắc Chuyển giao Lead im lặng trên toàn hệ thống (chỉ hiện ngoài trang Tổng quan & Lead) */}
       {showGlobalHandoverStrip && firstHandover && (
-        <div
-          role="region"
-          aria-label="Lead chuyển giao chờ tiếp nhận"
-          className="relative z-20 bg-amber-50/90 border-b border-amber-200/80 px-3 sm:px-5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs"
-        >
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-900 ring-1 ring-amber-400/40 text-[11px] font-bold shrink-0">
-              <ArrowRightLeft className="w-3 h-3" />
-              <span>Chờ tiếp nhận ({incomingHandovers.length})</span>
-            </span>
-            <span className="text-slate-800 font-medium truncate">
-              <strong className="font-mono text-[#0F275C]" title={firstHandover.leadCode}>
-                {formatCompactLeadCode(firstHandover.leadCode)}
-              </strong>{' '}
-              · <strong>{firstHandover.customerLabel}</strong>
-              {firstHandover.fromSalesName ? ` (từ ${firstHandover.fromSalesName})` : ''}
-              <span className="ml-1.5 text-amber-800">
-                · {formatWaitingDuration(firstHandover.waitingMinutes)}
-              </span>
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              disabled={confirmingLeadId === firstHandover.leadId}
-              onClick={() => void handleQuickConfirmHandover(firstHandover)}
-              className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold inline-flex items-center gap-1 transition disabled:opacity-50"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>{confirmingLeadId === firstHandover.leadId ? 'Đang lưu...' : 'Xác nhận nhận'}</span>
-            </button>
-            {incomingHandovers.length > 1 && (
-              <button
-                type="button"
-                onClick={() => setHandoverPopoverOpen((p) => !p)}
-                className="h-7 px-2.5 rounded-lg bg-white hover:bg-amber-100/70 border border-amber-200 text-amber-950 font-semibold inline-flex items-center gap-1 transition"
-              >
-                <span>Tất cả ({incomingHandovers.length})</span>
-                <ChevronDown className="w-3.5 h-3.5" />
-              </button>
-            )}
-            <Link
-              href={`/leads?highlight=${firstHandover.leadId}`}
-              className="h-7 px-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold inline-flex items-center"
-            >
-              Mở hồ sơ
-            </Link>
-          </div>
-
-          {handoverPopoverOpen && incomingHandovers.length > 1 && (
-            <div className="absolute right-5 top-full mt-1 w-[min(460px,calc(100vw-2rem))] rounded-2xl bg-white border border-slate-200 shadow-2xl p-3 space-y-2 z-50">
-              <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
-                <span className="font-bold text-slate-900">
-                  {incomingHandovers.length} Lead chuyển giao chờ bạn xác nhận
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setHandoverPopoverOpen(false)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="max-h-64 overflow-y-auto space-y-1.5">
-                {incomingHandovers.map((item) => (
-                  <div
-                    key={item.leadId}
-                    className="p-2.5 rounded-xl border border-slate-200/80 bg-slate-50/50 flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono font-bold text-[#1E3A8A]" title={item.leadCode}>
-                          {formatCompactLeadCode(item.leadCode)}
-                        </span>
-                        <span className="font-semibold text-slate-900 truncate">
-                          {item.customerLabel}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
-                        {item.fromSalesName ? `Từ: ${item.fromSalesName} · ` : ''}
-                        <span
-                          className={
-                            item.slaLevel === 'overdue'
-                              ? 'text-rose-700 font-semibold'
-                              : item.slaLevel === 'warning'
-                                ? 'text-amber-700 font-semibold'
-                                : ''
-                          }
-                        >
-                          {formatWaitingDuration(item.waitingMinutes)}
-                        </span>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={confirmingLeadId === item.leadId}
-                      onClick={() => void handleQuickConfirmHandover(item)}
-                      className="shrink-0 h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold inline-flex items-center gap-1 disabled:opacity-50"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Xác nhận</span>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+        <WorkspaceGlobalHandoverStrip
+          incomingHandovers={incomingHandovers}
+          firstHandover={firstHandover}
+          confirmingLeadId={confirmingLeadId}
+          handoverPopoverOpen={handoverPopoverOpen}
+          setHandoverPopoverOpen={setHandoverPopoverOpen}
+          onConfirmHandover={handleQuickConfirmHandover}
+        />
       )}
 
       {mobileSearchOpen && (
@@ -1523,50 +856,12 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Thanh điều hướng di động (< 768px) */}
-      <nav
-        aria-label="Điều hướng di động"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 min-h-14 backdrop-blur-md bg-white/95 border-t border-slate-200 px-2 flex items-center justify-around shadow-md"
-      >
-        {[
-          { href: '/dashboard', label: UI_VOCABULARY.menu.dashboard, icon: LayoutGrid },
-          {
-            href: '/leads',
-            label: UI_VOCABULARY.menu.leads,
-            icon: FileSpreadsheet,
-            badge: incomingHandovers.length > 0 ? incomingHandovers.length : undefined,
-          },
-          { href: '/reports', label: UI_VOCABULARY.menu.reports, icon: BarChart3 },
-          { href: '/notifications', label: UI_VOCABULARY.menu.notifications, icon: Bell, badge: unreadCount },
-        ].map((item) => {
-          const Icon = item.icon;
-          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? 'page' : undefined}
-              className={`relative min-w-[60px] min-h-[44px] px-2 py-1 rounded-[10px] flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors ${active ? 'text-[#1E3A8A] font-bold bg-blue-50/80' : 'text-slate-600 font-medium'
-                }`}
-            >
-              <Icon aria-hidden="true" className="w-4 h-4" />
-              <span>{item.label}</span>
-              {item.badge !== undefined && item.badge > 0 && (
-                <span className="absolute top-0.5 right-2 min-w-[16px] min-h-4 px-1 rounded-full bg-[#2563EB] text-white text-[9px] font-bold grid place-items-center">
-                  {item.badge}
-                </span>
-              )}
-            </Link>
-          );
-        })}
-        <button
-          type="button"
-          onClick={() => setMobileOpen(true)}
-          className="min-w-[60px] min-h-[44px] px-2 py-1 rounded-[10px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-slate-600"
-        >
-          <Menu aria-hidden="true" className="w-4 h-4" />
-          <span>Menu</span>
-        </button>
-      </nav>
+      <WorkspaceMobileBottomNav
+        pathname={pathname}
+        incomingHandoversCount={incomingHandovers.length}
+        unreadCount={unreadCount}
+        onOpenMobileDrawer={() => setMobileOpen(true)}
+      />
 
       {/* Thông báo nổi im lặng (không âm thanh) */}
       {latestAlertNotification && (

@@ -13,11 +13,14 @@ const nextConfig = {
   experimental: {
     externalDir: true,
     instrumentationHook: true,
-    serverComponentsExternalPackages: ['web-push', 'nodemailer'],
+    serverComponentsExternalPackages: ['web-push', 'nodemailer', 'pdfkit', 'dejavu-fonts-ttf'],
     optimizePackageImports: ['lucide-react', '@toantrung/contracts'],
     outputFileTracingRoot: path.join(__dirname, '../..'),
     outputFileTracingIncludes: {
-      '/api/**/*': ['../../packages/database/generated/postgres-client/**/*'],
+      '/api/**/*': [
+        '../../packages/database/generated/postgres-client/**/*',
+        '../../node_modules/dejavu-fonts-ttf/ttf/**/*',
+      ],
       '/*': ['../../packages/database/generated/postgres-client/**/*'],
     },
   },

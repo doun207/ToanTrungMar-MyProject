@@ -353,3 +353,50 @@ export async function updateProductCatalogItem(
   const updatedDto = catalog.products.find((p) => p.id === updated.id) || mapProductCatalogRow(updated, await loadProductGroupLabels());
   return { product: updatedDto, groups: catalog.groups };
 }
+
+export async function deleteProductCatalogItem(
+  actor: SessionUserDto,
+  productId: number,
+): Promise<{
+  deleted: boolean;
+  archived: boolean;
+  referencedLeadCount: number;
+  productName: string;
+  groups: ProductGroupOptionDto[];
+  products: ProductCatalogDto[];
+}> {
+  if (!hasBaPermission(actor.roleCode, 'SYSTEM_USER_ADMIN')) {
+    throw new Error('FORBIDDEN: Chỉ Quản trị viên mới được phép xóa danh mục sản phẩm.');
+  }
+
+  const existing = await prisma.product.findUnique({ where: { id: productId } });
+  if (!existing) {
+    throw new Error('Không tìm thấy sản phẩm trong danh mục.');
+  }
+
+  const referencedLeadCount = await prisma.leadProduct.count({ where: { productId } });
+  let deleted = false;
+  let archived = false;
+
+  if (referencedLeadCount === 0) {
+    await prisma.product.delete({ where: { id: productId } });
+    deleted = true;
+  } else {
+    await prisma.product.update({
+      where: { id: productId },
+      data: { isActive: false },
+    });
+    archived = true;
+  }
+
+  bumpDomainRevisions(['leads', 'reports', 'tracking', 'design'], 'product_catalog_deleted');
+  const catalog = await listProductCatalogWithGroups(true);
+  return {
+    deleted,
+    archived,
+    referencedLeadCount,
+    productName: existing.productName,
+    groups: catalog.groups,
+    products: catalog.products,
+  };
+}

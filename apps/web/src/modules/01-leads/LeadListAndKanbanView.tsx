@@ -10,19 +10,14 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
-  Crown,
   Filter,
-  FolderPlus,
   MessageSquare,
   Phone,
   RotateCcw,
 } from 'lucide-react';
 import {
-  CONTACT_CHANNEL_LABELS,
-  PIPELINE_STATUSES,
   PIPELINE_STATUS_LABELS,
   UI_VOCABULARY,
-  formatContactChannelClean,
   formatLeadLocationLabel,
   type LeadItemDto,
   type PriceCheckAlertDto,
@@ -31,12 +26,6 @@ import {
 } from '@toantrung/contracts';
 import type { StandardDatePreset } from '@/components/common/StandardDateRangeDropdown';
 import {
-  ActiveColumnFiltersBar,
-  ColumnFilterHeader,
-  useTableColumnFilters,
-} from '@/components/common/TableColumnFilter';
-import {
-  KANBAN_COLUMN_THEMES,
   STATUS_BADGE_STYLES,
   STATUS_ROW_ACCENTS,
   evaluateLeadFraudCriteria,
@@ -44,83 +33,16 @@ import {
   getB2bFollowUpHorizon,
   type FraudEvaluationResult,
 } from './leads-helpers';
-
-type ExcelColKey = 'product' | 'sales' | 'date';
-
-const VN_YMD_FMT = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Ho_Chi_Minh',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-
-function toVnYmd(iso?: string | null): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return VN_YMD_FMT.format(d);
-}
-
-function formatYmdToVi(ymd: string): string {
-  const parts = ymd.split('-');
-  if (parts.length !== 3) return ymd;
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
-}
-
-function formatRealtimeStamp(iso?: string | null): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  const mo = String(d.getMonth() + 1).padStart(2, '0');
-  return `${hh}:${mm} ${dd}/${mo}/${d.getFullYear()}`;
-}
-
-function extractKdStageNotes(lead: LeadItemDto): Array<{ id: number; dateShort: string; timeShort: string; stage: string | null; text: string }> {
-  const acts = lead.activities || [];
-  const items: Array<{ id: number; dateShort: string; timeShort: string; stage: string | null; text: string; ts: number }> = [];
-  for (const act of acts) {
-    if (act.actionType !== 'add_note' && act.actionType !== 'status_change') continue;
-    const raw = (act.noteContent || '').trim();
-    if (!raw) continue;
-    if (/^\[Đồng bộ tự động từ Gmail:/i.test(raw)) continue;
-    if (/^Tiếp nhận Lead từ/i.test(raw)) continue;
-    if (/^Chuyển trạng thái Pipeline/i.test(raw) && !act.reason) continue;
-    const d = new Date(act.createdAt);
-    const validDate = !Number.isNaN(d.getTime());
-    const dateShort = validDate
-      ? `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`
-      : '';
-    const timeShort = validDate
-      ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-      : '';
-    const stageKey = (act.toStatus || act.fromStatus) as keyof typeof PIPELINE_STATUS_LABELS | null;
-    const stage = stageKey ? PIPELINE_STATUS_LABELS[stageKey] || null : null;
-    items.push({
-      id: act.id,
-      dateShort,
-      timeShort,
-      stage,
-      text: raw,
-      ts: validDate ? d.getTime() : 0,
-    });
-  }
-  return items
-    .sort((a, b) => b.ts - a.ts)
-    .map(({ ts: _ts, ...rest }) => rest);
-}
-
-function resolveChannelOnlyLabel(lead: LeadItemDto): string | null {
-  if (lead.contactChannel === 'form_web') return null;
-  if (lead.contactChannel === 'zalo') return 'Zalo';
-  if (lead.contactChannel === 'hotline') return 'SĐT / Hotline';
-  if (lead.contactChannel === 'email') return 'Email';
-  if (lead.contactChannel === 'fanpage') return 'Fanpage';
-  if (lead.contactChannel === 'google_lead_form') return 'Form Google Ads';
-  return formatContactChannelClean(lead.contactChannel);
-}
+import {
+  type ExcelColKey,
+  extractKdStageNotes,
+  formatRealtimeStamp,
+  formatYmdToVi,
+  resolveChannelOnlyLabel,
+  toVnYmd,
+} from './lead-list-helpers';
+import { LeadPreviewTableView } from './LeadPreviewTableView';
+import { LeadKanbanBoardView } from './LeadKanbanBoardView';
 
 export interface LeadListAndKanbanViewProps {
   mode: 'table' | 'kanban';
@@ -247,25 +169,6 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
 
   const showLostReasonCol = statusFilter === 'lost';
 
-  const previewAccessors = useMemo<Record<string, (lead: LeadItemDto) => string>>(
-    () => ({
-      customer: (lead) =>
-        `${lead.projectName || ''} ${lead.companyName || ''} ${lead.contactName || ''} ${formatCompactLeadCode(lead.leadCode)}`.trim(),
-      product: (lead) =>
-        lead.products.length > 0 ? lead.products.map((p) => p.productName).join(', ') : 'Chưa có sản phẩm',
-      sales: (lead) => lead.assignedSalesName || 'Chưa phân bổ',
-    }),
-    [],
-  );
-
-  const previewColFilter = useTableColumnFilters(sortedDisplayedLeads, previewAccessors);
-  const previewRows = useMemo(() => {
-    if (previewColFilter.activeFilterCount > 0) {
-      return previewColFilter.filteredRows.slice((safePage - 1) * pageSize, safePage * pageSize);
-    }
-    return activePaginatedLeads;
-  }, [previewColFilter.activeFilterCount, previewColFilter.filteredRows, activePaginatedLeads, safePage, pageSize]);
-
   useEffect(() => {
     if (!openCol) return;
     const onMouseDown = (e: MouseEvent) => {
@@ -323,437 +226,23 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
 
   if (mode === 'table' && previewMode) {
     return (
-      <div className="space-y-2">
-        <ActiveColumnFiltersBar
-          filters={previewColFilter.filters}
-          labels={{
-            customer: 'Khách hàng / Dự án',
-            product: 'Sản phẩm',
-            sales: 'Người phụ trách',
-          }}
-          onClearOne={(k) => previewColFilter.setColumnFilter(k, null)}
-          onClearAll={previewColFilter.clearAllFilters}
-        />
-      <div className="bg-white rounded-xl border border-slate-200/80 overflow-hidden">
-        {/* Mobile (< md): Danh sách xếp dọc phân cách bằng đường kẻ mảnh & khoảng cách thoáng */}
-        <div className="md:hidden divide-y divide-slate-100">
-          {previewRows.length === 0 ? (
-            <div className="py-12 px-4 text-center text-sm text-slate-500">
-              Không có hồ sơ Lead nào khớp bộ lọc đang chọn.
-            </div>
-          ) : (
-            previewRows.map((lead) => {
-              const fraud =
-                fraudByLeadId.get(lead.id) || evaluateLeadFraudCriteria(lead, leads, priceCheckAlerts);
-              const channelLabel = resolveChannelOnlyLabel(lead);
-              const primaryProduct = lead.products[0];
-              const extraProductsCount = Math.max(0, lead.products.length - 1);
-              const receivedDateObj = new Date(lead.createdAt || lead.contactedAt);
-              const titleText =
-                (lead.projectName || lead.companyName || lead.contactName || 'Khách hàng mới').trim();
-              const subCustomer =
-                lead.projectName && (lead.companyName || lead.contactName)
-                  ? lead.companyName || lead.contactName
-                  : lead.contactName && lead.companyName
-                    ? lead.contactName
-                    : null;
-
-              const actionAlerts: Array<{ label: string; cls: string }> = [];
-              if (lead.spamStatus !== 'NONE') {
-                actionAlerts.push({
-                  label: lead.spamStatus === 'CONFIRMED' ? 'Spam' : 'Chờ duyệt Spam',
-                  cls: 'bg-rose-50 text-rose-700 border-rose-200',
-                });
-              } else {
-                if (!lead.receivedConfirmedAt) {
-                  actionAlerts.push({
-                    label: 'Chờ tiếp nhận',
-                    cls: 'bg-amber-50 text-amber-800 border-amber-200',
-                  });
-                }
-                if (fraud.hasDuplicatePhone || lead.isDuplicateAlert) {
-                  actionAlerts.push({
-                    label: 'Nghi trùng',
-                    cls: 'bg-rose-50 text-rose-700 border-rose-200',
-                  });
-                }
-                if (lead.isQuoteOverdue7Days) {
-                  actionAlerts.push({
-                    label: 'Báo giá quá 7 ngày',
-                    cls: 'bg-rose-50 text-rose-700 border-rose-200',
-                  });
-                }
-                if (fraud.hasPriceProbeBehavior || lead.isPriceCheckSuspect) {
-                  actionAlerts.push({
-                    label: 'Nghi dò giá',
-                    cls: 'bg-orange-50 text-orange-800 border-orange-200',
-                  });
-                }
-              }
-
-              return (
-                <button
-                  key={lead.id}
-                  type="button"
-                  onClick={() => onOpenLeadDetail(lead.id)}
-                  className="w-full text-left px-4 py-3.5 hover:bg-slate-50/70 transition space-y-2"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-semibold text-slate-900 text-sm leading-snug break-words">
-                        {titleText}
-                      </div>
-                      <div className="mt-0.5 text-xs text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        {subCustomer && <span className="text-slate-700">{subCustomer}</span>}
-                        <span className="font-mono text-[11px]">{formatCompactLeadCode(lead.leadCode)}</span>
-                        <span>· {lead.phone}</span>
-                      </div>
-                    </div>
-                    <span className="text-xs font-medium text-slate-600 shrink-0">
-                      {PIPELINE_STATUS_LABELS[lead.pipelineStatus]}
-                    </span>
-                  </div>
-
-                  {actionAlerts.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {actionAlerts.map((al) => (
-                        <span
-                          key={al.label}
-                          className={`px-2 py-0.5 rounded border text-[11px] font-semibold ${al.cls}`}
-                        >
-                          {al.label}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                    <div className="truncate max-w-full">
-                      {channelLabel && <span>{channelLabel} · </span>}
-                      <span>
-                        {primaryProduct ? `${primaryProduct.productName}${extraProductsCount > 0 ? ` +${extraProductsCount}` : ''}` : 'Chưa phân loại SP'}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0 text-slate-600">
-                      <span className="font-medium text-slate-800">
-                        {lead.assignedSalesName || 'Chưa phân bổ'}
-                      </span>
-                      <span>· {receivedDateObj.toLocaleDateString('vi-VN')}</span>
-                    </div>
-                  </div>
-                </button>
-              );
-            })
-          )}
-        </div>
-
-        {/* Desktop (md+): Bảng danh sách thoáng sạch, điểm đọc đầu tiên là tên khách / dự án */}
-        <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-600">
-              <tr>
-                <th scope="col" className="py-2.5 px-4 min-w-[240px]">
-                  <ColumnFilterHeader
-                    colKey="customer"
-                    label="Khách hàng / Dự án"
-                    filters={previewColFilter.filters}
-                    options={previewColFilter.getUniqueOptions('customer')}
-                    onChangeFilter={(k, v) => {
-                      previewColFilter.setColumnFilter(k, v);
-                      setCurrentPage(1);
-                    }}
-                  />
-                </th>
-                <th scope="col" className="py-2.5 px-3 min-w-[160px]">
-                  <span>Liên hệ &amp; Nguồn</span>
-                </th>
-                <th scope="col" className="py-2.5 px-3 min-w-[150px]">
-                  <ColumnFilterHeader
-                    colKey="product"
-                    label="Sản phẩm"
-                    filters={previewColFilter.filters}
-                    options={previewColFilter.getUniqueOptions('product')}
-                    onChangeFilter={(k, v) => {
-                      previewColFilter.setColumnFilter(k, v);
-                      setCurrentPage(1);
-                    }}
-                  />
-                </th>
-                <th scope="col" className="py-2.5 px-3 min-w-[155px]">
-                  <span>Tiến độ &amp; Cần xử lý</span>
-                </th>
-                {showLostReasonCol && (
-                  <th scope="col" className="py-2.5 px-3 min-w-[160px]">
-                    <span>Lý do thất bại</span>
-                  </th>
-                )}
-                <th scope="col" className="py-2.5 px-3 min-w-[140px]">
-                  <ColumnFilterHeader
-                    colKey="sales"
-                    label="Người phụ trách"
-                    filters={previewColFilter.filters}
-                    options={previewColFilter.getUniqueOptions('sales')}
-                    onChangeFilter={(k, v) => {
-                      previewColFilter.setColumnFilter(k, v);
-                      setCurrentPage(1);
-                    }}
-                  />
-                </th>
-                <th scope="col" className="py-2.5 px-3 whitespace-nowrap">
-                  <button
-                    type="button"
-                    onClick={() => setDateSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
-                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 -mx-1.5 font-semibold text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 transition"
-                    title="Sắp xếp theo Ngày nhận"
-                  >
-                    <span>Ngày nhận</span>
-                    {dateSortDir === 'asc' ? (
-                      <ArrowUp className="w-3.5 h-3.5 text-[#1E3A8A]" />
-                    ) : (
-                      <ArrowDown className="w-3.5 h-3.5 text-[#1E3A8A]" />
-                    )}
-                  </button>
-                </th>
-                <th scope="col" className="py-3 px-4 text-right">
-                  Mở
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
-              {previewRows.length === 0 ? (
-                <tr>
-                  <td colSpan={showLostReasonCol ? 8 : 7} className="py-12 px-4 text-center text-slate-500">
-                    Không có hồ sơ Lead nào khớp bộ lọc đang chọn.
-                  </td>
-                </tr>
-              ) : (
-                previewRows.map((lead) => {
-                  const fraud =
-                    fraudByLeadId.get(lead.id) || evaluateLeadFraudCriteria(lead, leads, priceCheckAlerts);
-                  const channelLabel = resolveChannelOnlyLabel(lead);
-                  const primaryProduct = lead.products[0];
-                  const extraProductsCount = Math.max(0, lead.products.length - 1);
-                  const receivedDateObj = new Date(lead.createdAt || lead.contactedAt);
-                  const milestoneStamp =
-                    lead.pipelineStatus === 'quote_sent'
-                      ? formatRealtimeStamp(lead.quoteSentAt || lead.statusChangedAt)
-                      : lead.pipelineStatus === 'won' || lead.pipelineStatus === 'lost'
-                        ? formatRealtimeStamp(lead.closedAt || lead.statusChangedAt)
-                        : null;
-                  const milestonePrefix =
-                    lead.pipelineStatus === 'quote_sent'
-                      ? 'Gửi BG:'
-                      : lead.pipelineStatus === 'won'
-                        ? 'Chốt:'
-                        : lead.pipelineStatus === 'lost'
-                          ? 'Thất bại:'
-                          : null;
-                  const primaryHeadline = (
-                    lead.projectName ||
-                    lead.companyName ||
-                    lead.contactName ||
-                    'Khách hàng mới'
-                  ).replace(/\s*\(nghi (dò|khảo) giá\)/i, '');
-                  const secondaryCustomer =
-                    lead.projectName && (lead.companyName || lead.contactName)
-                      ? lead.companyName || lead.contactName
-                      : lead.companyName && lead.contactName
-                        ? lead.contactName
-                        : null;
-
-                  const actionFlags: Array<{ label: string; cls: string }> = [];
-                  if (lead.spamStatus !== 'NONE') {
-                    actionFlags.push({
-                      label: lead.spamStatus === 'CONFIRMED' ? 'Spam' : 'Chờ duyệt Spam',
-                      cls: 'bg-rose-50 text-rose-700 border-rose-200',
-                    });
-                  } else {
-                    if (!lead.receivedConfirmedAt) {
-                      actionFlags.push({
-                        label: 'Chờ tiếp nhận',
-                        cls: 'bg-amber-50 text-amber-800 border-amber-200',
-                      });
-                    }
-                    if (fraud.hasDuplicatePhone || lead.isDuplicateAlert) {
-                      actionFlags.push({
-                        label: 'Nghi trùng',
-                        cls: 'bg-rose-50 text-rose-700 border-rose-200',
-                      });
-                    }
-                    if (lead.isQuoteOverdue7Days) {
-                      actionFlags.push({
-                        label: 'Quá hạn >7 ngày',
-                        cls: 'bg-rose-50 text-rose-700 border-rose-200',
-                      });
-                    }
-                    if (fraud.hasPriceProbeBehavior || lead.isPriceCheckSuspect) {
-                      actionFlags.push({
-                        label: 'Nghi dò giá',
-                        cls: 'bg-orange-50 text-orange-800 border-orange-200',
-                      });
-                    }
-                  }
-
-                  return (
-                    <tr
-                      key={lead.id}
-                      onClick={() => onOpenLeadDetail(lead.id)}
-                      className="hover:bg-slate-50/70 transition-colors cursor-pointer"
-                    >
-                      <th scope="row" className="py-3.5 px-4 text-left align-top font-normal">
-                        <div className="font-semibold text-slate-900 leading-snug line-clamp-2">
-                          {primaryHeadline}
-                        </div>
-                        <div className="mt-0.5 text-xs text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          {secondaryCustomer && (
-                            <span className="text-slate-700 font-medium">{secondaryCustomer}</span>
-                          )}
-                          <span className="font-mono text-[11px] text-slate-400">
-                            {formatCompactLeadCode(lead.leadCode)}
-                          </span>
-                          <span>· {formatLeadLocationLabel(lead)}</span>
-                        </div>
-                      </th>
-
-                      <td className="py-3.5 px-3 align-top">
-                        <div className="font-mono text-xs font-bold text-[#1E3A8A]">
-                          {lead.phone}
-                        </div>
-                        {channelLabel && (
-                          <div className="mt-1 text-xs text-slate-600 flex flex-wrap items-center gap-1">
-                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-medium">
-                              {channelLabel}
-                            </span>
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="py-3.5 px-3 align-top text-xs">
-                        {primaryProduct ? (
-                          <div className="text-slate-800 font-medium leading-snug">
-                            <span>{primaryProduct.productName}</span>
-                            {extraProductsCount > 0 && (
-                              <span className="ml-1 text-slate-500">+{extraProductsCount}</span>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-slate-400">Chưa có sản phẩm</span>
-                        )}
-                      </td>
-
-                      <td className="py-3.5 px-3 align-top text-xs space-y-1.5">
-                        <div className="font-medium text-slate-800">
-                          {PIPELINE_STATUS_LABELS[lead.pipelineStatus]}
-                        </div>
-                        {milestoneStamp && milestonePrefix && (
-                          <div
-                            className="inline-flex items-center gap-1 text-[11px] text-slate-500 tabular-nums"
-                            title="Thời gian hệ thống ghi nhận realtime — không thể chỉnh sửa"
-                          >
-                            <Clock className="w-3 h-3 shrink-0 text-slate-400" />
-                            <span>{milestonePrefix} {milestoneStamp}</span>
-                          </div>
-                        )}
-                        {actionFlags.length > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            {actionFlags.map((flag) => (
-                              <span
-                                key={flag.label}
-                                className={`inline-block px-2 py-0.5 rounded border text-[11px] font-semibold ${flag.cls}`}
-                              >
-                                {flag.label}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </td>
-
-                      {showLostReasonCol && (
-                        <td className="py-3.5 px-3 align-top text-xs">
-                          {lead.lostReason ? (
-                            <span className="text-rose-700 font-medium leading-snug line-clamp-2" title={lead.lostReason}>
-                              {lead.lostReason}
-                            </span>
-                          ) : (
-                            <span className="text-slate-400 italic">Chưa ghi nhận lý do</span>
-                          )}
-                        </td>
-                      )}
-
-                      <td className="py-3.5 px-3 align-top text-xs">
-                        <div className="font-medium text-slate-900">
-                          {lead.assignedSalesName || 'Chưa phân bổ'}
-                        </div>
-                        <div
-                          className={`mt-0.5 text-[11px] ${
-                            lead.receivedConfirmedAt ? 'text-slate-500' : 'text-amber-700 font-medium'
-                          }`}
-                        >
-                          {lead.receivedConfirmedAt ? 'Đã tiếp nhận' : 'Chờ tiếp nhận'}
-                        </div>
-                      </td>
-
-                      <td className="py-3.5 px-3 align-top whitespace-nowrap text-xs text-slate-500 tabular-nums">
-                        {receivedDateObj.toLocaleDateString('vi-VN')}
-                      </td>
-
-                      <td
-                        className="py-3.5 px-4 align-top text-right whitespace-nowrap"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => onOpenLeadDetail(lead.id)}
-                          className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-[#1E3A8A]"
-                        >
-                          Chi tiết
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Phân trang */}
-        <div className="px-4 py-2.5 bg-slate-50/70 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600">
-          <span>
-            Hiển thị{' '}
-            <strong className="text-slate-900 tabular-nums">
-              {displayedLeads.length === 0 ? 0 : (safePage - 1) * pageSize + 1}
-            </strong>
-            –
-            <strong className="text-slate-900 tabular-nums">
-              {Math.min(safePage * pageSize, displayedLeads.length)}
-            </strong>{' '}
-            / <strong className="text-[#1E3A8A] tabular-nums">{totalFilteredCount}</strong> Lead
-          </span>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              disabled={safePage <= 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="min-h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 font-semibold text-slate-700 disabled:opacity-40"
-            >
-              Trang trước
-            </button>
-            <span className="px-2 font-semibold text-slate-700 tabular-nums">
-              {safePage} / {totalPages}
-            </span>
-            <button
-              type="button"
-              disabled={safePage >= totalPages}
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              className="min-h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 font-semibold text-slate-700 disabled:opacity-40"
-            >
-              Trang sau
-            </button>
-          </div>
-        </div>
-      </div>
-      </div>
+      <LeadPreviewTableView
+        leads={leads}
+        displayedLeads={displayedLeads}
+        sortedDisplayedLeads={sortedDisplayedLeads}
+        activePaginatedLeads={activePaginatedLeads}
+        priceCheckAlerts={priceCheckAlerts}
+        fraudByLeadId={fraudByLeadId}
+        showLostReasonCol={showLostReasonCol}
+        dateSortDir={dateSortDir}
+        setDateSortDir={setDateSortDir}
+        safePage={safePage}
+        pageSize={pageSize}
+        totalPages={totalPages}
+        totalFilteredCount={totalFilteredCount}
+        setCurrentPage={setCurrentPage}
+        onOpenLeadDetail={onOpenLeadDetail}
+      />
     );
   }
 
@@ -948,7 +437,7 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
                   </th>
                   <th
                     scope="col"
-                    className={`py-3 px-2.5 ${showLostReasonCol ? 'w-[12%]' : 'w-[13%]'} bg-white/95 border-y border-slate-200 relative`}
+                    className={`py-3 px-2.5 ${showLostReasonCol ? 'w-[17%]' : 'w-[19%]'} bg-white/95 border-y border-slate-200 relative`}
                   >
                     {renderColHeaderBtn(
                       'product',
@@ -1004,12 +493,6 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
                         </div>
                       </div>
                     )}
-                  </th>
-                  <th
-                    scope="col"
-                    className={`py-3 px-2.5 ${showLostReasonCol ? 'w-[8%]' : 'w-[9%]'} bg-white/95 border-y border-slate-200`}
-                  >
-                    <span>Hãng</span>
                   </th>
                   <th
                     scope="col"
@@ -1126,7 +609,7 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
                 {activePaginatedLeads.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={showLostReasonCol ? 9 : 8}
+                      colSpan={showLostReasonCol ? 8 : 7}
                       className="py-12 px-4 text-center text-slate-500 text-sm bg-white rounded-xl border border-slate-200"
                     >
                       Không có hồ sơ Lead nào khớp bộ lọc đang chọn.
@@ -1282,7 +765,7 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
                           </div>
                         </td>
 
-                        {/* Cột 3: Sản phẩm + Chủng loại con (Indoor/Outdoor) */}
+                        {/* Cột 3: Sản phẩm + Chủng loại con + Hãng nằm trực tiếp bên dưới */}
                         <td className="py-4 px-3 align-middle bg-white group-hover:bg-blue-50/50 border-y border-slate-200/90">
                           {(() => {
                             const note = lead.customProductNote || '';
@@ -1293,8 +776,12 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
                             const pitchTags = extractedTags.filter(
                               (t) => !/^Hãng LED:/i.test(t) && /\bP\d+(?:\.\d+)?\b/i.test(t),
                             );
+                            const brandTags = Array.from(
+                              note.matchAll(/\[Dịch vụ khác:\s*Hãng LED:\s*([^\]]+)\]/gi),
+                              (m) => m[1].trim(),
+                            ).filter(Boolean);
 
-                            if (!primaryProduct && pitchTags.length === 0) {
+                            if (!primaryProduct && pitchTags.length === 0 && brandTags.length === 0) {
                               return (
                                 <span className="text-xs text-slate-400">
                                   {UI_VOCABULARY.fallbacks.unclassified}
@@ -1310,41 +797,31 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
                               Math.max(0, pitchTags.length - 1) + extraProducts.length;
 
                             return (
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="px-2.5 py-1 rounded-md bg-blue-50 text-[#1E3A8A] border border-blue-200/80 text-xs font-semibold truncate max-w-full">
-                                  {displayProductLabel}
-                                </span>
-                                {extraCount > 0 && (
-                                  <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
-                                    +{extraCount}
-                                  </span>
+                              <div className="flex flex-col items-start gap-1">
+                                {(primaryProduct || pitchTags.length > 0) && (
+                                  <div className="flex items-center gap-1.5 flex-wrap max-w-full">
+                                    <span className="px-2.5 py-0.5 rounded-md bg-blue-50 text-[#1E3A8A] border border-blue-200/80 text-xs font-semibold truncate max-w-full">
+                                      {displayProductLabel}
+                                    </span>
+                                    {extraCount > 0 && (
+                                      <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                                        +{extraCount}
+                                      </span>
+                                    )}
+                                  </div>
                                 )}
-                              </div>
-                            );
-                          })()}
-                        </td>
-
-                        {/* Cột 4: Hãng LED / Nhà sản xuất (cột riêng) */}
-                        <td className="py-4 px-2.5 align-middle bg-white group-hover:bg-blue-50/50 border-y border-slate-200/90">
-                          {(() => {
-                            const note = lead.customProductNote || '';
-                            const brandTags = Array.from(
-                              note.matchAll(/\[Dịch vụ khác:\s*Hãng LED:\s*([^\]]+)\]/gi),
-                              (m) => m[1].trim(),
-                            ).filter(Boolean);
-                            if (brandTags.length === 0) {
-                              return <span className="text-xs text-slate-400">—</span>;
-                            }
-                            return (
-                              <div className="flex flex-wrap items-center gap-1">
-                                {brandTags.map((b) => (
-                                  <span
-                                    key={b}
-                                    className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold whitespace-nowrap"
-                                  >
-                                    {b}
-                                  </span>
-                                ))}
+                                {brandTags.length > 0 && (
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    {brandTags.map((b) => (
+                                      <span
+                                        key={b}
+                                        className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold whitespace-nowrap"
+                                      >
+                                        {b}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
                               </div>
                             );
                           })()}
@@ -1556,137 +1033,12 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
 
   /* UI-04: Standardized Kanban 5-Column View with Distinct Color Themes */
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 pb-3">
-      {PIPELINE_STATUSES.map((statusKey) => {
-        const colLeads = displayedLeads.filter((l) => l.pipelineStatus === statusKey);
-        const theme = KANBAN_COLUMN_THEMES[statusKey];
-        return (
-          <div
-            key={statusKey}
-            className={`min-w-0 border rounded-2xl p-3 flex flex-col gap-2.5 min-h-[520px] ${theme.wrap}`}
-          >
-            <div
-              className={`flex items-center justify-between px-3 py-2 rounded-xl ${theme.headerBg}`}
-            >
-              <span className="text-sm font-extrabold">
-                {PIPELINE_STATUS_LABELS[statusKey]}
-              </span>
-              <span
-                className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold shadow-2xs ${theme.badge}`}
-              >
-                {colLeads.length}
-              </span>
-            </div>
-
-            <div className="space-y-2.5 flex-1 flex flex-col">
-              {colLeads.length === 0 ? (
-                <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-slate-400 border border-dashed border-slate-300/80 rounded-xl bg-white/60">
-                  <FolderPlus className="w-8 h-8 text-slate-300 mb-1.5" />
-                  <p className="text-sm font-semibold text-slate-500">Chưa có hồ sơ</p>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Không có Lead ở giai đoạn này
-                  </p>
-                </div>
-              ) : (
-                colLeads.map((lead) => {
-                  const primaryProduct = lead.products[0];
-                  const extraCount = Math.max(0, lead.products.length - 1);
-                  const fraud =
-                    fraudByLeadId.get(lead.id) ||
-                    evaluateLeadFraudCriteria(lead, leads, priceCheckAlerts);
-                  const isPriceShoppingReasonOnly =
-                    fraud.hasPriceProbeBehavior &&
-                    lead.spamStatus === 'PENDING_REVIEW' &&
-                    (!lead.spamReason ||
-                      lead.spamReason.toLowerCase().includes('khảo giá') ||
-                      lead.spamReason.toLowerCase().includes('dò giá'));
-                  const showSpamBadge = lead.spamStatus !== 'NONE' && !isPriceShoppingReasonOnly;
-
-                  return (
-                    <div
-                      key={lead.id}
-                      onClick={() => onSelectLeadDirect(lead.id)}
-                      className={`cursor-pointer rounded-xl p-3.5 border shadow-2xs hover:shadow-md transition-all flex flex-col justify-between min-h-[172px] ${
-                        showSpamBadge
-                          ? 'bg-red-50/70 border-red-300 border-l-4 border-l-red-600 hover:border-red-500'
-                          : `bg-white border-slate-200/90 ${STATUS_ROW_ACCENTS[lead.pipelineStatus]} hover:border-[#1E3A8A]`
-                      }`}
-                    >
-                      {/* Card Region 1: Header (Code & Contact Channel) */}
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-xs font-bold text-[#1E3A8A]">
-                            {lead.leadCode}
-                          </span>
-                          <span className="text-xs px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold">
-                            {CONTACT_CHANNEL_LABELS[lead.contactChannel]}
-                          </span>
-                        </div>
-
-                        {/* Card Region 2: Primary Customer & Secondary Project */}
-                        <div>
-                          <h3 className="text-sm font-bold text-slate-900 line-clamp-1">
-                            {(lead.companyName || lead.contactName || lead.phone).replace(
-                              /\s*\(nghi (dò|khảo) giá\)/i,
-                              '',
-                            )}
-                          </h3>
-                          <p className="text-xs text-slate-600 line-clamp-1 mt-0.5 min-h-[16px]">
-                            {lead.projectName
-                              ? `Dự án: ${lead.projectName}`
-                              : formatLeadLocationLabel(lead)}
-                          </p>
-                        </div>
-
-                        {/* Card Region 3: Product + Warnings */}
-                        <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                          {fraud.isCustomerWonVIP && (
-                            <span className="text-xs px-2 py-0.5 rounded-md bg-amber-500 text-slate-950 font-extrabold inline-flex items-center gap-1 shadow-2xs">
-                              <Crown className="w-3 h-3 fill-slate-950 text-slate-950" />
-                              <span>VIP ĐÃ MUA</span>
-                            </span>
-                          )}
-                          {primaryProduct && (
-                            <span className="text-xs px-2 py-0.5 rounded-md bg-blue-50 text-[#1E3A8A] border border-blue-200/80 font-semibold truncate max-w-[190px]">
-                              {primaryProduct.productName}
-                            </span>
-                          )}
-                          {extraCount > 0 && (
-                            <span className="text-xs px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold">
-                              +{extraCount}
-                            </span>
-                          )}
-                          {showSpamBadge && (
-                            <span className="text-xs px-2 py-0.5 rounded-md bg-red-600 text-white font-semibold inline-flex items-center gap-1">
-                              <Ban className="w-3 h-3" />
-                              Spam
-                            </span>
-                          )}
-                          {fraud.hasPriceProbeBehavior && (
-                            <span className="text-xs px-2 py-0.5 rounded-md bg-orange-50 text-orange-800 border border-orange-200 font-semibold">
-                              Nghi dò giá
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Card Region 4: Aligned Footer */}
-                      <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-500">
-                        <span className="truncate font-semibold text-slate-700">
-                          {lead.assignedSalesName || 'Chưa phân bổ'}
-                        </span>
-                        <span className="inline-flex items-center gap-1 font-semibold text-[#1E3A8A]">
-                          <span>Chi tiết</span>
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        );
-      })}
-    </div>
+    <LeadKanbanBoardView
+      leads={leads}
+      displayedLeads={displayedLeads}
+      priceCheckAlerts={priceCheckAlerts}
+      fraudByLeadId={fraudByLeadId}
+      onSelectLeadDirect={onSelectLeadDirect}
+    />
   );
 });

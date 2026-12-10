@@ -219,13 +219,19 @@ export function exportSeoReportDocxBuffer(report: SeoAiReportRecord): Buffer {
   const toParagraph = (line: string, isTitle = false) => {
     const isHeading = isTitle || /^#+\s/.test(line);
     const cleanLine = line.replace(/^#+\s*/, '');
-    return `<w:p><w:pPr><w:spacing w:before="80" w:after="100"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/>${
-      isHeading ? '<w:b/><w:color w:val="1B365D"/>' : '<w:color w:val="1E293B"/>'
+    if (isHeading && !isTitle) {
+      return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="none"/><w:right w:val="none"/><w:bottom w:val="single" w:sz="8" w:space="0" w:color="1E3A8A"/><w:left w:val="single" w:sz="20" w:space="0" w:color="1553A2"/></w:tblBorders></w:tblPr><w:tr><w:tc><w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="EFF6FF"/><w:tcMar><w:top w:w="80" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/><w:left w:w="140" w:type="dxa"/><w:right w:w="120" w:type="dxa"/></w:tcMar></w:tcPr><w:p><w:pPr><w:spacing w:before="20" w:after="20"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/><w:b/><w:color w:val="0F275C"/><w:sz w:val="22"/></w:rPr><w:t xml:space="preserve">${escXml(cleanLine)}</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="70"/></w:pPr></w:p>`;
+    }
+    return `<w:p><w:pPr><w:spacing w:before="60" w:after="90"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/>${
+      isHeading ? '<w:b/><w:color w:val="0B1D48"/>' : '<w:color w:val="1E293B"/>'
     }<w:sz w:val="${isTitle ? 30 : 21}"/></w:rPr><w:t xml:space="preserve">${escXml(cleanLine)}</w:t></w:r></w:p>`;
   };
 
+  const seoBannerXml = `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="none"/><w:left w:val="none"/><w:right w:val="none"/><w:bottom w:val="single" w:sz="20" w:space="0" w:color="38BDF8"/></w:tblBorders></w:tblPr><w:tr><w:tc><w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="0B1D48"/><w:tcMar><w:top w:w="160" w:type="dxa"/><w:bottom w:w="160" w:type="dxa"/><w:left w:w="200" w:type="dxa"/><w:right w:w="200" w:type="dxa"/></w:tcMar></w:tcPr><w:p><w:pPr><w:spacing w:before="10" w:after="40"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/><w:b/><w:sz w:val="19"/><w:color w:val="93C5FD"/></w:rPr><w:t xml:space="preserve">CÔNG TY TNHH ĐIỆN TỬ VIỄN THÔNG TOÀN TRUNG · BÁO CÁO SEO SNAPSHOT</w:t></w:r></w:p><w:p><w:pPr><w:spacing w:before="10" w:after="20"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/><w:b/><w:sz w:val="30"/><w:color w:val="FFFFFF"/></w:rPr><w:t xml:space="preserve">${escXml(headerLines[0])}</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`;
+
   const bodyXmlParts = [
-    ...headerLines.map((l, idx) => toParagraph(l, idx === 0)),
+    seoBannerXml,
+    ...headerLines.slice(1).map((l) => toParagraph(l, false)),
     toParagraph('## Bảng đối chứng KPI từ Snapshot'),
     kpiTableXml,
     ...(kwTableXml ? [toParagraph('## Bảng Top Từ khóa từ Snapshot'), kwTableXml] : []),

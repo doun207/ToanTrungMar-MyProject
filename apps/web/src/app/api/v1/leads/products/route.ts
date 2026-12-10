@@ -1,1 +1,1 @@
-export { GET, POST, PATCH } from '@api/app/api/v1/leads/products/route';
+export { GET, POST, PATCH, DELETE } from '@api/app/api/v1/leads/products/route';

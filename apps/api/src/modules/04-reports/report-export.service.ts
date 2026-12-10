@@ -4,6 +4,8 @@ import {
 } from '@toantrung/contracts';
 import {
   buildStandardXlsxBuffer,
+  formatSpreadsheetSafeDateTime,
+  formatSpreadsheetSafePhone,
   sanitizeForFormulaInjection,
 } from '../../core/export/xlsx-builder';
 import { formatVietnamDateTime } from '../../core/reporting-dates';
@@ -192,10 +194,10 @@ export async function generateScopedReportExportBuffer(
         [
           row.stt,
           row.leadCode,
-          formatVietnamDateTime(row.receivedAt),
+          formatSpreadsheetSafeDateTime(row.receivedAt),
           row.assignedSalesName,
           row.companyOrCustomer,
-          row.phone,
+          formatSpreadsheetSafePhone(row.phone),
           row.sourceWebsite,
           row.contactChannel,
           row.marketingSource,

@@ -98,7 +98,6 @@ export function FunnelAnomalyGuardStrip() {
   const currentSig = anomalies.map((a) => `${a.id}:${a.title}`).join('|');
   if (anomalies.length === 0 || (dismissedSig && dismissedSig === currentSig)) return null;
 
-  const primary = anomalies[0];
   const hasCritical = anomalies.some((a) => a.severity === 'critical');
 
   const handleDismiss = () => {
@@ -115,35 +114,30 @@ export function FunnelAnomalyGuardStrip() {
       aria-label="Cảnh báo sớm phễu thu thập"
       className={`rounded-xl border px-3.5 py-2 text-xs transition-colors ${
         hasCritical
-          ? 'border-rose-200/85 bg-rose-50/60 text-rose-950'
-          : 'border-amber-200/80 bg-amber-50/55 text-slate-800'
+          ? 'border-rose-200/85 bg-rose-50/55 text-rose-950'
+          : 'border-amber-200/80 bg-amber-50/50 text-slate-800'
       }`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <AlertTriangle
             className={`w-3.5 h-3.5 shrink-0 ${hasCritical ? 'text-rose-600' : 'text-amber-600'}`}
           />
-          <span className="font-semibold text-slate-900 truncate">{primary.title}</span>
+          <span className="font-semibold text-slate-900 truncate">
+            {anomalies.length === 1
+              ? anomalies[0].title
+              : `${anomalies.length} cảnh báo hệ thống cần kiểm tra`}
+          </span>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {anomalies.length > 1 && (
-            <button
-              type="button"
-              onClick={() => setExpanded((prev) => !prev)}
-              className="px-2 py-0.5 rounded-md bg-white/80 hover:bg-white border border-slate-200/80 text-[11px] font-semibold text-slate-700 transition"
-            >
-              {expanded ? 'Thu gọn' : `+${anomalies.length - 1} cảnh báo`}
-            </button>
-          )}
-          <Link
-            href={primary.actionHref}
-            className="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50/80 border border-slate-200/90 font-semibold text-[#1E3A8A] inline-flex items-center gap-1 text-[11px] transition"
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setExpanded((prev) => !prev)}
+            className="px-2.5 py-1 rounded-lg bg-white/90 hover:bg-white border border-slate-200/90 text-[11px] font-semibold text-slate-700 transition"
           >
-            <span>Kiểm tra</span>
-            <ArrowUpRight className="w-3 h-3" />
-          </Link>
+            {expanded ? 'Thu gọn ▴' : 'Xem chi tiết ▾'}
+          </button>
           <button
             type="button"
             onClick={handleDismiss}
@@ -156,17 +150,15 @@ export function FunnelAnomalyGuardStrip() {
         </div>
       </div>
 
-      {expanded && anomalies.length > 1 && (
-        <div className="mt-2 pt-2 border-t border-amber-200/60 space-y-1.5">
-          {anomalies.slice(1).map((a) => (
-            <div
+      {expanded && (
+        <ul className="mt-2 pt-2 border-t border-slate-200/70 space-y-1">
+          {anomalies.map((a) => (
+            <li
               key={a.id}
-              className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white/85 border border-slate-200/70"
+              title={a.evidenceText}
+              className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white/85 border border-slate-200/70"
             >
-              <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span className="font-semibold text-slate-900">{a.title}</span>
-                <span className="text-slate-500 text-[11px]">{a.evidenceText}</span>
-              </div>
+              <span className="font-medium text-slate-800 truncate">• {a.title}</span>
               <Link
                 href={a.actionHref}
                 className="shrink-0 font-semibold text-[#1E3A8A] hover:underline inline-flex items-center gap-0.5 text-[11px]"
@@ -174,9 +166,9 @@ export function FunnelAnomalyGuardStrip() {
                 <span>Kiểm tra</span>
                 <ArrowUpRight className="w-3 h-3" />
               </Link>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </section>
   );

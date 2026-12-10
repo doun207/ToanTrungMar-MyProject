@@ -3,59 +3,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
+import { ShieldAlert } from 'lucide-react';
 import {
-  Activity,
-  AlertTriangle,
-  ArrowRightLeft,
-  Ban,
-  Bell,
-  Calendar,
-  CheckCircle2,
-  ChevronDown,
-  Clock,
-  Crown,
-  Download,
-  FileText,
-  Filter,
-  FolderPlus,
-  FolderUp,
-  History,
-  Info,
-  Layers,
-  Mail,
-  MapPin,
-  MessageSquarePlus,
-  MoreHorizontal,
-  Paperclip,
-  Pencil,
-  Phone,
-  Plus,
-  RefreshCw,
-  Search,
-  Send,
-  ShieldAlert,
-  Sparkles,
-  Star,
-  Table2,
-  Trash2,
-  UserCheck,
-  X,
-} from 'lucide-react';
-import {
-  CONTACT_CHANNEL_LABELS,
-  LOST_REASONS,
-  PIPELINE_STATUSES,
-  PIPELINE_STATUS_LABELS,
   REASSIGN_REASONS,
-  SPAM_REASONS,
-  UI_VOCABULARY,
-  composeLeadDistrictField,
-  formatContactChannelClean,
-  formatLeadLocationLabel,
   hasUserPermission,
-  inferAreaTypeFromProvince,
   splitLeadDistrictField,
-  type ContactChannel,
   type LeadItemDto,
   type PipelineStatus,
   type PriceCheckAlertDto,
@@ -68,11 +20,7 @@ import { saveRouteState } from '@/core/http/route-state';
 import { useSession } from '@/core/session/SessionContext';
 import { useLeadFiltersState } from './hooks/useLeadFiltersState';
 import { formatWaitingDuration } from '@/core/layout/WorkspaceShell';
-import {
-  StandardDateRangeDropdown,
-  resolvePresetDatesClient,
-  type StandardDatePreset,
-} from '@/components/common/StandardDateRangeDropdown';
+import type { StandardDatePreset } from '@/components/common/StandardDateRangeDropdown';
 
 const ManualLeadModal = dynamic(
   () => import('./ManualLeadModal').then((m) => m.ManualLeadModal),
@@ -99,22 +47,17 @@ import { LeadListAndKanbanView } from './LeadListAndKanbanView';
 import { LeadTransferBanners } from './LeadTransferBanners';
 import { useLeadsDerivedAnalytics } from './hooks/useLeadsDerivedAnalytics';
 import { useLeadsSecondaryActions } from './hooks/useLeadsSecondaryActions';
+import {
+  useLeadsCoreMutations,
+  type LastTransferShareState,
+} from './hooks/useLeadsCoreMutations';
 const LeadDetailModal = dynamic(() => import('./LeadDetailModal').then((m) => m.LeadDetailModal), { ssr: false });
 
 import {
   B2B_HORIZON_OPTIONS,
-  buildLeadsFraudIndex,
-  evaluateLeadFraudCriteria,
   extractScheduledFollowUpDate,
-  formatCompactLeadCode,
   getB2bFollowUpHorizon,
-  KANBAN_COLUMN_THEMES,
-  STATUS_BADGE_STYLES,
-  STATUS_ROW_ACCENTS,
-  normalizeWebsiteFilterParam,
   type B2bFollowUpHorizonKey,
-  type FraudEvaluationResult,
-  type LeadsFraudIndex,
 } from './leads-helpers';
 
 export { B2B_HORIZON_OPTIONS, type B2bFollowUpHorizonKey } from './leads-helpers';
@@ -197,8 +140,6 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
   const [showPriceAlertDirectory, setShowPriceAlertDirectory] = useState(false);
   const [alertStatusFilter, setAlertStatusFilter] = useState<'ACTIVE' | 'DISMISSED' | 'ALL'>('ACTIVE');
   const [alertSearchQuery, setAlertSearchQuery] = useState('');
-  const [dismissingAlert, setDismissingAlert] = useState<PriceCheckAlertDto | null>(null);
-  const [dismissAlertReason, setDismissAlertReason] = useState('');
   const [competitorPromptLead, setCompetitorPromptLead] = useState<LeadItemDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -223,14 +164,7 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
   >('info');
   const [showProductCatalogModal, setShowProductCatalogModal] = useState(false);
   const [showGmailSyncModal, setShowGmailSyncModal] = useState(false);
-  const [lastTransferShare, setLastTransferShare] = useState<{
-    leadId: number;
-    leadCode: string;
-    targetSalesName: string;
-    reason: string;
-    label: string;
-    copied?: boolean;
-  } | null>(null);
+  const [lastTransferShare, setLastTransferShare] = useState<LastTransferShareState | null>(null);
   const [gmailAutoSyncLive, setGmailAutoSyncLive] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [importPreviewRows, setImportPreviewRows] = useState<
@@ -288,23 +222,6 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showCreateModal, selectedLeadId, user]);
 
-  // Create Lead form state
-  const [createChannel, setCreateChannel] = useState<'hotline' | 'zalo' | 'email' | 'form_web'>('hotline');
-  const [createPhone, setCreatePhone] = useState('');
-  const [createContactName, setCreateContactName] = useState('');
-  const [createCompanyName, setCreateCompanyName] = useState('');
-  const [createProjectName, setCreateProjectName] = useState('');
-  const [createEmail, setCreateEmail] = useState('');
-  const [createSelfSource, setCreateSelfSource] = useState('');
-  const [createDistrict, setCreateDistrict] = useState<string>('');
-  const [createProvince, setCreateProvince] = useState<string>('TP. Hồ Chí Minh');
-  const [createAddress, setCreateAddress] = useState('');
-  const [createProductIds, setCreateProductIds] = useState<number[]>([1]);
-  const [createCustomProductNote, setCreateCustomProductNote] = useState('');
-  const [createInitialNote, setCreateInitialNote] = useState('');
-  const [tickReassignOnCreate, setTickReassignOnCreate] = useState(false);
-  const [createReassignSalesId, setCreateReassignSalesId] = useState<number | ''>('');
-  const [createReassignReason, setCreateReassignReason] = useState<string>(REASSIGN_REASONS[0]);
   const [submitting, setSubmitting] = useState(false);
 
   // Direct Inline Edit Lead form state (Tab 1: Mở chi tiết sửa trực tiếp theo phân quyền)
@@ -763,409 +680,64 @@ export function LeadsWorkspace({ previewMode = false }: { previewMode?: boolean 
   const canReassign = user ? hasUserPermission(user, 'LEAD_REASSIGN') : false;
   const canUploadAttachment = user ? hasUserPermission(user, 'ATTACHMENT_UPLOAD_VIEW') : false;
 
-  const groupedProducts = useMemo(() => {
-    return {
-      led: products.filter((p) => p.category === 'MAN_HINH_LED'),
-      board: products.filter((p) => p.category === 'BANG_DIEN_TU'),
-      other: products.filter((p) => p.category === 'KHAC'),
-    };
-  }, [products]);
-
-  const handleCreateLead = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user) return;
-    setSubmitting(true);
-    setErrorMsg(null);
-    try {
-      await apiRequest('/api/v1/leads', {
-        method: 'POST',
-        csrfToken: user.csrfToken,
-        body: {
-          contactChannel: createChannel,
-          phone: createPhone,
-          contactName: createContactName || null,
-          companyName: createCompanyName || null,
-          projectName: createProjectName || null,
-          email: createEmail || null,
-          selfReportedSource: createSelfSource || null,
-          areaType: inferAreaTypeFromProvince(createProvince),
-          hcmDistrict: createDistrict || null,
-          province: createProvince || null,
-          installationAddress: createAddress || null,
-          productIds: createProductIds,
-          customProductNote: createCustomProductNote || null,
-          initialNote: createInitialNote || null,
-          reassignToSalesId:
-            tickReassignOnCreate && createReassignSalesId ? Number(createReassignSalesId) : null,
-          reassignReason: tickReassignOnCreate ? createReassignReason : null,
-        },
-      });
-      setShowCreateModal(false);
-      setCreatePhone('');
-      setCreateContactName('');
-      setCreateCompanyName('');
-      setCreateProjectName('');
-      setCreateEmail('');
-      setCreateAddress('');
-      setCreateInitialNote('');
-      setFeedbackMsg('Đã tiếp nhận hồ sơ Lead mới và kiểm tra trùng lặp / dò giá thành công.');
-      await fetchLeads(true);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể tạo Lead mới.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleConfirmReceive = async (lead: LeadItemDto) => {
-    if (!user) return;
-    setSubmitting(true);
-    setErrorMsg(null);
-    try {
-      await apiRequest(`/api/v1/leads/${lead.id}`, {
-        method: 'PATCH',
-        csrfToken: user.csrfToken,
-        body: {
-          action: 'confirm_receive',
-          expectedVersion: lead.version,
-        },
-      });
-      setFeedbackMsg(`Đã xác nhận tiếp nhận Lead ${lead.leadCode} (giữ trạng thái Vừa nhận thông tin theo UC01).`);
-      await fetchLeads(true);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lỗi xác nhận tiếp nhận.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleQuickSaveSourceWebsite = async (websiteValue: string) => {
-    if (!user || !selectedLead) return;
-    if (!['MKT_STAFF', 'MKT_LEAD', 'ADS', 'ADMIN'].includes(user.roleCode)) return;
-    setSubmitting(true);
-    setErrorMsg(null);
-    try {
-      const normalized = websiteValue.trim();
-      await apiRequest(`/api/v1/leads/${selectedLead.id}`, {
-        method: 'PATCH',
-        csrfToken: user.csrfToken,
-        body: {
-          action: 'update_info',
-          expectedVersion: selectedLead.version,
-          sourceWebsite: normalized || null,
-          note: normalized
-            ? `Team MKT gắn website nguồn: ${normalized}`
-            : 'Team MKT gỡ website nguồn.',
-        },
-      });
-      setEditSourceWebsite(normalized);
-      isDetailDirtyRef.current = false;
-      setEditUpdateNote('');
-      setFeedbackTone('success');
-      setFeedbackMsg(
-        normalized
-          ? `Đã lưu website nguồn "${normalized}" cho hồ sơ ${selectedLead.leadCode} và ghi nhận vào Lịch sử.`
-          : `Đã gỡ website nguồn khỏi hồ sơ ${selectedLead.leadCode}.`,
-      );
-      await fetchLeads(true);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lỗi cập nhật website nguồn.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleUpdateLeadInfo = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user || !selectedLead || !canEditSelectedLead) return;
-    setSubmitting(true);
-    setErrorMsg(null);
-    try {
-      const prevHorizon = getB2bFollowUpHorizon(selectedLead);
-      const rawPrevCustom = selectedLead.customProductNote || '';
-      const prevServices = Array.from(
-        rawPrevCustom.matchAll(/\[Dịch vụ khác:\s*([^\]]+)\]/g),
-      ).map((m) => m[1].trim());
-      let prevCleanTechNote = rawPrevCustom
-        .replace(/\[HẸN LIÊN HỆ:\s*[^\]]+\]/g, '')
-        .replace(/\[Dịch vụ khác:\s*[^\]]+\]\s*·?\s*/g, '')
-        .trim();
-      for (const opt of B2B_HORIZON_OPTIONS) {
-        prevCleanTechNote = prevCleanTechNote.replace(opt.tag, '').trim();
-        for (const legacyTag of opt.legacyTags) {
-          prevCleanTechNote = prevCleanTechNote.replace(legacyTag, '').trim();
-        }
-      }
-      prevCleanTechNote = prevCleanTechNote.replace(/^[\s·\-–—]+/, '').trim();
-
-      const customNoteUnchanged =
-        editCustomProductNote.trim() === prevCleanTechNote &&
-        editB2bHorizon === prevHorizon.key &&
-        JSON.stringify(editCustomServiceItems) === JSON.stringify(prevServices);
-
-      const composedCustomNote = customNoteUnchanged
-        ? rawPrevCustom
-        : [
-            ...editCustomServiceItems.map((i) => `[Dịch vụ khác: ${i}]`),
-            editCustomProductNote.trim(),
-          ]
-            .filter(Boolean)
-            .join(' · ')
-            .trim();
-
-      const suspectTag = editTickSuspect
-        ? '[NGHI VẤN: Đánh dấu kiểm tra dò giá / trùng]'
-        : '';
-
-      await apiRequest(`/api/v1/leads/${selectedLead.id}`, {
-        method: 'PATCH',
-        csrfToken: user.csrfToken,
-        body: {
-          action: 'update_info',
-          expectedVersion: selectedLead.version,
-          phone: editPhone.trim(),
-          contactName: editContactName.trim() || null,
-          companyName: editCompanyName.trim() || null,
-          projectName: editProjectName.trim() || null,
-          email: editEmail.trim() || null,
-          sourceWebsite: editSourceWebsite.trim() || null,
-          selfReportedSource: editSelfSource.trim() || null,
-          areaType: inferAreaTypeFromProvince(editProvince),
-          hcmDistrict: composeLeadDistrictField(editWard, editDistrict),
-          province: editProvince.trim() || null,
-          installationAddress: editAddress.trim() || null,
-          productIds: editProductIds.length > 0 ? editProductIds : selectedLead.products.map((p) => p.id),
-          customProductNote: composedCustomNote || null,
-          note:
-            [
-              suspectTag,
-              editUpdateNote.trim() || 'Cập nhật thông tin hồ sơ Lead.',
-            ]
-              .filter(Boolean)
-              .join(' '),
-        },
-      });
-      isDetailDirtyRef.current = false;
-      setEditUpdateNote('');
-      setFeedbackTone('success');
-      setFeedbackMsg(
-        `Đã lưu cập nhật trực tiếp thông tin hồ sơ ${selectedLead.leadCode} thành công.`,
-      );
-      await fetchLeads(true);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lỗi cập nhật thông tin Lead.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleTransitionPipeline = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user || !selectedLead) return;
-    const isLostOrReopen = targetStatus === 'lost' || selectedLead.pipelineStatus === 'lost';
-    const trimmedReason = statusReason.trim();
-    const trimmedNote = statusNote.trim();
-    if (isLostOrReopen && !trimmedReason) {
-      setErrorMsg('Vui lòng nhập lý do trước khi cập nhật Pipeline.');
-      return;
-    }
-    if (!isLostOrReopen && !trimmedNote) {
-      setErrorMsg('Vui lòng nhập ghi chú tiến độ trước khi cập nhật Pipeline.');
-      return;
-    }
-    setSubmitting(true);
-    setErrorMsg(null);
-    try {
-      await apiRequest(`/api/v1/leads/${selectedLead.id}`, {
-        method: 'PATCH',
-        csrfToken: user.csrfToken,
-        body: {
-          action: 'transition_pipeline',
-          expectedVersion: selectedLead.version,
-          toStatus: targetStatus,
-          reason: trimmedReason || null,
-          noteContent: trimmedNote || null,
-          markQuoteResponded,
-          bypassPriceCheckConfirmed,
-        },
-      });
-      isDetailDirtyRef.current = false;
-      setStatusNote('');
-      setStatusReason('');
-      setFeedbackTone('success');
-      if (targetStatus === selectedLead.pipelineStatus) {
-        setFeedbackMsg(
-          `Đã cập nhật ghi chú tiến độ (${PIPELINE_STATUS_LABELS[targetStatus]}) cho ${selectedLead.leadCode}.`,
-        );
-      } else {
-        setFeedbackMsg(
-          `Đã cập nhật trạng thái Pipeline của ${selectedLead.leadCode} sang "${PIPELINE_STATUS_LABELS[targetStatus]}".`,
-        );
-      }
-      // UC01 4.6f: Nếu lý do Thất bại là "Đối thủ khảo giá", hỏi NVKD có muốn đăng cảnh báo dò giá không (5.1)
-      if (
-        targetStatus === 'lost' &&
-        trimmedReason.toLowerCase().includes('đối thủ khảo giá')
-      ) {
-        setCompetitorPromptLead(selectedLead);
-      }
-      await fetchLeads();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lỗi cập nhật trạng thái Pipeline.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleReassignSales = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user || !selectedLead || !reassignTargetId) return;
-    if (!reassignDetail.trim()) {
-      setErrorMsg('Vui lòng nhập lý do chuyển giao Sales.');
-      return;
-    }
-    setSubmitting(true);
-    setErrorMsg(null);
-    try {
-      const reasonText = reassignDetail.trim();
-      await apiRequest(`/api/v1/leads/${selectedLead.id}`, {
-        method: 'PATCH',
-        csrfToken: user.csrfToken,
-        body: {
-          action: 'reassign_sales',
-          expectedVersion: selectedLead.version,
-          toSalesId: Number(reassignTargetId),
-          reasonCategory: 'Lý do khác',
-          reasonDetail: reasonText,
-        },
-      });
-      const targetSalesObj = salesOptions.find((s) => s.id === Number(reassignTargetId));
-      isDetailDirtyRef.current = false;
-      setEditUpdateNote('');
-      setFeedbackTone('success');
-      setFeedbackMsg(`Đã chuyển giao Lead ${selectedLead.leadCode} cho ${targetSalesObj?.fullName || 'NVKD mới'} và gửi thông báo CRM.`);
-      setLastTransferShare({
-        leadId: selectedLead.id,
-        leadCode: selectedLead.leadCode,
-        targetSalesName: targetSalesObj?.fullName || `NVKD #${reassignTargetId}`,
-        reason: reasonText,
-        label: selectedLead.projectName || selectedLead.companyName || selectedLead.leadCode,
-        copied: false,
-      });
-      setReassignDetail('');
-      await fetchLeads();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lỗi chuyển giao Lead.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleMarkSpam = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user || !selectedLead) return;
-    const trimmedSpamReason = spamReason.trim();
-    if (!trimmedSpamReason) {
-      setErrorMsg('Vui lòng nhập lý do đánh dấu Spam trước khi xác nhận.');
-      return;
-    }
-    setSubmitting(true);
-    setErrorMsg(null);
-    try {
-      await apiRequest(`/api/v1/leads/${selectedLead.id}`, {
-        method: 'PATCH',
-        csrfToken: user.csrfToken,
-        body: {
-          action: 'mark_spam',
-          expectedVersion: selectedLead.version,
-          spamReason: trimmedSpamReason,
-        },
-      });
-      setSpamReason('');
-      setFeedbackMsg(`Đã đánh dấu Spam cho ${selectedLead.leadCode} (${trimmedSpamReason}).`);
-      await fetchLeads();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lỗi đánh dấu Spam.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleCreatePriceAlert = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user || !selectedLead) return;
-    setSubmitting(true);
-    setErrorMsg(null);
-    try {
-      const formData = new FormData();
-      formData.append('leadId', String(selectedLead.id));
-      formData.append('reasonEvidence', priceCheckReason);
-      if (priceCheckFile) {
-        formData.append('screenshot', priceCheckFile);
-      }
-      await apiRequest('/api/v1/leads/price-check-alerts', {
-        method: 'POST',
-        csrfToken: user.csrfToken,
-        isFormData: true,
-        body: formData,
-      });
-      setPriceCheckReason('');
-      setPriceCheckFile(null);
-      setCompetitorPromptLead(null);
-      setFeedbackMsg(`Đã đăng cảnh báo nghi đối thủ dò giá cho ${selectedLead.leadCode} và thông báo tới Sales/Marketing/Ads.`);
-      await fetchLeads();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lỗi đăng cảnh báo dò giá.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleDismissPriceAlertById = async (alertId: number, reason: string) => {
-    if (!user || !reason.trim()) return;
-    setSubmitting(true);
-    setErrorMsg(null);
-    try {
-      await apiRequest('/api/v1/leads/price-check-alerts', {
-        method: 'PATCH',
-        csrfToken: user.csrfToken,
-        body: { alertId, dismissReason: reason.trim() },
-      });
-      setFeedbackMsg('Đã gỡ cảnh báo dò giá và tự động bỏ cờ "Nghi dò giá" trên các Lead liên quan.');
-      await fetchLeads();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể gỡ cảnh báo dò giá.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleDismissPriceAlert = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user || !dismissingAlert || !dismissAlertReason.trim()) return;
-    setSubmitting(true);
-    setErrorMsg(null);
-    try {
-      await apiRequest('/api/v1/leads/price-check-alerts', {
-        method: 'PATCH',
-        csrfToken: user.csrfToken,
-        body: {
-          alertId: dismissingAlert.id,
-          dismissReason: dismissAlertReason.trim(),
-        },
-      });
-      setFeedbackMsg(
-        `Đã gỡ cảnh báo dò giá cho ${dismissingAlert.companyName || dismissingAlert.phone} và tự động bỏ cờ "Nghi dò giá" trên các Lead liên quan.`,
-      );
-      setDismissingAlert(null);
-      setDismissAlertReason('');
-      await fetchLeads();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể gỡ cảnh báo dò giá.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const {
+    handleConfirmReceive,
+    handleQuickSaveSourceWebsite,
+    handleUpdateLeadInfo,
+    handleTransitionPipeline,
+    handleReassignSales,
+    handleMarkSpam,
+    handleCreatePriceAlert,
+    handleDismissPriceAlertById,
+  } = useLeadsCoreMutations({
+    user,
+    selectedLead,
+    canEditSelectedLead,
+    salesOptions,
+    isDetailDirtyRef,
+    editPhone,
+    editContactName,
+    editCompanyName,
+    editProjectName,
+    editEmail,
+    editSourceWebsite,
+    setEditSourceWebsite,
+    editSelfSource,
+    editDistrict,
+    editWard,
+    editProvince,
+    editAddress,
+    editProductIds,
+    editCustomServiceItems,
+    editTickSuspect,
+    editCustomProductNote,
+    editB2bHorizon,
+    editUpdateNote,
+    setEditUpdateNote,
+    targetStatus,
+    statusReason,
+    setStatusReason,
+    statusNote,
+    setStatusNote,
+    markQuoteResponded,
+    bypassPriceCheckConfirmed,
+    reassignTargetId,
+    reassignDetail,
+    setReassignDetail,
+    spamReason,
+    setSpamReason,
+    priceCheckReason,
+    setPriceCheckReason,
+    priceCheckFile,
+    setPriceCheckFile,
+    setCompetitorPromptLead,
+    setLastTransferShare,
+    setSubmitting,
+    setErrorMsg,
+    setFeedbackTone,
+    setFeedbackMsg,
+    fetchLeads,
+  });
 
   const {
     handleUploadAttachment,

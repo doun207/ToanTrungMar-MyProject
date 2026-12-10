@@ -504,12 +504,40 @@ export function TrackingWorkspace() {
         actions={
           <>
             <ExcelGoogleSheetMenuButton
+              includePdfPrint={false}
               items={[
+                {
+                  id: 'open-tracking-gsheet-direct',
+                  label: 'Mở thẳng trên Google Sheets',
+                  description: 'Mở trực tiếp bảng đối soát Tracking L1→L3 trên Google Sheets',
+                  kind: 'open_gsheet',
+                  googleSheetExport: {
+                    source: 'tracking',
+                    params: {
+                      websiteId: scope.websiteId,
+                      preset: scope.preset,
+                      ...(scope.preset === 'CUSTOM' && scope.from && scope.to
+                        ? { from: scope.from, to: scope.to }
+                        : {}),
+                    },
+                  },
+                },
                 {
                   id: 'export-tracking-xlsx',
                   label: `${UI_VOCABULARY.actions.exportExcel} (.xlsx)`,
                   kind: 'export_xlsx',
                   href: `/api/v1/tracking/export?websiteId=${encodeURIComponent(scope.websiteId)}&preset=${encodeURIComponent(scope.preset)}${
+                    scope.preset === 'CUSTOM' && scope.from && scope.to
+                      ? `&from=${encodeURIComponent(scope.from)}&to=${encodeURIComponent(scope.to)}`
+                      : ''
+                  }`,
+                },
+                {
+                  id: 'export-tracking-pdf',
+                  label: 'Tải file PDF (.pdf)',
+                  description: 'Tải trực tiếp tệp PDF Tracking L1→L3 chuẩn A4',
+                  kind: 'export_pdf',
+                  href: `/api/v1/tracking/export?format=pdf&websiteId=${encodeURIComponent(scope.websiteId)}&preset=${encodeURIComponent(scope.preset)}${
                     scope.preset === 'CUSTOM' && scope.from && scope.to
                       ? `&from=${encodeURIComponent(scope.from)}&to=${encodeURIComponent(scope.to)}`
                       : ''

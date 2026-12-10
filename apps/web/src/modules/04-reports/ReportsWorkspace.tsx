@@ -22,12 +22,9 @@ import {
   BookOpen,
   Calculator,
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
-  Download,
-  FileText,
   FolderOpen,
   Globe,
   LayoutDashboard,
@@ -46,7 +43,10 @@ import { loadRouteState, saveRouteState } from '@/core/http/route-state';
 import { useSession } from '@/core/session/SessionContext';
 import { useDashboardScope } from '@/core/dashboard/useDashboardScope';
 import { WebsiteDashboardHeader } from '@/components/common/WebsiteDashboardHeader';
-import { ExcelGoogleSheetMenuButton } from '@/components/common/ExcelGoogleSheetMenuButton';
+import {
+  ExcelGoogleSheetMenuButton,
+  type ExcelGoogleSheetMenuItem,
+} from '@/components/common/ExcelGoogleSheetMenuButton';
 import { AnimatedMetricNumber } from '@/components/common/AnimatedMetricNumber';
 import { MktSpreadsheetCalcBar, useMktExcelSelection } from '@/components/common/MktSpreadsheetCalcBar';
 import {
@@ -66,6 +66,7 @@ import { ReportsSalesPipelineSection } from './ReportsSalesPipelineSection';
 import { ReportsReconcileSection } from './ReportsReconcileSection';
 import { ReportsChannelPipelineCard, ReportsInsightsAndMethodology } from './ReportsOverviewExtras';
 import { CustomBossReportBuilder } from './CustomBossReportBuilder';
+import type { ComposerExportHandlers } from './custom-boss-report-config';
 import {
   FunnelAnomalyGuardStrip,
   KpiAuditLineageDrawer,
@@ -243,6 +244,12 @@ export function ReportsWorkspace() {
   const [composerTemplate, setComposerTemplate] = useState<
     'custom_builder' | 'monthly_lead' | 'executive_doc'
   >('custom_builder');
+  const composerExportRef = useRef<ComposerExportHandlers | null>(null);
+  const [composerExportRev, setComposerExportRev] = useState(0);
+  const registerComposerExports = useCallback((handlers: ComposerExportHandlers | null) => {
+    composerExportRef.current = handlers;
+    setComposerExportRev((v) => v + 1);
+  }, []);
 
   // Công cụ chia nhanh chỉ số A ÷ B kiểu Excel trong Đối chiếu nguồn
   const [ratioCalcOpen, setRatioCalcOpen] = useState(false);
@@ -364,7 +371,6 @@ export function ReportsWorkspace() {
     () => !peekApiCacheEntry<M04ResultsReportDto>(queryUrl),
   );
   const [refreshing, setRefreshing] = useState(false);
-  const [exportDocMenuOpen, setExportDocMenuOpen] = useState(false);
   const [checkedAtIso, setCheckedAtIso] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -604,6 +610,12 @@ export function ReportsWorkspace() {
   const handleExportExcel = () => {
     const params = buildScopedExportParams();
     params.set('format', 'xlsx');
+    window.open(`/api/v1/reports/export?${params.toString()}`, '_blank');
+  };
+
+  const handleExportCsv = () => {
+    const params = buildScopedExportParams();
+    params.set('format', 'csv');
     window.open(`/api/v1/reports/export?${params.toString()}`, '_blank');
   };
 
@@ -1064,9 +1076,46 @@ export function ReportsWorkspace() {
               <span>{UI_VOCABULARY.actions.refresh}</span>
             </button>
             {canExport && (
-              <>
-                <ExcelGoogleSheetMenuButton
-                  items={[
+              <ExcelGoogleSheetMenuButton
+                includePdfPrint={activeSection !== 'composer'}
+                items={(() => {
+                  const composerHandlers =
+                    activeSection === 'composer' && composerExportRev >= 0
+                      ? composerExportRef.current
+                      : null;
+                  if (activeSection === 'composer' && composerHandlers) {
+                    const list: ExcelGoogleSheetMenuItem[] = [];
+                    if (composerHandlers.exportWord) {
+                      list.push({
+                        id: 'composer-export-word',
+                        label: composerHandlers.wordLabel || 'Xuất file Word (.doc)',
+                        description: 'Tài liệu Word chuẩn Ban Giám đốc & khung chữ ký',
+                        extension: composerHandlers.wordExtension || 'DOC',
+                        kind: 'export_docx',
+                        onClick: () => void composerHandlers.exportWord?.(),
+                      });
+                    }
+                    if (composerHandlers.exportGoogleSheet) {
+                      list.push({
+                        id: 'composer-export-gsheet',
+                        label: 'Mở thẳng trên Google Sheets',
+                        description: 'Tự chép bảng & mở Google Sheets mới ngay lập tức',
+                        kind: 'open_gsheet',
+                        onClick: () => void composerHandlers.exportGoogleSheet?.(),
+                      });
+                    }
+                    if (composerHandlers.exportPdf) {
+                      list.push({
+                        id: 'composer-export-pdf',
+                        label: 'Tải file PDF (.pdf)',
+                        description: 'Tải trực tiếp tệp PDF chuẩn khổ A4 về máy',
+                        kind: 'export_pdf',
+                        onClick: () => void composerHandlers.exportPdf?.(),
+                      });
+                    }
+                    return list;
+                  }
+                  return [
                     {
                       id: 'import-report-excel',
                       label: 'Nhập Excel / Google Sheet (.xlsx / .csv)',
@@ -1075,100 +1124,37 @@ export function ReportsWorkspace() {
                       onClick: () => setImportModalOpen(true),
                     },
                     {
+                      id: 'export-report-gsheet-direct',
+                      label: 'Mở thẳng trên Google Sheets',
+                      kind: 'open_gsheet',
+                      googleSheetExport: {
+                        source: 'reports',
+                        params: Object.fromEntries(buildScopedExportParams().entries()),
+                      },
+                    },
+                    {
                       id: 'export-report-excel',
                       label: `${UI_VOCABULARY.actions.exportExcel} (.xlsx)`,
                       kind: 'export_xlsx',
                       onClick: handleExportExcel,
                     },
-                  ]}
-                />
-                <div className="relative">
-                  <button
-                    type="button"
-                    aria-expanded={exportDocMenuOpen}
-                    aria-haspopup="menu"
-                    onClick={() => setExportDocMenuOpen((v) => !v)}
-                    className="h-8 px-3 rounded-[10px] bg-[#0F275C] hover:bg-[#1E3A8A] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition shadow-2xs whitespace-nowrap"
-                  >
-                    <FileText className="h-3.5 w-3.5" />
-                    <span>Xuất Word / PDF</span>
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 opacity-80 transition-transform ${
-                        exportDocMenuOpen ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
-                  {exportDocMenuOpen && (
-                    <>
-                      <div
-                        className="fixed inset-0 z-30"
-                        onClick={() => setExportDocMenuOpen(false)}
-                      />
-                      <div
-                        role="menu"
-                        className="absolute right-0 top-full mt-2 z-40 w-72 sm:w-80 rounded-2xl border border-slate-200/90 bg-white shadow-xl shadow-slate-900/10 overflow-hidden text-xs"
-                      >
-                        <div className="bg-slate-50/90 border-b border-slate-100 px-3.5 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-500 flex items-center justify-between">
-                          <span>Xuất báo cáo văn bản</span>
-                          <span className="text-[10px] font-semibold normal-case text-slate-400">
-                            2 định dạng
-                          </span>
-                        </div>
-                        <div className="p-1.5 space-y-0.5">
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setExportDocMenuOpen(false);
-                              handleExportWord();
-                            }}
-                            className="w-full px-2.5 py-2 rounded-xl text-left hover:bg-blue-50/80 flex items-center gap-3 transition-colors"
-                          >
-                            <span className="w-8 h-8 rounded-lg border border-blue-100 bg-blue-50 grid place-items-center shrink-0">
-                              <FileText className="w-4 h-4 text-[#1E3A8A]" />
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block text-[13px] font-semibold text-slate-800 truncate leading-tight">
-                                Xuất file Word
-                              </span>
-                              <span className="block text-[11px] text-slate-500 truncate mt-0.5">
-                                Tải tài liệu chỉnh sửa được trên MS Word
-                              </span>
-                            </span>
-                            <span className="px-1.5 py-0.5 rounded-md border border-blue-200/80 bg-blue-50 text-[#1E3A8A] text-[10px] font-bold tracking-wide leading-none shrink-0">
-                              DOCX
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setExportDocMenuOpen(false);
-                              window.print();
-                            }}
-                            className="w-full px-2.5 py-2 rounded-xl text-left hover:bg-indigo-50/80 flex items-center gap-3 transition-colors"
-                          >
-                            <span className="w-8 h-8 rounded-lg border border-indigo-100 bg-indigo-50 grid place-items-center shrink-0">
-                              <Download className="w-4 h-4 text-indigo-700" />
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block text-[13px] font-semibold text-slate-800 truncate leading-tight">
-                                In / Lưu PDF báo cáo
-                              </span>
-                              <span className="block text-[11px] text-slate-500 truncate mt-0.5">
-                                Xem trước trang in chuẩn A4 hoặc lưu PDF
-                              </span>
-                            </span>
-                            <span className="px-1.5 py-0.5 rounded-md border border-indigo-200/80 bg-indigo-50 text-indigo-700 text-[10px] font-bold tracking-wide leading-none shrink-0">
-                              PDF
-                            </span>
-                          </button>
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </>
+                    {
+                      id: 'export-report-docx',
+                      label: 'Xuất file Word (.docx)',
+                      description: 'Tài liệu Word chuẩn Ban Giám đốc, chỉnh sửa được',
+                      kind: 'export_docx',
+                      onClick: handleExportWord,
+                    },
+                    {
+                      id: 'export-report-pdf',
+                      label: 'Tải file PDF (.pdf)',
+                      description: 'Tải trực tiếp tệp PDF chuẩn khổ A4 về máy',
+                      kind: 'export_pdf',
+                      href: `/api/v1/reports/pdf?${buildScopedExportParams().toString()}`,
+                    },
+                  ];
+                })()}
+              />
             )}
           </div>
         }
@@ -1194,21 +1180,13 @@ export function ReportsWorkspace() {
           {activeSection === 'shared_files' ? (
             <SharedTeamFilesPanel />
           ) : activeSection === 'composer' && canExport ? (
-            <div className="space-y-4">
-              {/* Chọn dạng báo cáo trong mục Soạn & Phát hành */}
-              <div className="rounded-[12px] bg-white border border-slate-200/90 p-3 flex flex-wrap items-center justify-between gap-2.5 shadow-2xs">
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900">
-                    Soạn &amp; Phát hành Báo cáo
-                  </h2>
-                  <p className="text-[11px] text-slate-500">
-                    Chọn mẫu báo cáo phù hợp để xuất Excel / Word / PDF nộp Ban Giám Đốc
-                  </p>
-                </div>
+            <div className="space-y-3.5">
+              {/* Thanh chuyển 3 mẫu soạn thảo báo cáo gọn 1 dòng */}
+              <div className="rounded-2xl bg-white border border-slate-200/90 p-1.5 shadow-2xs flex flex-wrap items-center justify-between gap-2">
                 <div
                   role="tablist"
                   aria-label="Chọn dạng báo cáo"
-                  className="inline-flex flex-wrap rounded-xl bg-slate-100 p-1 border border-slate-200/80 gap-1 text-xs"
+                  className="inline-flex flex-wrap rounded-xl bg-slate-100/90 p-1 gap-1 text-xs"
                 >
                   <button
                     type="button"
@@ -1218,10 +1196,10 @@ export function ReportsWorkspace() {
                     className={`px-3 py-1.5 rounded-lg font-semibold transition ${
                       composerTemplate === 'custom_builder'
                         ? 'bg-[#0F275C] text-white shadow-2xs'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
                     }`}
                   >
-                    Tạo báo cáo từ dữ liệu kết nối (GA4 · Ads · SEO · CRM)
+                    Tạo báo cáo kết nối (GA4 · Ads · SEO · CRM)
                   </button>
                   <button
                     type="button"
@@ -1231,10 +1209,10 @@ export function ReportsWorkspace() {
                     className={`px-3 py-1.5 rounded-lg font-semibold transition ${
                       composerTemplate === 'monthly_lead'
                         ? 'bg-[#0F275C] text-white shadow-2xs'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
                     }`}
                   >
-                    Báo cáo Tổng hợp Khách hàng theo Tháng (Mẫu 1)
+                    Báo cáo Tháng (Mẫu 1)
                   </button>
                   <button
                     type="button"
@@ -1244,23 +1222,34 @@ export function ReportsWorkspace() {
                     className={`px-3 py-1.5 rounded-lg font-semibold transition ${
                       composerTemplate === 'executive_doc'
                         ? 'bg-[#0F275C] text-white shadow-2xs'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
                     }`}
                   >
                     Soạn thảo Word thủ công
                   </button>
                 </div>
+                <span className="hidden xl:inline-block px-2.5 text-[11px] text-slate-500">
+                  Xuất Word / Google Sheets / PDF chuẩn A4 tại nút <strong className="text-slate-700">⋯</strong> góc trên
+                </span>
               </div>
 
               {composerTemplate === 'monthly_lead' ? (
-                <div className="rounded-[14px] border border-slate-200 bg-white overflow-hidden shadow-2xs">
-                  <MonthlyLeadExecutiveReport websiteId={scope.websiteId} />
+                <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-2xs">
+                  <MonthlyLeadExecutiveReport
+                    websiteId={scope.websiteId}
+                    onRegisterExportHandlers={registerComposerExports}
+                  />
                 </div>
               ) : composerTemplate === 'custom_builder' ? (
                 data ? (
-                  <CustomBossReportBuilder data={data} scope={scope} user={user} />
+                  <CustomBossReportBuilder
+                    data={data}
+                    scope={scope}
+                    user={user}
+                    onRegisterExportHandlers={registerComposerExports}
+                  />
                 ) : (
-                  <div className="rounded-[14px] border border-slate-200 bg-white p-6 text-xs text-slate-500">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-6 text-xs text-slate-500">
                     Đang tải dữ liệu báo cáo...
                   </div>
                 )
@@ -1275,9 +1264,10 @@ export function ReportsWorkspace() {
                     to: scope.to,
                   }}
                   m04Data={data}
+                  onRegisterExportHandlers={registerComposerExports}
                 />
               ) : (
-                <div className="rounded-[14px] border border-slate-200 bg-white p-6 text-xs text-slate-500">
+                <div className="rounded-2xl border border-slate-200 bg-white p-6 text-xs text-slate-500">
                   Đang tải trình soạn thảo...
                 </div>
               )}

@@ -1,31 +1,18 @@
 'use client';
 
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowRight,
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Crown,
-  ExternalLink,
-  Eye,
-  FileText,
   FolderPlus,
   Globe,
   GripHorizontal,
-  History,
   Layers,
   Lock,
-  MapPin,
   Maximize2,
   Minimize2,
-  Phone,
-  Plus,
-  Search,
   Sparkles,
-  UserCheck,
   X,
 } from 'lucide-react';
 import {
@@ -43,39 +30,8 @@ import { apiRequest } from '@/core/http/client';
 import { VietnamAddressFields } from './VietnamAddressFields';
 import { LeadClassificationDropdown } from './LeadClassificationDropdown';
 import { LeadProductAccordionSelector } from './LeadProductAccordionSelector';
+import { ManualLeadDuplicatePreviewModal } from './ManualLeadDuplicatePreviewModal';
 import { formatCompactLeadCode, getLivePhoneStatus } from './leads-helpers';
-
-interface ProductCheckboxGridProps {
-  products: ProductCatalogDto[];
-  selectedIds: number[];
-  onToggleProduct: (id: number) => void;
-  customItems: string[];
-  onAddCustomItem: (item: string) => void;
-  onRemoveCustomItem: (item: string) => void;
-  searchInputId?: string;
-  compactVertical?: boolean;
-}
-
-const CATEGORY_META: Record<
-  ProductCatalogDto['category'],
-  { title: string; badge: string; badgeClass: string }
-> = {
-  MAN_HINH_LED: {
-    title: 'Màn hình LED Indoor & Outdoor',
-    badge: 'LED Screen',
-    badgeClass: 'bg-blue-50 text-[#1E3A8A] border-blue-200',
-  },
-  BANG_DIEN_TU: {
-    title: 'Bảng điện tử & Hiển thị chuyên dụng',
-    badge: 'Bảng điện tử',
-    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  },
-  KHAC: {
-    title: 'Khung giá đỡ, Cabin & Dịch vụ khác',
-    badge: 'Dịch vụ / Khác',
-    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
-  },
-};
 
 const STATUS_BADGE_MAP: Record<string, string> = {
   new_lead: 'bg-blue-100 text-blue-900 border border-blue-200',
@@ -99,342 +55,6 @@ const UNIFIED_LEAD_SOURCES: Array<{
     { label: 'Khách cũ / Giới thiệu', channel: 'hotline' },
     { label: 'Hồ sơ Đấu thầu', channel: 'email' },
   ];
-
-const LED_PITCH_OPTIONS = [
-  'P1.25',
-  'P1.53',
-  'P1.86',
-  'P2',
-  'P2.5',
-  'P3',
-  'P3.91',
-  'P4',
-  'P5',
-  'P6',
-  'P8',
-  'P10',
-] as const;
-
-const DEFAULT_GROUP_LABELS: Record<string, string> = {
-  led_screen: 'Màn hình LED',
-  electronic_board: 'Bảng điện tử & Hiển thị số',
-  other: 'Dịch vụ / Nhu cầu khác',
-};
-
-function resolveProductGroupKey(p: ProductCatalogDto): string {
-  if (p.categoryGroup && p.categoryGroup.trim()) return p.categoryGroup.trim();
-  if (p.category === 'MAN_HINH_LED') return 'led_screen';
-  if (p.category === 'BANG_DIEN_TU') return 'electronic_board';
-  return 'other';
-}
-
-function cleanProductLabel(name: string): string {
-  return name
-    .replace(/^Khác\s*\(([^)]+)\)$/i, '$1 khác')
-    .replace(/\s*\([^)]*\)/g, '')
-    .trim();
-}
-
-/**
- * Isolated memoized 3-column product grid synchronized with Lead Detail Modal.
- */
-const ProductCheckboxGrid = memo(function ProductCheckboxGrid({
-  products,
-  selectedIds,
-  onToggleProduct,
-  customItems,
-  onAddCustomItem,
-  onRemoveCustomItem,
-  searchInputId,
-  compactVertical = false,
-}: ProductCheckboxGridProps) {
-  const [activeGroupKey, setActiveGroupKey] = useState<string>('led_screen');
-  const [productSearch, setProductSearch] = useState('');
-  const [customDraft, setCustomDraft] = useState('');
-
-  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
-
-  const handleCommitCustom = () => {
-    const trimmed = customDraft.trim();
-    if (!trimmed) return;
-    onAddCustomItem(trimmed);
-    setCustomDraft('');
-  };
-
-  const categoryDefs = useMemo(() => {
-    const map = new Map<string, { groupKey: string; title: string; count: number; selectedCount: number }>();
-    const coreOrder = ['led_screen', 'electronic_board', 'other'];
-    for (const k of coreOrder) {
-      map.set(k, {
-        groupKey: k,
-        title: DEFAULT_GROUP_LABELS[k] || k,
-        count: 0,
-        selectedCount: 0,
-      });
-    }
-    for (const p of products) {
-      const k = resolveProductGroupKey(p);
-      const existing = map.get(k) || {
-        groupKey: k,
-        title: p.categoryGroupLabel || DEFAULT_GROUP_LABELS[k] || k,
-        count: 0,
-        selectedCount: 0,
-      };
-      if (p.categoryGroupLabel && p.categoryGroupLabel.trim()) {
-        existing.title = p.categoryGroupLabel.trim();
-      }
-      existing.count += 1;
-      if (selectedSet.has(p.id)) existing.selectedCount += 1;
-      map.set(k, existing);
-    }
-    return Array.from(map.values()).filter((g) => g.count > 0 || coreOrder.includes(g.groupKey));
-  }, [products, selectedSet]);
-
-  const visibleProducts = useMemo(() => {
-    const q = productSearch.trim().toLowerCase();
-    return products.filter((p) => {
-      if (q) {
-        return cleanProductLabel(p.productName).toLowerCase().includes(q);
-      }
-      return resolveProductGroupKey(p) === activeGroupKey;
-    });
-  }, [products, activeGroupKey, productSearch]);
-
-  return (
-    <div className="p-4 rounded-xl border border-slate-200/90 bg-white space-y-3">
-      {/* Header: Sản phẩm quan tâm + Đã chọn N sản phẩm */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Layers className="w-4 h-4 text-[#1E3A8A]" />
-          <span className="font-bold text-slate-900 text-sm">Sản phẩm quan tâm *</span>
-        </div>
-        <span className="px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-[#1E3A8A] text-xs font-bold">
-          Đã chọn {selectedIds.length + customItems.length} sản phẩm
-        </span>
-      </div>
-
-      {/* Thanh tìm sản phẩm + Các thẻ sản phẩm đã chọn */}
-      <div
-        className={
-          compactVertical
-            ? 'flex flex-col gap-2.5'
-            : 'flex flex-col sm:flex-row sm:items-center justify-between gap-2.5'
-        }
-      >
-        <div className={compactVertical ? 'relative w-full' : 'relative w-full sm:w-80 shrink-0'}>
-          <input
-            id={searchInputId}
-            type="text"
-            value={productSearch}
-            onChange={(e) => setProductSearch(e.target.value)}
-            placeholder="Tìm sản phẩm, VD: Màn hình LED, Bảng điện tử..."
-            className={
-              compactVertical
-                ? 'w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-[#1E3A8A]'
-                : 'w-full h-8 px-3 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]'
-            }
-          />
-          {productSearch && (
-            <button
-              type="button"
-              onClick={() => setProductSearch('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs font-bold"
-            >
-              ×
-            </button>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          {products
-            .filter((p) => selectedSet.has(p.id))
-            .map((sel) => (
-              <span
-                key={sel.id}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-[#1E3A8A] text-xs font-semibold"
-              >
-                <span>{cleanProductLabel(sel.productName)}</span>
-                {selectedIds.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => onToggleProduct(sel.id)}
-                    className="hover:text-rose-600 ml-0.5 font-bold"
-                    title="Bỏ chọn"
-                  >
-                    ×
-                  </button>
-                )}
-              </span>
-            ))}
-          {customItems.map((item) => (
-            <span
-              key={item}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold"
-            >
-              <span>{item}</span>
-              <button
-                type="button"
-                onClick={() => onRemoveCustomItem(item)}
-                className="hover:text-rose-600 ml-0.5 font-bold"
-                title="Xóa mục này"
-              >
-                ×
-              </button>
-            </span>
-          ))}
-        </div>
-      </div>
-
-      {/* Bố cục chọn nhóm + sản phẩm */}
-      <div
-        className={
-          compactVertical
-            ? 'flex flex-col gap-3 pt-1'
-            : 'grid grid-cols-1 sm:grid-cols-12 gap-3 items-start pt-1'
-        }
-      >
-        {/* Danh mục nhóm */}
-        <div className={compactVertical ? 'flex flex-col gap-1' : 'sm:col-span-4 flex flex-col gap-1'}>
-          {categoryDefs.map((cat) => {
-            const isActive = !productSearch.trim() && activeGroupKey === cat.groupKey;
-            return (
-              <button
-                key={cat.groupKey}
-                type="button"
-                onClick={() => {
-                  setProductSearch('');
-                  setActiveGroupKey(cat.groupKey);
-                }}
-                className={`w-full text-left px-3 py-2 rounded-lg text-xs transition flex items-center justify-between gap-1.5 ${isActive
-                  ? 'bg-blue-50/90 text-[#1E3A8A] font-bold border-l-4 border-l-[#2563EB]'
-                  : 'text-slate-700 hover:bg-slate-50 font-medium'
-                  }`}
-              >
-                <span className="truncate">{cat.title}</span>
-                <span className="inline-flex items-center gap-1 shrink-0">
-                  {cat.selectedCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-[#2563EB] text-white text-[10px] font-bold leading-none">
-                      {cat.selectedCount}
-                    </span>
-                  )}
-                  <span className="text-[11px] text-slate-400">{cat.count}</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Sản phẩm của mục đang chọn */}
-        <div
-          className={
-            compactVertical
-              ? 'p-3 rounded-xl border border-slate-200/80 bg-slate-50/40 space-y-2.5'
-              : 'sm:col-span-8 p-3 rounded-xl border border-slate-200/90 bg-slate-50/40 space-y-2.5'
-          }
-        >
-          <div className="text-[11px] text-slate-500">
-            Có thể tick chọn nhiều sản phẩm trong cùng nhóm hoặc khác nhóm.
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {visibleProducts.length === 0 ? (
-              <div className="col-span-full p-5 rounded-xl border border-dashed border-slate-300 bg-white text-center space-y-2.5">
-                <p className="text-sm font-medium text-slate-600">
-                  Không tìm thấy sản phẩm nào khớp với từ khóa &ldquo;{productSearch.trim()}&rdquo;.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setProductSearch('')}
-                  className="h-8 px-3.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[#1E3A8A] text-xs font-bold transition"
-                >
-                  Xóa từ khóa tìm kiếm
-                </button>
-              </div>
-            ) : (
-              visibleProducts.map((p) => {
-                const checked = selectedSet.has(p.id);
-                return (
-                  <label
-                    key={p.id}
-                    className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-[13px] leading-snug cursor-pointer select-none transition ${checked
-                      ? 'bg-blue-50/80 border-blue-300 text-[#1E3A8A] font-semibold'
-                      : 'bg-white border-slate-200/80 text-slate-700 hover:border-slate-300'
-                      }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => onToggleProduct(p.id)}
-                      className="w-4 h-4 accent-[#2563EB] rounded cursor-pointer shrink-0"
-                    />
-                    <span className="break-words">{cleanProductLabel(p.productName)}</span>
-                  </label>
-                );
-              })
-            )}
-          </div>
-
-          {(activeGroupKey === 'led_screen' || /p\d|led/i.test(productSearch)) && (
-            <div className="pt-2.5 border-t border-slate-200/80 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-semibold text-slate-600">
-                <span>Dòng Pitch LED · chọn nhanh P1.25 – P10</span>
-              </div>
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-                {LED_PITCH_OPTIONS.map((pitch) => {
-                  const itemLabel = `LED ${pitch}`;
-                  const checked = customItems.includes(itemLabel);
-                  return (
-                    <label
-                      key={pitch}
-                      className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg border text-xs cursor-pointer select-none transition ${checked
-                        ? 'bg-blue-50/90 border-[#1E3A8A] text-[#1E3A8A] font-bold'
-                        : 'bg-white border-slate-200/90 text-slate-700 hover:border-blue-300'
-                        }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() =>
-                          checked ? onRemoveCustomItem(itemLabel) : onAddCustomItem(itemLabel)
-                        }
-                        className="w-3.5 h-3.5 accent-[#2563EB] rounded shrink-0"
-                      />
-                      <span>{pitch}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          <div className="pt-2 border-t border-slate-200/80 flex gap-1.5">
-            <input
-              type="text"
-              value={customDraft}
-              onChange={(e) => setCustomDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                  handleCommitCustom();
-                }
-              }}
-              placeholder="Bổ sung sản phẩm / quy cách chưa có trong danh mục..."
-              className="flex-1 min-w-0 h-8 px-2.5 rounded-lg border border-amber-300 bg-white text-xs text-slate-800 focus:border-[#1E3A8A] outline-none"
-            />
-            <button
-              type="button"
-              onClick={handleCommitCustom}
-              className="h-8 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0 transition"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Bổ sung</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-});
 
 interface ManualLeadModalProps {
   open: boolean;
@@ -1535,258 +1155,42 @@ export function ManualLeadModal({
       </div >
 
       {/* Xem Nhanh Hồ Sơ Lead (Preview Drawer / Modal) để người dùng không mất form nhập liệu */}
-      {
-        previewLeadId && (() => {
-          const previewLead = existingLeads.find((l) => l.id === previewLeadId);
-          if (!previewLead) return null;
-          const isWon = previewLead.pipelineStatus === 'won';
-
-          return (
-            <div className="fixed inset-0 z-60 bg-slate-900/55 flex items-center justify-center p-3 sm:p-5">
-              <div className="bg-white w-full max-w-2xl max-h-[85vh] rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
-                {/* Header */}
-                <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-[#1E3A8A] text-white grid place-items-center shadow-xs">
-                      <Eye className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-[#1E3A8A] text-sm" title={previewLead.leadCode}>
-                          {formatCompactLeadCode(previewLead.leadCode)}
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded text-[11px] font-bold ${STATUS_BADGE_MAP[previewLead.pipelineStatus] || 'bg-slate-100 text-slate-800'
-                            }`}
-                        >
-                          {PIPELINE_STATUS_LABELS[previewLead.pipelineStatus]}
-                        </span>
-                        {isWon && (
-                          <span className="px-2 py-0.5 rounded bg-amber-500 text-slate-950 text-[11px] font-extrabold inline-flex items-center gap-1 shadow-2xs">
-                            <Crown className="w-3 h-3 fill-slate-950 text-slate-950" />
-                            <span>VIP ĐÃ MUA</span>
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-slate-500">
-                        Xem nhanh hồ sơ để quyết định phương án làm việc mà không làm mất dữ liệu form đang tạo
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPreviewLeadId(null)}
-                    className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 grid place-items-center"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                {/* Body */}
-                <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 text-xs text-slate-700 bg-slate-50/40">
-                  {isWon && (
-                    <div className="p-3.5 rounded-xl bg-gradient-to-r from-amber-50/90 via-yellow-50/70 to-emerald-50 border border-amber-300 text-slate-900 space-y-1">
-                      <div className="flex items-center gap-1.5 font-bold text-amber-900 text-sm">
-                        <Crown className="w-4 h-4 fill-amber-500 text-amber-600" />
-                        <span>Khách hàng thân thiết · Đã từng chốt thành công hợp đồng</span>
-                      </div>
-                      <p className="text-[11px] text-slate-700 leading-relaxed">
-                        Hồ sơ này đã chốt hợp đồng thành công. Khi bấm <strong>Kế thừa thông tin &amp; Tạo Lead mới</strong>, hệ thống sẽ bảo lưu 100% hồ sơ đã chốt và tự động điền sẵn các thông tin đơn vị, SĐT, địa chỉ vào form để bạn tiếp tục tạo hợp đồng cho dự án mới.
-                      </p>
-                    </div>
-                  )}
-
-                  {!isWon && (
-                    <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-slate-800 space-y-1">
-                      <div className="font-bold text-[#1E3A8A] text-sm">
-                        Hồ sơ đang ở trạng thái: {PIPELINE_STATUS_LABELS[previewLead.pipelineStatus]}
-                      </div>
-                      <p className="text-[11px] text-slate-600 leading-relaxed">
-                        Khách hàng đang có hồ sơ trong hệ thống. Bạn có thể chọn <strong>Làm việc trực tiếp trên Lead này</strong> để mở lại/chăm sóc tiếp, hoặc <strong>Tạo Lead mới riêng</strong> nếu đây là một dự án hoàn toàn độc lập.
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Grid Chi tiết Khách hàng & Công trình */}
-                  <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-3 shadow-2xs">
-                    <span className="font-bold text-slate-900 text-xs block border-b border-slate-100 pb-1.5">
-                      1. Chi tiết Khách hàng &amp; Địa điểm Công trình
-                    </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <span className="text-slate-400 block text-[11px]">Công Ty:</span>
-                        <strong className="text-slate-900 font-semibold text-xs">
-                          {previewLead.companyName || '—'}
-                        </strong>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 block text-[11px]">Người liên hệ:</span>
-                        <strong className="text-slate-900 font-semibold text-xs">
-                          {previewLead.contactName || '—'}
-                        </strong>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 block text-[11px]">Số điện thoại:</span>
-                        <strong className="text-[#1E3A8A] font-mono font-bold text-xs">
-                          {previewLead.phone}
-                        </strong>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 block text-[11px]">Email:</span>
-                        <strong className="text-slate-900 font-semibold text-xs">
-                          {previewLead.email || '—'}
-                        </strong>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 block text-[11px]">Tên dự án trước:</span>
-                        <strong className="text-slate-900 font-semibold text-xs">
-                          {previewLead.projectName || '—'}
-                        </strong>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 block text-[11px]">Địa chỉ công trình:</span>
-                        <strong className="text-slate-900 font-semibold text-xs">
-                          {previewLead.installationAddress || previewLead.province || '—'}
-                        </strong>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Sản phẩm & Ghi chú */}
-                  <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-2.5 shadow-2xs">
-                    <span className="font-bold text-slate-900 text-xs block border-b border-slate-100 pb-1.5">
-                      2. Sản phẩm LED &amp; Ghi chú kỹ thuật
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {previewLead.products.length > 0 ? (
-                        previewLead.products.map((p) => (
-                          <span
-                            key={p.id}
-                            className="px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-[#1E3A8A] font-semibold text-xs"
-                          >
-                            {p.productName}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-slate-400">Chưa chọn sản phẩm</span>
-                      )}
-                    </div>
-                    {previewLead.customProductNote && (
-                      <p className="text-slate-600 text-[11px] pt-1 border-t border-slate-100">
-                        Ghi chú cấu hình: <strong>{previewLead.customProductNote}</strong>
-                      </p>
-                    )}
-                    {previewLead.initialNote && (
-                      <p className="text-slate-600 text-[11px]">
-                        Ghi chú ban đầu: <strong>{previewLead.initialNote}</strong>
-                      </p>
-                    )}
-                    {previewLead.lostReason && (
-                      <p className="text-rose-700 text-[11px]">
-                        Lý do thất bại lần trước: <strong>{previewLead.lostReason}</strong>
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Thông tin phụ trách */}
-                  <div className="flex items-center justify-between text-[11px] text-slate-500 px-2 py-1 bg-white rounded-lg border border-slate-200/80">
-                    <span>Sales phụ trách: <strong className="text-slate-800">{previewLead.assignedSalesName || 'Chưa phân bổ'}</strong></span>
-                    <span>Ngày liên hệ: <strong className="text-slate-800">{new Date(previewLead.contactedAt).toLocaleDateString('vi-VN')}</strong></span>
-                  </div>
-                </div>
-
-                {/* Footer Actions của Preview Modal */}
-                <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setPreviewLeadId(null)}
-                    className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white text-slate-600 font-semibold hover:bg-slate-100 text-xs"
-                  >
-                    Đóng xem nhanh
-                  </button>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {isWon ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            inheritCustomerInfo(previewLead);
-                            setTargetExistingLeadId(previewLead.id);
-                            setLeadActionChoice('create_new');
-                            setFeedbackNote(
-                              `Đã kế thừa thông tin từ hồ sơ đã chốt ${previewLead.leadCode}. Bạn hãy nhập tên dự án mới và lưu hồ sơ.`,
-                            );
-                            setPreviewLeadId(null);
-                          }}
-                          className="h-9 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold inline-flex items-center gap-1.5 text-xs shadow-2xs transition"
-                        >
-                          <Sparkles className="w-3.5 h-3.5" />
-                          <span>Kế thừa thông tin &amp; Tạo Lead mới</span>
-                        </button>
-                        {onOpenExistingLead && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPreviewLeadId(null);
-                              onOpenExistingLead(previewLead.id);
-                            }}
-                            className="h-9 px-3 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold text-xs transition"
-                          >
-                            Mở hồ sơ trên Workspace →
-                          </button>
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setLeadActionChoice('work_on_existing');
-                            setTargetExistingLeadId(previewLead.id);
-                            inheritCustomerInfo(previewLead);
-                            setFeedbackNote(`Đã chọn làm việc trực tiếp trên hồ sơ ${previewLead.leadCode}.`);
-                            setPreviewLeadId(null);
-                          }}
-                          className="h-9 px-3.5 rounded-xl bg-[#1E3A8A] hover:bg-blue-900 text-white font-bold inline-flex items-center gap-1.5 text-xs shadow-2xs transition"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Làm việc trực tiếp trên Lead này</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setLeadActionChoice('create_new');
-                            setTargetExistingLeadId(previewLead.id);
-                            setFeedbackNote(`Đã chọn tạo Lead mới riêng cho khách này.`);
-                            setPreviewLeadId(null);
-                          }}
-                          className="h-9 px-3.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-semibold text-xs transition"
-                        >
-                          <span>➕ Tạo Lead mới riêng</span>
-                        </button>
-                        {onOpenExistingLead && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPreviewLeadId(null);
-                              onOpenExistingLead(previewLead.id);
-                            }}
-                            className="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition"
-                            title="Chuyển ngay sang làm việc trên Lead này tại màn hình chính"
-                          >
-                            Mở ngay →
-                          </button>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          );
-        })()
-      }
+      {(() => {
+        const previewLead = previewLeadId
+          ? existingLeads.find((l) => l.id === previewLeadId)
+          : undefined;
+        if (!previewLead) return null;
+        return (
+          <ManualLeadDuplicatePreviewModal
+            previewLead={previewLead}
+            statusBadgeMap={STATUS_BADGE_MAP}
+            onClose={() => setPreviewLeadId(null)}
+            onInheritAndCreateNew={(lead) => {
+              inheritCustomerInfo(lead);
+              setTargetExistingLeadId(lead.id);
+              setLeadActionChoice('create_new');
+              setFeedbackNote(
+                `Đã kế thừa thông tin từ hồ sơ đã chốt ${lead.leadCode}. Bạn hãy nhập tên dự án mới và lưu hồ sơ.`,
+              );
+              setPreviewLeadId(null);
+            }}
+            onWorkOnExisting={(lead) => {
+              setLeadActionChoice('work_on_existing');
+              setTargetExistingLeadId(lead.id);
+              inheritCustomerInfo(lead);
+              setFeedbackNote(`Đã chọn làm việc trực tiếp trên hồ sơ ${lead.leadCode}.`);
+              setPreviewLeadId(null);
+            }}
+            onChooseCreateNewForExisting={(leadId) => {
+              setLeadActionChoice('create_new');
+              setTargetExistingLeadId(leadId);
+              setFeedbackNote('Đã chọn tạo Lead mới riêng cho khách này.');
+              setPreviewLeadId(null);
+            }}
+            onOpenExistingLead={onOpenExistingLead}
+          />
+        );
+      })()}
     </div >
   );
 }

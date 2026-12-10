@@ -12,7 +12,6 @@ import {
 import {
   Activity,
   AlertTriangle,
-  ArrowRight,
   ArrowRightLeft,
   ArrowUpRight,
   BarChart3,
@@ -604,7 +603,7 @@ export default function DashboardPage() {
 
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-sm font-bold text-slate-900">Việc đầu ca</h2>
+                <h2 className="text-sm font-bold text-slate-900">Nhắc việc tự động (Đầu ca)</h2>
                 <span
                   className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
                     shiftBriefing.totalPendingCount > 0
@@ -613,7 +612,7 @@ export default function DashboardPage() {
                   }`}
                 >
                   {shiftBriefing.totalPendingCount > 0
-                    ? `${shiftBriefing.totalPendingCount} mục chờ xử lý`
+                    ? `${shiftBriefing.totalPendingCount} việc cần xử lý`
                     : 'Đã xử lý hết'}
                 </span>
                 <span
@@ -652,9 +651,9 @@ export default function DashboardPage() {
                       {shiftBriefing.unreceivedLeads.length} Lead mới chưa nhận
                     </span>
                   )}
-                  {shiftBriefing.unreadNotifications.length > 0 && (
-                    <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold tabular-nums">
-                      {shiftBriefing.unreadNotifications.length} thông báo chưa đọc
+                  {(shiftBriefing.overdueQuotesCount ?? 0) > 0 && (
+                    <span className="px-2 py-0.5 rounded-md bg-rose-100/90 text-rose-800 font-semibold tabular-nums">
+                      {shiftBriefing.overdueQuotesCount} báo giá quá 7 ngày
                     </span>
                   )}
                 </div>
@@ -679,17 +678,10 @@ export default function DashboardPage() {
               <BellRing className="w-3.5 h-3.5" />
               <span>
                 {shiftBriefing.totalPendingCount > 0
-                  ? 'Mở bảng Việc đầu ca'
+                  ? 'Mở Nhắc việc đầu ca'
                   : 'Xem bảng đầu ca'}
               </span>
             </button>
-            <Link
-              href="/notifications"
-              className="h-8 px-3 rounded-xl bg-white border border-slate-200/90 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition"
-            >
-              <span>Thông báo</span>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-            </Link>
           </div>
         </section>
       )}
@@ -1128,9 +1120,19 @@ export default function DashboardPage() {
           <div>
             <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
               <h2 id="personal-checklist-heading" className="text-sm font-bold text-slate-900">
-                Nhắc việc của riêng bạn
+                Nhắc việc tự động
               </h2>
-              <span className="text-[11px] font-medium text-slate-400">Cá nhân hóa</span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('tt-open-shift-briefing'));
+                  }
+                }}
+                className="text-[11px] font-semibold text-[#1E3A8A] hover:underline"
+              >
+                Mở đầu ca →
+              </button>
             </div>
 
             <div className="divide-y divide-slate-100">

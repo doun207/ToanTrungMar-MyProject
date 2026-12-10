@@ -3,7 +3,12 @@ import { prisma } from '@toantrung/database';
 import { bumpDomainRevisions } from '../../../../../core/cache/server-data-cache';
 import { jsonError, jsonSuccess, enforceMutationRateLimit } from '../../../../../core/http';
 import { requirePermissionSession } from '../../../../../core/permissions';
-import { buildStandardXlsxBuffer } from '../../../../../core/export/xlsx-builder';
+import {
+  buildStandardXlsxBuffer,
+  formatSpreadsheetSafeDateTime,
+  formatSpreadsheetSafePhone,
+} from '../../../../../core/export/xlsx-builder';
+import { buildExecutivePdfBuffer } from '../../../../../core/export/pdf-builder';
 import { formatVietnamDateTime } from '../../../../../core/reporting-dates';
 import {
   createManualLead,
@@ -754,7 +759,16 @@ export async function GET(request: Request) {
       const headerLine = exportColumns.map((c) => sanitizeCsvCell(c.header)).join(',');
       const dataLines = exportRows.map((row) =>
         exportColumns
-          .map((c) => sanitizeCsvCell((row as Record<string, string | number>)[c.key] ?? ''))
+          .map((c) => {
+            const rawVal = (row as Record<string, string | number>)[c.key] ?? '';
+            if (c.key === 'phone') {
+              return sanitizeCsvCell(formatSpreadsheetSafePhone(String(rawVal)));
+            }
+            if (c.key === 'createdAt') {
+              return sanitizeCsvCell(formatSpreadsheetSafeDateTime(String(rawVal)));
+            }
+            return sanitizeCsvCell(rawVal);
+          })
           .join(','),
       );
       const csvBody = `\uFEFF${[headerLine, ...dataLines].join('\r\n')}`;
@@ -781,6 +795,83 @@ export async function GET(request: Request) {
           'Content-Type': 'text/csv; charset=utf-8',
           'Content-Disposition': `attachment; filename="DanhSachLead_ToanTrung_${dateStamp}_GoogleSheet.csv"`,
           'Cache-Control': 'private, no-store',
+        },
+      });
+    }
+
+    if (formatParam === 'pdf') {
+      const pdfRows = exportRows.slice(0, 400).map((r) => [
+        String(r.stt),
+        r.leadCode,
+        `${r.customerName}${r.projectName && r.projectName !== '—' ? ` — ${r.projectName}` : ''}`,
+        formatSpreadsheetSafePhone(r.phone),
+        r.source,
+        r.products,
+        r.salesName,
+        r.status,
+        formatSpreadsheetSafeDateTime(r.createdAt),
+      ]);
+
+      const pdfBuffer = await buildExecutivePdfBuffer({
+        title: 'DANH SÁCH KHÁCH HÀNG & TIẾN ĐỘ BÁN HÀNG (CRM)',
+        subtitle: `Tổng số: ${leads.length} hồ sơ · Người xuất: ${auth.user.fullName} · Ngày ${dateStamp}`,
+        docCode: `TT-KH-${dateStamp.replace(/-/g, '')}`,
+        orientation: 'landscape',
+        metadata: [
+          { label: 'Đơn vị', value: 'CÔNG TY TNHH ĐT VT TOÀN TRUNG' },
+          { label: 'Bộ lọc trạng thái', value: statusParam || 'Tất cả' },
+          { label: 'Tổng Lead xuất', value: `${leads.length} hồ sơ (hợp lệ: ${validLeadsCount})` },
+          { label: 'Tỷ lệ chốt', value: `${wonCount} đơn (${winRatePercentStr}%)` },
+        ],
+        kpis: [
+          { label: 'Tổng Lead hợp lệ', value: String(validLeadsCount), accent: '#0B1D48' },
+          { label: 'Đang xử lý / Báo giá', value: `${newOnlyCount + quotingOnlyCount + quoteSentCount}`, accent: '#0284C7' },
+          { label: 'Đã chốt thành công', value: `${wonCount} (${winRatePercentStr}%)`, accent: '#059669' },
+          { label: 'Thất bại / Đã đóng', value: String(lostCount), accent: '#64748B' },
+        ],
+        sections: [
+          {
+            title:
+              leads.length > 400
+                ? `Danh sách khách hàng (hiển thị 400/${leads.length} hồ sơ đầu tiên)`
+                : `Danh sách khách hàng (${leads.length} hồ sơ)`,
+            table: {
+              headers: ['STT', 'Mã Lead', 'Khách hàng / Dự án', 'SĐT', 'Nguồn', 'Sản phẩm', 'Sales', 'Trạng thái', 'Ngày nhận'],
+              rightCols: [0],
+              colWeights: [0.45, 1.15, 2.2, 1.1, 1.3, 1.6, 1.2, 1.1, 1.1],
+              rows: pdfRows,
+            },
+          },
+        ],
+        signatures: [
+          { role: 'Người xuất danh sách', hint: '(Ký, ghi rõ họ tên)', name: auth.user.fullName },
+          { role: 'Trưởng bộ phận / BGĐ', hint: '(Kiểm tra & xác nhận)' },
+        ],
+      });
+
+      await prisma.auditLog.create({
+        data: {
+          actorUserId: auth.user.id,
+          action: 'LEADS_EXPORTED',
+          targetType: 'LeadExport',
+          targetId: `pdf_${leads.length}`,
+          detailsJson: JSON.stringify({
+            format: 'pdf',
+            count: leads.length,
+            status: statusParam || 'all',
+            includeSpam,
+            overdueOnly,
+          }),
+        },
+      });
+
+      return new Response(new Uint8Array(pdfBuffer), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': `attachment; filename="DanhSach_KhachHang_ToanTrung_${dateStamp}.pdf"`,
+          'Cache-Control': 'private, no-store',
+          'X-Content-Type-Options': 'nosniff',
         },
       });
     }

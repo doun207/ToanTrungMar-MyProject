@@ -373,3 +373,30 @@ test('M04 Export 7 sheets + Template XLSX + Round-trip Excel/CSV Import with Q08
     },
   });
 });
+
+test('M04-12: buildExecutivePdfBuffer generates genuine binary %PDF- with Vietnamese Unicode font', async () => {
+  const { buildExecutivePdfBuffer } = require('../../core/export/pdf-builder.ts');
+  const buf = await buildExecutivePdfBuffer({
+    title: 'BÁO CÁO KIỂM THỬ PDF TIẾNG VIỆT',
+    subtitle: 'Kiểm chứng phông Unicode Toàn Trung · Đạt chuẩn A4',
+    docCode: 'TT-PDF-TEST',
+    metadata: [{ label: 'Đơn vị', value: 'Toàn Trung CRM' }],
+    kpis: [{ label: 'Doanh số mẫu', value: '150.000.000 ₫', accent: '#0B1D48' }],
+    sections: [
+      {
+        title: 'I. Bảng kiểm thử tiếng Việt có dấu',
+        paragraphs: ['Tiếng Việt có dấu · ₫ · Đạt chuẩn xuất tệp PDF trực tiếp.'],
+        table: {
+          headers: ['Hạng mục', 'Số lượng'],
+          rightCols: [1],
+          rows: [['Màn hình LED P2.5 Indoor', '12']],
+          footerRow: ['Tổng cộng', '12'],
+        },
+      },
+    ],
+    signatures: [{ role: 'Người lập', hint: '(Ký tên)', name: 'Nguyễn Quản Trị' }],
+  });
+  assert.ok(Buffer.isBuffer(buf), 'Output must be a Node Buffer');
+  assert.ok(buf.length > 2048, `PDF buffer should be >2KB with embedded TTF font, got ${buf.length}`);
+  assert.equal(buf.subarray(0, 5).toString('ascii'), '%PDF-', 'Buffer must start with %PDF- signature');
+});

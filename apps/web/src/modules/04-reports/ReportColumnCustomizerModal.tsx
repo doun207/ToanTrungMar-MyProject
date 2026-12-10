@@ -289,7 +289,7 @@ export function ReportSelectedExtractToolbar({
   hasRows,
 }: ReportSelectedExtractToolbarProps) {
   return (
-    <div className="px-4 py-2 border-b border-slate-100 bg-slate-50/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+    <div className="px-4 py-2 border-b border-slate-100 bg-slate-50/40 flex flex-wrap items-center justify-between gap-2 text-xs print:hidden">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-[11px] font-semibold text-slate-500 mr-0.5 inline-flex items-center gap-1">
           <Bookmark className="w-3 h-3 text-slate-400" />

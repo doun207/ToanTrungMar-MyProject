@@ -1,15 +1,19 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Download,
   Edit3,
-  Printer,
   RefreshCw,
   RotateCcw,
 } from 'lucide-react';
 import type { LeadItemDto } from '@toantrung/contracts';
 import { apiRequest } from '@/core/http/client';
+import { useSession } from '@/core/session/SessionContext';
+import {
+  downloadCustomReportPdf,
+  openGoogleSheetsWithTsv,
+} from '@/core/export/client-export-helpers';
+import type { ComposerExportHandlers } from './custom-boss-report-config';
 
 type ProductGroupKey = 'bdt' | 'indoor' | 'outdoor';
 
@@ -42,6 +46,7 @@ interface SavedMonthlyOverride {
 
 interface MonthlyLeadExecutiveReportProps {
   websiteId?: string;
+  onRegisterExportHandlers?: (handlers: ComposerExportHandlers | null) => void;
 }
 
 function getMonthBounds(ym: string): { from: string; to: string; shortLabel: string; longLabel: string } {
@@ -205,7 +210,11 @@ function getStorageKey(ym: string, websiteId: string): string {
   return `tt-m03-exec-report-v1:${ym}:${websiteId || 'all'}`;
 }
 
-export function MonthlyLeadExecutiveReport({ websiteId = 'all' }: MonthlyLeadExecutiveReportProps) {
+export function MonthlyLeadExecutiveReport({
+  websiteId = 'all',
+  onRegisterExportHandlers,
+}: MonthlyLeadExecutiveReportProps) {
+  const { user } = useSession();
   const [reportMonth, setReportMonth] = useState<string>(() => getDefaultCurrentYm());
   const [compareMonth, setCompareMonth] = useState<string>(() => getPreviousYm(getDefaultCurrentYm()));
 
@@ -400,15 +409,15 @@ export function MonthlyLeadExecutiveReport({ websiteId = 'all' }: MonthlyLeadExe
     });
   };
 
-  const handleExportCsv = () => {
+  const handleOpenMonthlyGoogleSheets = async () => {
     const header = [
-      'Nhóm (C)',
+      `BÁO CÁO TỔNG HỢP KHÁCH HÀNG ${repBounds.longLabel.toUpperCase()}`,
       'Khách hàng mới',
       'Không phản hồi',
-      'Tỷ lệ Không phản hồi',
+      'Tỷ lệ Không PH',
       'Đang làm việc',
-      'Tỷ lệ Đang làm việc',
-      'Dừng làm việc / Tạm hoãn',
+      'Tỷ lệ Đang LV',
+      'Dừng / Tạm hoãn',
       'Tỷ lệ Dừng/Hoãn',
       'Đã chốt',
       'Tỷ lệ Đã chốt',
@@ -425,17 +434,102 @@ export function MonthlyLeadExecutiveReport({ websiteId = 'all' }: MonthlyLeadExe
       r.won,
       formatPctComma(r.won, r.newLeads),
     ]);
-    const csvLines = [header, ...allRows]
-      .map((cols) => cols.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
+    const tsv = [header, ...allRows]
+      .map((cols) => cols.map((v) => String(v ?? '').replace(/[\t\r\n]+/g, ' ').trim()).join('\t'))
       .join('\r\n');
-    const blob = new Blob(['\uFEFF' + csvLines], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Bao_cao_1_Thang_${reportMonth}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    await openGoogleSheetsWithTsv(tsv);
   };
+
+  const handleDownloadMonthlyPdf = async () => {
+    const tableHeaders = [
+      'Nhóm SP',
+      'KH mới',
+      'Không PH',
+      'Tỷ lệ',
+      'Đang LV',
+      'Tỷ lệ',
+      'Dừng/Hoãn',
+      'Tỷ lệ',
+      'Đã chốt',
+      'Tỷ lệ',
+    ];
+    const tableRows = effectiveRows.map((r) => [
+      r.label,
+      String(r.newLeads),
+      String(r.noResponse),
+      formatPctComma(r.noResponse, r.newLeads),
+      String(r.inProgress),
+      formatPctComma(r.inProgress, r.newLeads),
+      String(r.pausedStopped),
+      formatPctComma(r.pausedStopped, r.newLeads),
+      String(r.won),
+      formatPctComma(r.won, r.newLeads),
+    ]);
+    const footerRow = [
+      totalRow.label,
+      String(totalRow.newLeads),
+      String(totalRow.noResponse),
+      formatPctComma(totalRow.noResponse, totalRow.newLeads),
+      String(totalRow.inProgress),
+      formatPctComma(totalRow.inProgress, totalRow.newLeads),
+      String(totalRow.pausedStopped),
+      formatPctComma(totalRow.pausedStopped, totalRow.newLeads),
+      String(totalRow.won),
+      formatPctComma(totalRow.won, totalRow.newLeads),
+    ];
+
+    await downloadCustomReportPdf(
+      {
+        title: `BÁO CÁO TỔNG HỢP KHÁCH HÀNG ${repBounds.longLabel.toUpperCase()}`,
+        subtitle: `Đối chiếu với ${cmpBounds.longLabel} · Website: ${websiteId === 'all' ? 'Tất cả' : websiteId}`,
+        orientation: 'landscape',
+        fileName: `BaoCao_KhachHang_Thang_${reportMonth}.pdf`,
+        sections: [
+          {
+            title: `I. Bảng tổng hợp hiệu quả xử lý theo nhóm sản phẩm (${repBounds.longLabel})`,
+            table: {
+              headers: tableHeaders,
+              rows: tableRows,
+              footerRow,
+              rightCols: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+              colWeights: [1.3, 0.9, 0.9, 0.85, 0.9, 0.85, 0.95, 0.85, 0.9, 0.85],
+            },
+          },
+          {
+            title: 'II. Ghi chú chi tiết theo trạng thái xử lý',
+            paragraphs: [
+              `Không phản hồi: ${details.noResponseNote}`,
+              `Dừng / Tạm hoãn (BĐT): ${details.pausedStoppedBdtNote}`,
+              `Dừng / Tạm hoãn (LED): ${details.pausedStoppedLedNote}`,
+              `Đã chốt hợp đồng: ${details.wonNote}`,
+            ],
+          },
+        ],
+        signatures: [
+          { role: 'Người lập báo cáo', hint: '(Ký, ghi rõ họ tên)', name: user?.fullName },
+          { role: 'Ban Giám đốc phê duyệt', hint: '(Kiểm tra & xác nhận)' },
+        ],
+      },
+      user?.csrfToken,
+    );
+  };
+
+  const exportHandlersRef = useRef<ComposerExportHandlers>({});
+  exportHandlersRef.current = {
+    exportGoogleSheet: handleOpenMonthlyGoogleSheets,
+    exportPdf: handleDownloadMonthlyPdf,
+  };
+
+  useEffect(() => {
+    if (!onRegisterExportHandlers) return;
+    onRegisterExportHandlers({
+      exportGoogleSheet: () => exportHandlersRef.current.exportGoogleSheet?.(),
+      exportPdf: () => exportHandlersRef.current.exportPdf?.(),
+    });
+    return () => {
+      onRegisterExportHandlers(null);
+    };
+  }, [onRegisterExportHandlers]);
 
   // Data chuẩn cho Biểu đồ So sánh số lượng 2 tháng theo 5 trạng thái
   const chart2Categories = useMemo(

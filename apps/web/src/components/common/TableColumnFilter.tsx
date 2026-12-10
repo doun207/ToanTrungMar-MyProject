@@ -217,7 +217,7 @@ export const ColumnFilterHeader = memo(function ColumnFilterHeader({
       >
         <span>{label}</span>
         <Filter
-          className={`w-3 h-3 shrink-0 ${isActive ? 'text-[#1E3A8A]' : 'text-slate-400'}`}
+          className={`w-3 h-3 shrink-0 print:hidden ${isActive ? 'text-[#1E3A8A]' : 'text-slate-400'}`}
         />
       </button>
 
@@ -346,7 +346,7 @@ export function ActiveColumnFiltersBar({
   if (entries.length === 0) return null;
 
   return (
-    <div className="px-3 py-2 rounded-lg bg-blue-50/70 border border-blue-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+    <div className="px-3 py-2 rounded-lg bg-blue-50/70 border border-blue-200/80 flex flex-wrap items-center justify-between gap-2 text-xs print:hidden">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-[#1E3A8A] font-semibold">Đang lọc cột:</span>
         {entries.map(([k, fv]) => {

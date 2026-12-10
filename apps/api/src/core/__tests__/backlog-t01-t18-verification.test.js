@@ -898,7 +898,10 @@ test('T13 & T14: Durable job lease survives mid-job stall, expires cleanly, prev
     dashAdmin.overview.wonCount,
     'M04 spec and Scoped Dashboard must match wonLeadCount after mutation'
   );
-  assert.equal(expAdmin.buffer.toString('utf8').includes(createdLead.leadCode), true);
-  assert.equal(expAdmin.buffer.toString('utf8').includes(uniquePhone), true);
-  assert.equal(expMkt.buffer.toString('utf8').includes(uniquePhone), false, 'Marketing export must mask customer phone per UC01');
+  const expectedSafePhone = `${uniquePhone.slice(0, 4)} ${uniquePhone.slice(4, 7)} ${uniquePhone.slice(7)}`;
+  const adminCsvText = expAdmin.buffer.toString('utf8');
+  const mktCsvText = expMkt.buffer.toString('utf8');
+  assert.equal(adminCsvText.includes(createdLead.leadCode), true);
+  assert.equal(adminCsvText.includes(expectedSafePhone), true, 'Admin CSV must include spreadsheet-safe formatted phone');
+  assert.equal(mktCsvText.includes(uniquePhone) || mktCsvText.includes(expectedSafePhone), false, 'Marketing export must mask customer phone per UC01');
 });

@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
   CreateProductCatalogItemSchema,
   UpdateProductCatalogItemSchema,
@@ -8,6 +9,7 @@ import { requirePermissionSession } from '../../../../../core/permissions';
 import { bumpDomainRevisions } from '../../../../../core/cache/server-data-cache';
 import {
   createProductCatalogItem,
+  deleteProductCatalogItem,
   listProductCatalogWithGroups,
   updateProductCatalogItem,
 } from '../../../../../modules/01-leads/service';
@@ -88,6 +90,45 @@ export async function PATCH(req: Request) {
     return jsonError(
       'PRODUCT_CATALOG_UPDATE_FAILED',
       err instanceof Error ? err.message : 'Không thể cập nhật sản phẩm.',
+      400,
+    );
+  }
+}
+
+const DeleteProductCatalogSchema = z.object({
+  productId: z.coerce.number().int().positive('Mã sản phẩm không hợp lệ.'),
+});
+
+export async function DELETE(req: Request) {
+  const auth = await requirePermissionSession(req, 'SYSTEM_USER_ADMIN');
+  if (!auth.ok) return auth.response;
+  if (auth.user.roleCode !== 'ADMIN') {
+    return jsonError('FORBIDDEN', 'Chỉ tài khoản Quản trị viên (Admin) mới được xóa danh mục sản phẩm.', 403);
+  }
+  const limited = enforceMutationRateLimit(req, 'leads_products_delete', auth.user.id);
+  if (limited) return limited;
+
+  try {
+    const url = new URL(req.url);
+    let rawInput: unknown = { productId: url.searchParams.get('productId') };
+    if (!url.searchParams.get('productId')) {
+      rawInput = await req.json().catch(() => ({}));
+    }
+    const parsed = DeleteProductCatalogSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return jsonError(
+        'VALIDATION_ERROR',
+        parsed.error.issues[0]?.message || 'Thiếu mã sản phẩm cần xóa.',
+        400,
+      );
+    }
+    const result = await deleteProductCatalogItem(auth.user, parsed.data.productId);
+    bumpDomainRevisions(['leads', 'reports', 'tracking'], 'product_catalog_deleted');
+    return jsonSuccess(result);
+  } catch (err) {
+    return jsonError(
+      'PRODUCT_CATALOG_DELETE_FAILED',
+      err instanceof Error ? err.message : 'Không thể xóa sản phẩm.',
       400,
     );
   }

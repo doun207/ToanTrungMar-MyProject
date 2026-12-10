@@ -774,6 +774,8 @@ export async function buildGoogleAuthorizeUrl(origin: string, returnPath = '/tra
     'https://www.googleapis.com/auth/adwords',
     'https://www.googleapis.com/auth/webmasters.readonly',
     'https://www.googleapis.com/auth/gmail.readonly',
+    'https://www.googleapis.com/auth/drive.file',
+    'https://www.googleapis.com/auth/spreadsheets',
   ].join(' ');
 
   const params = new URLSearchParams({

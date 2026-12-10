@@ -1,59 +1,29 @@
+import { prisma } from '@toantrung/database';
+import { getOrComputeScopedCache } from '../../core/cache/server-data-cache';
 import {
-  prisma,
-  ConcurrencyConflictError,
-  ingestLeadWithTrackingIdempotent,
-  parseBigIntString,
-  transitionLeadWithVersion,
-} from '@toantrung/database';
-import { bumpDomainRevisions, getOrComputeScopedCache } from '../../core/cache/server-data-cache';
-import { recordAuditLog } from '../../core/audit';
-import { dispatchExternalNotification } from '../../core/notifications/delivery.service';
-import {
-  PIPELINE_STATUS_LABELS,
   containsMonetaryAmountText,
-  hasBaPermission,
   hasUserPermission,
   hasPlaceholderMacro,
-  inferAreaTypeFromProvince,
   normalizeMarketingChannelDisplay,
   sanitizeProjectOrSubjectText,
   sanitizeWebsiteSourceDisplay,
-  type BulkLeadActionResultDto,
-  type BulkReassignLeadsDto,
-  type BulkTransitionPipelineDto,
   type ContactChannel,
   type CreateManualLeadDto,
-  type CreatePrivateQuoteVersionDto,
-  type CreateProductCatalogItemDto,
-  type LeadActivityChangeDto,
   type LeadActivityDto,
   type LeadAttachmentDto,
   type LeadDesignSummaryDto,
   type LeadItemDto,
   type LeadQuoteVersionDto,
-  type MarkLeadSpamDto,
   type PipelineStatus,
   type PriceCheckAlertDto,
   type ProductCatalogDto,
-  type ProductGroupOptionDto,
-  type ReassignLeadDto,
   type SalesAssigneeOptionDto,
   type SessionUserDto,
-  type TransitionPipelineDto,
   type UpdateLeadDetailsDto,
-  type UpdateProductCatalogItemDto,
 } from '@toantrung/contracts';
 import {
-  deletePrivateBusinessFile,
-  savePrivateBusinessFile,
-} from '../../core/storage/private-files.service';
-
-import {
-  assertLeadMutationScope,
   buildNormalizedLookupKey,
   canViewPrivateQuoteFinancials,
-  generateNextLeadCode,
-  isLeadOwnedBySales,
   loadProductGroupLabels,
   mapProductCatalogRow,
   mapProductCategory,
@@ -63,12 +33,26 @@ import {
   normalizeVietnamPhone,
   shouldAnonymizeLeadForRole,
 } from './lead-catalog-and-helpers';
+import {
+  buildLeadActivityChanges,
+  canManageMktSourceWebsite,
+  formatActivityActorDisplay,
+  sanitizeActivityNoteText,
+} from './lead-activity-formatters';
+import {
+  MONETARY_NOTE_FORBIDDEN_MSG,
+  confirmReceiveLead,
+  createManualLeadWithDeps,
+  transitionLeadPipeline,
+  updateLeadInformationWithDeps,
+} from './lead-lifecycle-mutations.service';
 
 export {
   assertLeadMutationScope,
   buildNormalizedLookupKey,
   canViewPrivateQuoteFinancials,
   createProductCatalogItem,
+  deleteProductCatalogItem,
   generateNextLeadCode,
   isLeadOwnedBySales,
   listProductCatalogWithGroups,
@@ -90,132 +74,11 @@ export {
   uploadLeadAttachment,
   uploadLeadAttachmentsBatch,
 } from './lead-attachments-and-alerts.service';
-
-const LEAD_FIELD_LABELS: Record<string, string> = {
-  companyName: 'Tên công ty',
-  contactName: 'Người liên hệ',
-  projectName: 'Dự án',
-  phone: 'Số điện thoại',
-  email: 'Email',
-  sourceWebsite: 'Website nguồn',
-  selfReportedSource: 'Nguồn dự án',
-  province: 'Tỉnh / Thành',
-  district: 'Quận / Huyện',
-  installationAddress: 'Địa chỉ lắp đặt',
-  products: 'Sản phẩm quan tâm',
-  customProductNote: 'Khách hàng yêu cầu',
+export {
+  MONETARY_NOTE_FORBIDDEN_MSG,
+  confirmReceiveLead,
+  transitionLeadPipeline,
 };
-
-const LEAD_PII_CHANGE_KEYS = new Set([
-  'companyName',
-  'contactName',
-  'phone',
-  'email',
-  'installationAddress',
-]);
-
-const MKT_WEBSITE_ROLES = new Set(['MKT_STAFF', 'MKT_LEAD', 'ADS', 'ADMIN']);
-
-function canManageMktSourceWebsite(roleCode?: string | null): boolean {
-  return Boolean(roleCode && MKT_WEBSITE_ROLES.has(roleCode));
-}
-
-function normalizeSourceWebsiteInput(raw?: string | null): string | null {
-  if (!raw || !raw.trim()) return null;
-  const cleaned = raw
-    .trim()
-    .replace(/^https?:\/\//i, '')
-    .replace(/^www\./i, '')
-    .split('/')[0]
-    .trim()
-    .toLowerCase();
-  return cleaned || null;
-}
-
-function formatActivityActorDisplay(fullName?: string | null, actorRef?: string | null): string {
-  if (fullName && fullName.trim()) return fullName.trim();
-  const ref = (actorRef || '').trim();
-  if (!ref) return 'Hệ thống tự động';
-  if (/^user:\d+$/i.test(ref)) return 'Nhân sự CRM';
-  return ref;
-}
-
-function sanitizeActivityNoteText(note: string | null, actorDisplay: string): string | null {
-  if (!note) return null;
-  return note.replace(/Tiếp nhận Lead từ\s+user:\d+/gi, `Tiếp nhận Lead từ ${actorDisplay}`);
-}
-
-function safeParseActivityJson(raw: string | null): Record<string, unknown> | null {
-  if (!raw || !raw.trim().startsWith('{')) return null;
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function formatLeadChangeValue(key: string, val: unknown, isAnonymized: boolean): string {
-  if (val === null || val === undefined || val === '') return 'Trống';
-  if (isAnonymized && LEAD_PII_CHANGE_KEYS.has(key)) return '***';
-  if (key === 'pipelineStatus' && typeof val === 'string') {
-    return (PIPELINE_STATUS_LABELS as Record<string, string>)[val] || val;
-  }
-  if (key === 'customProductNote' && typeof val === 'string') {
-    const cleaned = val
-      .replace(/\[Dịch vụ khác:\s*([^\]]+)\]/gi, '$1')
-      .replace(/\s*·\s*/g, ' · ')
-      .trim();
-    return cleaned ? cleaned.slice(0, 160) : 'Trống';
-  }
-  return String(val).slice(0, 120);
-}
-
-function buildLeadActivityChanges(
-  act: {
-    oldStatus: string | null;
-    newStatus: string | null;
-    oldValueJson: string | null;
-    newValueJson: string | null;
-  },
-  isAnonymized: boolean,
-): LeadActivityChangeDto[] {
-  const changes: LeadActivityChangeDto[] = [];
-  if (act.oldStatus && act.newStatus && act.oldStatus !== act.newStatus) {
-    changes.push({
-      fieldKey: 'pipelineStatus',
-      fieldLabel: 'Trạng thái',
-      from: formatLeadChangeValue('pipelineStatus', act.oldStatus, isAnonymized),
-      to: formatLeadChangeValue('pipelineStatus', act.newStatus, isAnonymized),
-    });
-  }
-  const oldObj = safeParseActivityJson(act.oldValueJson);
-  const newObj = safeParseActivityJson(act.newValueJson);
-  if (oldObj || newObj) {
-    const keys = new Set<string>([
-      ...Object.keys(oldObj || {}),
-      ...Object.keys(newObj || {}),
-    ]);
-    for (const key of keys) {
-      if (key === 'archivedAttachment' || key === 'version' || key === 'updatedAt') continue;
-      if (!LEAD_FIELD_LABELS[key]) continue;
-      const fromStr = formatLeadChangeValue(key, oldObj?.[key], isAnonymized);
-      const toStr = formatLeadChangeValue(key, newObj?.[key], isAnonymized);
-      if (fromStr === toStr) continue;
-      changes.push({
-        fieldKey: key,
-        fieldLabel: LEAD_FIELD_LABELS[key],
-        from: fromStr,
-        to: toStr,
-      });
-    }
-  }
-  return changes;
-}
-
 
 export async function inspectDuplicateAndPriceCheck(params: {
   phone: string;
@@ -1142,337 +1005,17 @@ export async function getLeadDetailForUser(
   return { status: 'ok', lead };
 }
 
-export const MONETARY_NOTE_FORBIDDEN_MSG =
-  'Không nhập số tiền, đơn giá hay giá trị báo giá vào ghi chú hệ thống. Chỉ ghi thông tin kỹ thuật và tiến độ.';
-
-const MANUAL_LEAD_DEDUP_WINDOW_MS = 10_000;
-const MANUAL_LEAD_IDEM_KEY_WINDOW_MS = 60_000;
-
-interface ManualLeadDedupEntry {
-  expiresAt: number;
-  promise: Promise<{ id: number; leadCode: string; [key: string]: unknown }>;
-}
-
-const globalForManualLeadDedup = globalThis as unknown as {
-  __toantrungManualLeadDedupMap?: Map<string, ManualLeadDedupEntry>;
-};
-
-function getManualLeadDedupMap(): Map<string, ManualLeadDedupEntry> {
-  if (!globalForManualLeadDedup.__toantrungManualLeadDedupMap) {
-    globalForManualLeadDedup.__toantrungManualLeadDedupMap = new Map();
-  }
-  const map = globalForManualLeadDedup.__toantrungManualLeadDedupMap;
-  if (map.size > 500) {
-    const now = Date.now();
-    for (const [k, v] of map.entries()) {
-      if (v.expiresAt <= now) map.delete(k);
-    }
-  }
-  return map;
-}
-
 export async function createManualLead(
   actor: SessionUserDto,
   input: CreateManualLeadDto,
   options?: { idempotencyKey?: string | null },
 ) {
-  if (containsMonetaryAmountText(input.initialNote)) {
-    throw new Error(MONETARY_NOTE_FORBIDDEN_MSG);
-  }
-
-  const { normalizedPhone, isUnstandardized } = normalizeVietnamPhone(input.phone);
-  const rawIdemKey = options?.idempotencyKey?.trim();
-  const dedupKey = rawIdemKey
-    ? `idem:${actor.id}:${rawIdemKey}`
-    : normalizedPhone && normalizedPhone !== 'Chưa có SĐT'
-      ? `phone:${actor.id}:${normalizedPhone}`
-      : null;
-  const dedupTtlMs = rawIdemKey ? MANUAL_LEAD_IDEM_KEY_WINDOW_MS : MANUAL_LEAD_DEDUP_WINDOW_MS;
-
-  if (dedupKey) {
-    const dedupMap = getManualLeadDedupMap();
-    const existingEntry = dedupMap.get(dedupKey);
-    if (existingEntry && existingEntry.expiresAt > Date.now()) {
-      return existingEntry.promise as ReturnType<typeof createManualLeadInternal>;
-    }
-    const pendingPromise = createManualLeadInternal(actor, input, normalizedPhone, isUnstandardized);
-    dedupMap.set(dedupKey, {
-      expiresAt: Date.now() + dedupTtlMs,
-      promise: pendingPromise as Promise<{ id: number; leadCode: string; [key: string]: unknown }>,
-    });
-    pendingPromise.catch(() => {
-      const current = dedupMap.get(dedupKey);
-      if (current?.promise === pendingPromise) {
-        dedupMap.delete(dedupKey);
-      }
-    });
-    return pendingPromise;
-  }
-
-  return createManualLeadInternal(actor, input, normalizedPhone, isUnstandardized);
-}
-
-async function createManualLeadInternal(
-  actor: SessionUserDto,
-  input: CreateManualLeadDto,
-  normalizedPhone: string,
-  isUnstandardized: boolean,
-) {
-  const dupCheck = await inspectDuplicateAndPriceCheck({
-    phone: normalizedPhone,
-    email: input.email,
-    companyName: input.companyName,
-    projectName: input.projectName,
-  });
-
-  const leadCode = await generateNextLeadCode();
-  const targetSalesId = input.reassignToSalesId || actor.id;
-
-  if (input.reassignToSalesId && input.reassignToSalesId !== actor.id && !input.reassignReason) {
-    throw new Error('Khi tick chọn "Chuyển kinh doanh khác", bắt buộc chọn Lý do chuyển (UC02 5.2).');
-  }
-
-  const resolvedSourceLabel =
-    input.selfReportedSource?.trim() ||
-    (input.contactChannel === 'zalo'
-      ? 'Zalo'
-      : input.contactChannel === 'form_web'
-        ? 'Website Toàn Trung'
-        : input.contactChannel === 'email'
-          ? 'Email Dự án'
-          : 'SĐT / Hotline');
-
-  const ingested = await ingestLeadWithTrackingIdempotent(prisma, {
-    intakeSourceProvider: 'manual',
-    intakeSourceAccountKey: 'internal',
-    externalSubmissionId: null,
-    leadCode,
-    contactChannel: input.contactChannel,
-    phone: normalizedPhone,
-    email: input.email || null,
-    contactName: input.contactName || null,
-    companyName: input.companyName || null,
-    projectName: input.projectName || null,
-    areaType: (() => {
-      const prov = input.province?.trim();
-      if (prov) {
-        return inferAreaTypeFromProvince(prov) === 'hcm' ? 'tphcm' : 'other_province';
-      }
-      return input.areaType === 'hcm' ? 'tphcm' : input.areaType === 'other_province' ? 'other_province' : null;
-    })(),
-    province: input.province?.trim() || (input.areaType === 'hcm' ? 'TP. Hồ Chí Minh' : null),
-    district: input.hcmDistrict || null,
-    installationAddress: input.installationAddress || null,
-    selfReportedSource: resolvedSourceLabel,
-    createdByUserId: actor.id,
-    assignedSalesId: targetSalesId,
-    marketingSource: resolvedSourceLabel,
-    sourceResolutionMethod: 'manual',
-    existingLeadAction: input.existingLeadAction || 'create_new',
-    targetExistingLeadId: input.targetExistingLeadId ?? null,
-  });
-
-  await prisma.$transaction(async (tx) => {
-    const manualContactTime = input.contactedAt ? new Date(input.contactedAt) : new Date();
-    const normalizedWebsite = normalizeSourceWebsiteInput(input.sourceWebsite);
-    const isReassignedToOther = Boolean(
-      input.reassignToSalesId && input.reassignToSalesId !== actor.id,
-    );
-    const isManualAutoReceived =
-      !isReassignedToOther && (input.contactChannel === 'hotline' || input.contactChannel === 'zalo');
-    await tx.lead.update({
-      where: { id: ingested.lead.id },
-      data: {
-        isPhoneUnstandardized: isUnstandardized,
-        ...(normalizedWebsite ? { sourceWebsite: normalizedWebsite } : {}),
-        normalizedLookupKey: dupCheck.lookupKey || ingested.lead.normalizedLookupKey,
-        ...(ingested.deduplicated
-          ? {}
-          : {
-              isDuplicateAlert: dupCheck.isDuplicateAlert,
-              duplicateStatus: dupCheck.duplicateStatus,
-              matchedOldLeadId:
-                dupCheck.matchedOldLead && dupCheck.matchedOldLead.id !== ingested.lead.id
-                  ? dupCheck.matchedOldLead.id
-                  : null,
-            }),
-        isSuspectedPriceCheck:
-          dupCheck.isSuspectedPriceCheck ||
-          Boolean(input.initialNote && input.initialNote.includes('[NGHI VẤN')),
-        contactedAt: manualContactTime,
-        // UC01 2.3 & Module 1.2 Bước 5: Lead thủ công (Hotline/Zalo) có Mốc tiếp nhận = Thời điểm khách liên hệ và được coi là đã tiếp nhận ngay
-        ...(isManualAutoReceived
-          ? {
-            receivedAt: manualContactTime,
-            receivedByUserId: actor.id,
-          }
-          : {}),
-      },
-    });
-
-    if (dupCheck.matchedOldLead && !ingested.deduplicated) {
-      await tx.marketingTracking.update({
-        where: { leadId: ingested.lead.id },
-        data: { isRepeatLead: true },
-      });
-    }
-
-    if (input.productIds && input.productIds.length > 0) {
-      const existingProducts = await tx.leadProduct.findMany({
-        where: { leadId: ingested.lead.id },
-        select: { productId: true },
-      });
-      const existingSet = new Set(existingProducts.map((p) => p.productId));
-      for (const productId of input.productIds) {
-        if (existingSet.has(productId)) continue;
-        await tx.leadProduct.create({
-          data: {
-            leadId: ingested.lead.id,
-            productId,
-            customProductName: input.customProductNote || null,
-            requestedDimension: input.customProductNote || null,
-          },
-        });
-      }
-    }
-
-    if (input.initialNote && input.initialNote.trim()) {
-      await tx.leadActivity.create({
-        data: {
-          leadId: ingested.lead.id,
-          actionType: 'add_note',
-          actionById: actor.id,
-          actorType: 'user',
-          note: input.initialNote.trim(),
-        },
-      });
-    }
-
-    if (input.reassignToSalesId && input.reassignToSalesId !== actor.id) {
-      await tx.leadActivity.create({
-        data: {
-          leadId: ingested.lead.id,
-          actionType: 'reassign_sales',
-          fromSalesId: actor.id,
-          toSalesId: input.reassignToSalesId,
-          transferReason: input.reassignReason || 'Chuyển ngay khi tạo mới',
-          actionById: actor.id,
-          actorType: 'user',
-          note: `Chuyển kinh doanh khi tạo Lead: ${input.reassignReason}`,
-        },
-      });
-    }
-  });
-
-  if (input.reassignToSalesId && input.reassignToSalesId !== actor.id) {
-    const transferTitle = `Nhận bàn giao Lead ${ingested.lead.leadCode}`;
-    const transferSummary = `${actor.fullName} vừa tạo và chuyển giao Lead ${input.companyName || normalizedPhone} cho bạn (${input.reassignReason || 'Chuyển ngay khi tạo mới'}).`;
-    await prisma.notification
-      .create({
-        data: {
-          userId: input.reassignToSalesId,
-          title: transferTitle,
-          summary: transferSummary,
-          category: 'Lead',
-          actionLabel: 'Mở hồ sơ Lead',
-          actionUrl: `/leads?leadId=${ingested.lead.id}`,
-          requiredPermission: 'LEAD_VIEW_OWN',
-        },
-      })
-      .catch(() => null);
-    void dispatchExternalNotification({
-      userIds: [input.reassignToSalesId],
-      title: transferTitle,
-      summary: transferSummary,
-      category: 'Lead',
-      actionUrl: `/leads?leadId=${ingested.lead.id}`,
-      eventType: 'lead_transfer',
-    });
-    bumpDomainRevisions(['leads', 'reports', 'tracking', 'ads', 'notifications'], 'lead_created_and_reassigned');
-  } else {
-    // Nếu nhân sự MKT / Ads / Admin tự tạo Lead (chưa chuyển riêng cho NVKD khác), vẫn thông báo Trưởng phòng Sales & Admin nắm thông tin
-    if (!['SALES', 'SALES_LEAD'].includes(actor.roleCode)) {
-      const managers = await prisma.user.findMany({
-        where: { isActive: true, role: { roleCode: { in: ['SALES_LEAD', 'ADMIN'] } }, id: { not: actor.id } },
-        select: { id: true },
-        take: 5,
-      });
-      const mgrIds = managers.map((m) => m.id);
-      if (mgrIds.length > 0) {
-        const newLeadTitle = `Lead mới từ ${actor.fullName}: ${ingested.lead.leadCode}`;
-        const newLeadSummary = `${input.companyName || input.contactName || normalizedPhone}${input.projectName ? ` · ${input.projectName}` : ''}`;
-        await prisma.notification
-          .createMany({
-            data: mgrIds.map((uid) => ({
-              userId: uid,
-              title: newLeadTitle,
-              summary: newLeadSummary,
-              category: 'Lead',
-              isRead: false,
-              actionLabel: 'Xem hồ sơ Lead',
-              actionUrl: `/leads?leadId=${ingested.lead.id}`,
-              requiredPermission: 'LEAD_VIEW_OWN',
-            })),
-          })
-          .catch(() => null);
-        void dispatchExternalNotification({
-          userIds: mgrIds,
-          title: newLeadTitle,
-          summary: newLeadSummary,
-          category: 'Lead',
-          actionUrl: `/leads?leadId=${ingested.lead.id}`,
-          eventType: 'lead_new',
-        });
-      }
-    }
-    bumpDomainRevisions(['leads', 'reports', 'tracking', 'ads', 'notifications'], 'lead_created');
-  }
-
-  return ingested.lead;
-}
-
-
-export async function confirmReceiveLead(
-  actor: SessionUserDto,
-  leadId: number,
-  expectedVersion: number,
-) {
-  const existing = await prisma.lead.findUnique({
-    where: { id: leadId },
-    include: {
-      leadProducts: {
-        include: { product: { select: { id: true, productName: true } } },
-        orderBy: { productId: 'asc' },
-      },
-    },
-  });
-  if (!existing) throw new Error('Không tìm thấy hồ sơ Lead.');
-  assertLeadMutationScope(actor, existing);
-
-  const oldProductsText =
-    existing.leadProducts
-      .map((lp) => lp.product?.productName)
-      .filter((name): name is string => Boolean(name && name.trim()))
-      .join(', ') || null;
-  const oldCustomProductNote =
-    existing.leadProducts
-      .map((lp) => lp.customProductName || lp.requestedDimension)
-      .find((note): note is string => Boolean(note && note.trim())) || null;
-
-  return transitionLeadWithVersion(prisma, {
-    leadId,
-    expectedVersion,
-    patch: {
-      receivedByUserId: actor.id,
-      receivedAt: new Date(),
-    },
-    activity: {
-      actionType: 'confirm_receive',
-      actionById: actor.id,
-      actorType: 'user',
-      note: `${actor.fullName} đã xác nhận tiếp nhận hồ sơ Lead.`,
-    },
-  });
+  return createManualLeadWithDeps(
+    actor,
+    input,
+    { inspectDuplicateAndPriceCheck, selectAutoAssignedSales },
+    options,
+  );
 }
 
 export async function updateLeadInformation(
@@ -1480,327 +1023,10 @@ export async function updateLeadInformation(
   leadId: number,
   input: UpdateLeadDetailsDto,
 ) {
-  if (containsMonetaryAmountText(input.note)) {
-    throw new Error(MONETARY_NOTE_FORBIDDEN_MSG);
-  }
-  const existing = await prisma.lead.findUnique({
-    where: { id: leadId },
-    include: {
-      leadProducts: {
-        include: { product: { select: { id: true, productName: true } } },
-        orderBy: { productId: 'asc' },
-      },
-    },
+  return updateLeadInformationWithDeps(actor, leadId, input, {
+    inspectDuplicateAndPriceCheck,
+    selectAutoAssignedSales,
   });
-  if (!existing) throw new Error('Không tìm thấy hồ sơ Lead.');
-  assertLeadMutationScope(actor, existing);
-
-  const oldProductsText =
-    existing.leadProducts
-      .map((lp) => lp.product?.productName)
-      .filter((name): name is string => Boolean(name && name.trim()))
-      .join(', ') || null;
-  const oldCustomProductNote =
-    existing.leadProducts
-      .map((lp) => lp.customProductName || lp.requestedDimension)
-      .find((note): note is string => Boolean(note && note.trim())) || null;
-
-  const phoneToUse = input.phone ? input.phone : existing.phone;
-  const { normalizedPhone, isUnstandardized } = normalizeVietnamPhone(phoneToUse);
-  const companyToUse = input.companyName !== undefined ? input.companyName : existing.companyName;
-  const projectToUse = input.projectName !== undefined ? input.projectName : existing.projectName;
-  const contactToUse = input.contactName !== undefined ? input.contactName : existing.contactName;
-  const emailToUse = input.email !== undefined ? input.email : existing.email;
-  const canEditWebsite = canManageMktSourceWebsite(actor.roleCode);
-  const sourceWebsiteToUse =
-    canEditWebsite && input.sourceWebsite !== undefined
-      ? normalizeSourceWebsiteInput(input.sourceWebsite)
-      : existing.sourceWebsite;
-  const selfSourceToUse =
-    input.selfReportedSource !== undefined ? input.selfReportedSource : existing.selfReportedSource;
-  const provinceToUse =
-    input.province !== undefined
-      ? input.province?.trim() || null
-      : input.areaType === 'hcm'
-        ? 'TP. Hồ Chí Minh'
-        : existing.province;
-  const districtToUse = input.hcmDistrict !== undefined ? input.hcmDistrict : existing.district;
-  const addressToUse =
-    input.installationAddress !== undefined ? input.installationAddress : existing.installationAddress;
-
-  const dupCheck = await inspectDuplicateAndPriceCheck({
-    phone: normalizedPhone,
-    email: emailToUse,
-    companyName: companyToUse,
-    projectName: projectToUse,
-    excludeLeadId: leadId,
-  });
-
-  return prisma.$transaction(async (tx) => {
-    const updated = await tx.lead.updateMany({
-      where: { id: leadId, version: input.expectedVersion },
-      data: {
-        phone: normalizedPhone,
-        isPhoneUnstandardized: isUnstandardized,
-        contactName: contactToUse,
-        companyName: companyToUse,
-        projectName: projectToUse,
-        normalizedLookupKey: dupCheck.lookupKey,
-        email: emailToUse || null,
-        sourceWebsite: sourceWebsiteToUse,
-        selfReportedSource: selfSourceToUse,
-        areaType:
-          input.province !== undefined
-            ? input.province?.trim()
-              ? inferAreaTypeFromProvince(input.province) === 'hcm'
-                ? 'tphcm'
-                : 'other_province'
-              : null
-            : input.areaType === 'hcm'
-              ? 'tphcm'
-              : input.areaType === 'other_province'
-                ? 'other_province'
-                : existing.areaType,
-        province: provinceToUse,
-        district: districtToUse,
-        installationAddress: addressToUse,
-        isDuplicateAlert: dupCheck.isDuplicateAlert,
-        duplicateStatus: dupCheck.duplicateStatus,
-        matchedOldLeadId: dupCheck.matchedOldLead?.id ?? null,
-        isSuspectedPriceCheck:
-          Boolean(input.note?.includes('[NGHI VẤN')) ||
-          existing.isSuspectedPriceCheck ||
-          dupCheck.isSuspectedPriceCheck,
-        version: { increment: 1 },
-      },
-    });
-
-    if (updated.count === 0) {
-      throw new ConcurrencyConflictError('Lead', leadId, input.expectedVersion);
-    }
-
-    let newProductsText = oldProductsText;
-    if (input.productIds) {
-      await tx.leadProduct.deleteMany({ where: { leadId } });
-      let effectiveProductIds = [...input.productIds];
-      // Đảm bảo ghi chú kích thước / cấu hình kỹ thuật luôn được lưu vào DB ngay cả khi hồ sơ chưa chọn SP nào
-      if (effectiveProductIds.length === 0 && input.customProductNote?.trim()) {
-        const fallbackProd =
-          (await tx.product.findFirst({
-            where: { productCode: 'OTHER_SPECIAL', isActive: true },
-            select: { id: true },
-          })) ||
-          (await tx.product.findFirst({
-            where: { isActive: true },
-            orderBy: { id: 'asc' },
-            select: { id: true },
-          }));
-        if (fallbackProd) {
-          effectiveProductIds = [fallbackProd.id];
-        }
-      }
-
-      if (effectiveProductIds.length > 0) {
-        const selectedCatalog = await tx.product.findMany({
-          where: { id: { in: effectiveProductIds } },
-          select: { id: true, productName: true },
-          orderBy: { id: 'asc' },
-        });
-        newProductsText =
-          selectedCatalog
-            .map((p) => p.productName)
-            .filter(Boolean)
-            .join(', ') || null;
-        await Promise.all(
-          effectiveProductIds.map((productId) =>
-            tx.leadProduct.create({
-              data: {
-                leadId,
-                productId,
-                customProductName: input.customProductNote || null,
-                requestedDimension: input.customProductNote || null,
-              },
-            }),
-          ),
-        );
-      } else {
-        newProductsText = null;
-      }
-    }
-
-    const newCustomProductNote =
-      input.customProductNote !== undefined
-        ? input.customProductNote?.trim() || null
-        : oldCustomProductNote;
-
-    const websiteChanged =
-      (existing.sourceWebsite || null) !== (sourceWebsiteToUse || null);
-    const otherFieldsChanged =
-      (existing.companyName || null) !== (companyToUse || null) ||
-      (existing.contactName || null) !== (contactToUse || null) ||
-      (existing.projectName || null) !== (projectToUse || null) ||
-      existing.phone !== normalizedPhone ||
-      (existing.email || null) !== (emailToUse || null) ||
-      (existing.selfReportedSource || null) !== (selfSourceToUse || null) ||
-      (existing.province || null) !== (provinceToUse || null) ||
-      (existing.district || null) !== (districtToUse || null) ||
-      (existing.installationAddress || null) !== (addressToUse || null) ||
-      (oldProductsText || null) !== (newProductsText || null) ||
-      (oldCustomProductNote || null) !== (newCustomProductNote || null);
-
-    const isWebsiteOnlyUpdate = canEditWebsite && websiteChanged && !otherFieldsChanged;
-
-    await tx.leadActivity.create({
-      data: {
-        leadId,
-        actionType: isWebsiteOnlyUpdate ? 'update_website' : 'update_info',
-        actionById: actor.id,
-        actorType: 'user',
-        oldValueJson: JSON.stringify(
-          isWebsiteOnlyUpdate
-            ? { sourceWebsite: existing.sourceWebsite }
-            : {
-                companyName: existing.companyName,
-                contactName: existing.contactName,
-                projectName: existing.projectName,
-                phone: existing.phone,
-                email: existing.email,
-                sourceWebsite: existing.sourceWebsite,
-                selfReportedSource: existing.selfReportedSource,
-                province: existing.province,
-                district: existing.district,
-                installationAddress: existing.installationAddress,
-                products: oldProductsText,
-                customProductNote: oldCustomProductNote,
-              },
-        ),
-        newValueJson: JSON.stringify(
-          isWebsiteOnlyUpdate
-            ? { sourceWebsite: sourceWebsiteToUse }
-            : {
-                companyName: companyToUse,
-                contactName: contactToUse,
-                projectName: projectToUse,
-                phone: normalizedPhone,
-                email: emailToUse || null,
-                sourceWebsite: sourceWebsiteToUse,
-                selfReportedSource: selfSourceToUse,
-                province: provinceToUse,
-                district: districtToUse,
-                installationAddress: addressToUse,
-                products: newProductsText,
-                customProductNote: newCustomProductNote,
-              },
-        ),
-        note: isWebsiteOnlyUpdate
-          ? input.note ||
-            (sourceWebsiteToUse
-              ? `Team MKT gắn website nguồn: ${sourceWebsiteToUse}`
-              : 'Team MKT gỡ website nguồn.')
-          : input.note || 'Cập nhật thông tin hồ sơ Lead & kiểm tra trùng lại.',
-      },
-    });
-  });
-}
-
-export async function transitionLeadPipeline(
-  actor: SessionUserDto,
-  leadId: number,
-  input: TransitionPipelineDto,
-) {
-  if (containsMonetaryAmountText(input.noteContent)) {
-    throw new Error(MONETARY_NOTE_FORBIDDEN_MSG);
-  }
-  const existing = await prisma.lead.findUnique({
-    where: { id: leadId },
-    include: {
-      leadProducts: {
-        include: { product: { select: { id: true, productName: true } } },
-        orderBy: { productId: 'asc' },
-      },
-    },
-  });
-  if (!existing) throw new Error('Không tìm thấy hồ sơ Lead.');
-  assertLeadMutationScope(actor, existing);
-
-  const oldProductsText =
-    existing.leadProducts
-      .map((lp) => lp.product?.productName)
-      .filter((name): name is string => Boolean(name && name.trim()))
-      .join(', ') || null;
-  const oldCustomProductNote =
-    existing.leadProducts
-      .map((lp) => lp.customProductName || lp.requestedDimension)
-      .find((note): note is string => Boolean(note && note.trim())) || null;
-
-  if (input.toStatus === 'lost' && (!input.reason || !input.reason.trim())) {
-    throw new Error('Bắt buộc chọn hoặc nhập lý do khi chuyển trạng thái sang "Thất bại" (UC02 5.1).');
-  }
-
-  // Chốt chặn chống lộ giá cho đối thủ khảo giá (Anti-Price-Check Gate)
-  if (
-    existing.isSuspectedPriceCheck &&
-    input.toStatus === 'quote_sent' &&
-    !input.bypassPriceCheckConfirmed
-  ) {
-    throw new Error(
-      'Hồ sơ này đang gắn cờ "Nghi đối thủ dò giá (E5)". Theo quy định bảo mật giá B2B Toàn Trung, bắt buộc xác nhận đã thẩm tra thực tế địa chỉ công trình / được Quản lý duyệt trước khi chuyển sang "Đã gửi báo giá".',
-    );
-  }
-
-  const isClosed = existing.pipelineStatus === 'won' || existing.pipelineStatus === 'lost';
-  const isReopening = isClosed && input.toStatus !== existing.pipelineStatus;
-  if (isReopening) {
-    if (!input.reason || !input.reason.trim()) {
-      throw new Error('Bắt buộc nhập lý do khi mở lại Lead đã đóng (UC02 2a).');
-    }
-    if (existing.reopenCount >= 1 && actor.roleCode !== 'ADMIN' && actor.roleCode !== 'SALES_LEAD') {
-      throw new Error('Hồ sơ này đã từng được mở lại 1 lần; vui lòng tạo Lead mới hoặc liên hệ Quản lý.');
-    }
-  }
-
-  const now = new Date();
-  const shouldAutoConfirmReceive =
-    !existing.receivedAt && (input.toStatus === 'quoting' || input.toStatus === 'lost');
-
-  // Không ghi quoteValueVnd/dealValueVnd: quy tắc không công khai giá. Giá trị cũ trong DB được giữ nguyên.
-  const updated = await transitionLeadWithVersion(prisma, {
-    leadId,
-    expectedVersion: input.expectedVersion,
-    patch: {
-      pipelineStatus: input.toStatus,
-      lostReason: input.toStatus === 'lost' ? input.reason?.trim() || null : existing.lostReason,
-      // UC01 4.6e: Chuyển sang "Đang soạn báo giá" hoặc "Thất bại" mà chưa tiếp nhận -> hệ thống tự ghi tiếp nhận tại thời điểm đó
-      ...(shouldAutoConfirmReceive
-        ? {
-          receivedAt: now,
-          receivedByUserId: actor.id,
-        }
-        : {}),
-      firstQuoteSentAt:
-        input.toStatus === 'quote_sent' && !existing.firstQuoteSentAt
-          ? now
-          : existing.firstQuoteSentAt,
-      quoteRespondedAt: input.markQuoteResponded ? now : existing.quoteRespondedAt,
-      reopenCount: isReopening ? existing.reopenCount + 1 : existing.reopenCount,
-      closedAt: input.toStatus === 'won' || input.toStatus === 'lost' ? now : null,
-    },
-    activity: {
-      actionType: isReopening ? 'reopen_lead' : 'status_change',
-      oldStatus: existing.pipelineStatus,
-      newStatus: input.toStatus,
-      transferReason: input.reason || null,
-      actionById: actor.id,
-      actorType: 'user',
-      note:
-        input.noteContent ||
-        (input.reason
-          ? `Chuyển trạng thái sang ${input.toStatus} · Lý do: ${input.reason}`
-          : `Chuyển trạng thái Pipeline từ ${existing.pipelineStatus} sang ${input.toStatus}`),
-    },
-  });
-  bumpDomainRevisions(['leads', 'reports', 'tracking', 'ads'], 'lead_pipeline_transition');
-  return updated;
 }
 
 export {

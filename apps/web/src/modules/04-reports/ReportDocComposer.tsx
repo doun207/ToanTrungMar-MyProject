@@ -6,8 +6,6 @@ import {
   ArrowUpRight,
   Bell,
   Bold,
-  Download,
-  Eye,
   FileText,
   Heading1,
   Heading2,
@@ -33,6 +31,8 @@ import type {
 import { apiRequest } from '../../core/http/client';
 import { useSession } from '../../core/session/SessionContext';
 import { SafeHtmlRenderer, cleanUntrustedHtmlClient } from '../../components/common/SafeHtmlRenderer';
+import { downloadCustomReportPdf } from '../../core/export/client-export-helpers';
+import type { ComposerExportHandlers } from './custom-boss-report-config';
 
 interface DispatchedReportItem {
   id: number;
@@ -56,6 +56,7 @@ interface ReportDocComposerProps {
     to?: string;
   };
   m04Data?: M04ResultsReportDto | null;
+  onRegisterExportHandlers?: (handlers: ComposerExportHandlers | null) => void;
 }
 
 const DEPARTMENTS = [
@@ -103,7 +104,7 @@ function formatMatrixPct(val: number): string {
   return `${Number(val || 0).toFixed(1).replace('.', ',')}%`;
 }
 
-export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocComposerProps) {
+export function ReportDocComposer({ user, data, scope, m04Data, onRegisterExportHandlers }: ReportDocComposerProps) {
   const { unreadCount, setUnreadCountState } = useSession();
   const isDirectorOrAdmin = user?.roleCode === 'BOD' || user?.roleCode === 'ADMIN';
   const lockedDeptId = getRoleDefaultDepartment(user?.roleCode);
@@ -544,6 +545,64 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
     }
   };
 
+  const handleExportPdfDoc = async () => {
+    setDispatchError(null);
+    const plainSource =
+      editorRef.current?.innerText ||
+      docHtml.replace(/<[^>]+>/g, '\n');
+    const lines = plainSource
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const dateStamp = getVnYmdDate();
+    try {
+      await downloadCustomReportPdf(
+        {
+          title: docTitle,
+          subtitle: `Phạm vi: ${scopeSiteLabel} · Kỳ báo cáo: ${periodStart} → ${periodEnd}`,
+          fileName: `BaoCao_ToanTrung_${scope.websiteId || 'all'}_${dateStamp}.pdf`,
+          metadata: [
+            { label: 'Người lập', value: user?.fullName || 'Nhân sự Toàn Trung' },
+            { label: 'Ngày xuất', value: new Date().toLocaleDateString('vi-VN') },
+          ],
+          sections: [
+            {
+              title: 'Nội dung báo cáo',
+              paragraphs: lines.length > 0 ? lines : ['Chưa có nội dung văn bản.'],
+            },
+          ],
+          signatures: [
+            { role: 'Người lập báo cáo', hint: '(Ký, ghi rõ họ tên)', name: user?.fullName || 'Nhân sự Toàn Trung' },
+            { role: 'Ban Giám đốc phê duyệt', hint: '(Kiểm tra & xác nhận)' },
+          ],
+        },
+        user?.csrfToken,
+      );
+      setDispatchToast('Đã tải tệp PDF (.pdf) chuẩn khổ A4.');
+    } catch (err) {
+      setDispatchError(err instanceof Error ? err.message : 'Không thể xuất tệp PDF (.pdf).');
+    }
+  };
+
+  const exportHandlersRef = useRef<ComposerExportHandlers>({});
+  exportHandlersRef.current = {
+    exportWord: handleExportWordDoc,
+    exportPdf: handleExportPdfDoc,
+  };
+
+  useEffect(() => {
+    if (!onRegisterExportHandlers) return;
+    onRegisterExportHandlers({
+      wordLabel: 'Tải file Word (.docx)',
+      wordExtension: 'DOCX',
+      exportWord: () => exportHandlersRef.current.exportWord?.(),
+      exportPdf: () => exportHandlersRef.current.exportPdf?.(),
+    });
+    return () => {
+      onRegisterExportHandlers(null);
+    };
+  }, [onRegisterExportHandlers]);
+
   const applyCommand = (command: string, value?: string) => {
     if (!editorRef.current) return;
     editorRef.current.focus();
@@ -785,23 +844,6 @@ export function ReportDocComposer({ user, data, scope, m04Data }: ReportDocCompo
             >
               <FileText className="w-3.5 h-3.5 text-[#1E3A8A]" />
               <span>{savingDraft ? 'Đang lưu...' : 'Lưu nháp'}</span>
-            </button>
-            <button
-              type="button"
-              disabled={exportingDocx}
-              onClick={() => void handleExportWordDoc()}
-              className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 transition disabled:opacity-50"
-            >
-              <Download className="w-3.5 h-3.5 text-emerald-700" />
-              <span>{exportingDocx ? 'Đang xuất Word...' : 'Tải Word (.docx)'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setPreviewOpen(true)}
-              className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
-            >
-              <Eye className="w-3.5 h-3.5 text-blue-700" />
-              <span>Xem bản in</span>
             </button>
             <button
               type="button"
