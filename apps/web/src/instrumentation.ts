@@ -11,18 +11,21 @@ export async function register() {
       { ensureTrackingBackgroundSchedulerStarted },
       { ensureM02M04BackgroundWarmerStarted },
       { ensureInternalWorkersSchedulerStarted },
+      { ensureShiftFlushTicker },
     ] = await Promise.all([
       import('../../api/src/modules/02-tracking-sync/google-oauth.service'),
       import('../../api/src/modules/01-leads/gmail-sync.service'),
       import('../../api/src/modules/02-tracking-sync/service'),
       import('../../api/src/modules/02-tracking-sync/ga4-live-cache.service'),
       import('../../api/src/workers'),
+      import('../../api/src/core/notifications/delivery.service'),
     ]);
     ensureGoogleOAuthKeepAliveStarted();
     ensureGmailAutoSyncPollerStarted();
     ensureTrackingBackgroundSchedulerStarted();
     ensureM02M04BackgroundWarmerStarted();
     ensureInternalWorkersSchedulerStarted();
+    ensureShiftFlushTicker();
   }
 }
 

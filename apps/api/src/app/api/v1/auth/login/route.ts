@@ -13,10 +13,11 @@ function isRequestHttps(req: Request): boolean {
 
 export async function POST(req: Request) {
   const ip = getClientIp(req);
-  if (!checkRateLimit(`login:${ip}`, 10, 60_000)) {
+  // Ngưỡng rộng theo IP văn phòng (tối đa 60 lượt/phút/IP) để 50 nhân viên cùng đăng nhập giờ cao điểm 08:00 không bị 429 nhầm.
+  if (!checkRateLimit(`login:ip:${ip}`, 60, 60_000)) {
     return jsonError(
       'RATE_LIMITED',
-      'Quá nhiều lần thử đăng nhập. Vui lòng đợi 1 phút rồi thử lại.',
+      'Lưu lượng đăng nhập từ mạng này đang quá cao. Vui lòng đợi 1 phút rồi thử lại.',
       429,
     );
   }
@@ -35,6 +36,19 @@ export async function POST(req: Request) {
       parsed.error.issues[0]?.message || 'Thông tin đăng nhập không hợp lệ.',
       400,
       parsed.error.flatten(),
+    );
+  }
+
+  // Bảo vệ brute-force chặt theo từng tài khoản (10 lần/phút/IP+tài khoản, 20 lần/phút/toàn cầu cho mỗi tài khoản)
+  const normalizedIdentifier = parsed.data.identifier.trim().toLowerCase();
+  if (
+    !checkRateLimit(`login:acct:${ip}:${normalizedIdentifier}`, 10, 60_000) ||
+    !checkRateLimit(`login:id:${normalizedIdentifier}`, 20, 60_000)
+  ) {
+    return jsonError(
+      'RATE_LIMITED',
+      'Quá nhiều lần thử đăng nhập cho tài khoản này. Vui lòng đợi 1 phút rồi thử lại.',
+      429,
     );
   }
 

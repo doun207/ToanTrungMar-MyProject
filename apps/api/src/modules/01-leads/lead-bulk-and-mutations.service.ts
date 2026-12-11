@@ -14,7 +14,10 @@ import {
 import { bumpDomainRevisions } from '../../core/cache/server-data-cache';
 import { recordAuditLog } from '../../core/audit';
 import { upsertActionableNotification } from '../../core/notifications/service';
-import { dispatchExternalNotification } from '../../core/notifications/delivery.service';
+import {
+  dispatchExternalNotification,
+  resolveRecipientsWithAdmin,
+} from '../../core/notifications/delivery.service';
 import {
   assertLeadMutationScope,
   canViewPrivateQuoteFinancials,
@@ -103,21 +106,25 @@ export async function reassignLeadSales(
     },
   });
 
-  await prisma.notification.create({
-    data: {
-      userId: targetSales.id,
-      title: `Nhận bàn giao Lead ${existing.leadCode}`,
-      summary: `${actor.fullName} vừa chuyển giao Lead ${existing.companyName || existing.phone} cho bạn (${fullReason}).`,
+  const { userIds: notifRecipientIds } = await resolveRecipientsWithAdmin([targetSales.id]);
+  const transferTitle = `Nhận bàn giao Lead ${existing.leadCode}`;
+  const transferSummary = `${actor.fullName} vừa chuyển giao Lead ${existing.companyName || existing.phone} cho ${targetSales.fullName} (${fullReason}).`;
+  await prisma.notification.createMany({
+    data: notifRecipientIds.map((uid) => ({
+      userId: uid,
+      title: transferTitle,
+      summary: transferSummary,
       category: 'Lead',
+      isRead: false,
       actionLabel: 'Mở hồ sơ Lead',
       actionUrl: `/leads?leadId=${existing.id}`,
       requiredPermission: 'LEAD_VIEW_OWN',
-    },
+    })),
   });
   void dispatchExternalNotification({
-    userIds: [targetSales.id],
-    title: `Nhận bàn giao Lead ${existing.leadCode}`,
-    summary: `${actor.fullName} vừa chuyển giao Lead ${existing.companyName || existing.phone} cho bạn (${fullReason}).`,
+    userIds: notifRecipientIds,
+    title: transferTitle,
+    summary: transferSummary,
     category: 'Lead',
     actionUrl: `/leads?leadId=${existing.id}`,
     eventType: 'lead_transfer',

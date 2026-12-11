@@ -1,4 +1,4 @@
-self.addEventListener('install', (event) => {
+self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
@@ -10,7 +10,7 @@ self.addEventListener('push', (event) => {
   let payload = {
     title: 'Toàn Trung CRM · Thông báo mới',
     body: 'Bạn có thông báo hoặc hồ sơ Lead mới cần kiểm tra.',
-    url: '/leads?briefing=1',
+    url: '/sales?briefing=1',
     tag: 'toantrung-crm-push',
   };
   try {
@@ -36,22 +36,32 @@ self.addEventListener('push', (event) => {
   }
 
   event.waitUntil(
-    self.registration.showNotification(payload.title, {
-      body: payload.body,
-      icon: '/brand/logo-toan-trung.png',
-      badge: '/brand/logo-toan-trung.png',
-      tag: payload.tag,
-      renotify: true,
-      requireInteraction: true,
-      data: { url: payload.url },
-    }),
+    Promise.all([
+      self.registration.showNotification(payload.title, {
+        body: payload.body,
+        icon: '/brand/logo-toan-trung.png',
+        badge: '/brand/logo-toan-trung.png',
+        tag: payload.tag,
+        renotify: true,
+        requireInteraction: true,
+        data: { url: payload.url },
+      }),
+      self.clients
+        .matchAll({ type: 'window', includeUncontrolled: true })
+        .then((clientList) => {
+          for (const client of clientList) {
+            client.postMessage({ type: 'TT_PUSH_RECEIVED', payload });
+          }
+        })
+        .catch(() => null),
+    ]),
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const targetUrl =
-    (event.notification && event.notification.data && event.notification.data.url) || '/leads';
+    (event.notification && event.notification.data && event.notification.data.url) || '/sales?briefing=1';
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {

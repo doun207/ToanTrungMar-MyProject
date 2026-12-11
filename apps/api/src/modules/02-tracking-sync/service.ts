@@ -32,7 +32,10 @@ import {
 } from '../01-leads/service';
 import { normalizeWebsiteDomain } from '../01-leads/gmail-form-parser';
 import { refreshKeywordDerivedCacheFromCanonicalMetrics } from '../03-keywords-ads/service';
-import { dispatchExternalNotification } from '../../core/notifications/delivery.service';
+import {
+  dispatchExternalNotification,
+  resolveRecipientsWithAdmin,
+} from '../../core/notifications/delivery.service';
 import {
   getGoogleConnection,
   syncAllGoogleDataAcrossModules,
@@ -326,17 +329,18 @@ export async function ingestWebhookLeadWithErrorProtection(input: WebhookLeadInt
             },
           });
         });
-        let webhookRecipientIds: number[] = [];
+        let baseWebhookIds: number[] = [];
         if (assignment.assignedSalesId) {
-          webhookRecipientIds = [assignment.assignedSalesId];
+          baseWebhookIds = [assignment.assignedSalesId];
         } else {
           const managers = await prisma.user.findMany({
             where: { isActive: true, role: { roleCode: { in: ['SALES_LEAD', 'ADMIN'] } } },
             select: { id: true },
             take: 5,
           });
-          webhookRecipientIds = managers.map((m) => m.id);
+          baseWebhookIds = managers.map((m) => m.id);
         }
+        const { userIds: webhookRecipientIds } = await resolveRecipientsWithAdmin(baseWebhookIds);
         if (webhookRecipientIds.length > 0) {
           const webhookTitle = `Lead tự động mới: ${ingested.lead.leadCode}`;
           const webhookSummary = `Khách hàng ${input.companyName || input.contactName || normalizedPhone} từ ${resolvedWebsite || accountKey} vừa gửi yêu cầu.`;

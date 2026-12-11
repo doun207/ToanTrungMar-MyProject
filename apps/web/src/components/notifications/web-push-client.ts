@@ -44,6 +44,14 @@ function inferDeviceLabel(): string {
   return 'Trình duyệt web';
 }
 
+async function getSwRegistration(): Promise<ServiceWorkerRegistration | undefined> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return undefined;
+  return (
+    (await navigator.serviceWorker.getRegistration('/').catch(() => undefined)) ||
+    (await navigator.serviceWorker.getRegistration('/sw.js').catch(() => undefined))
+  );
+}
+
 export async function getWebPushStatus(): Promise<WebPushStatusDto> {
   const supported = isWebPushSupported();
   const permission: NotificationPermission | 'unsupported' = supported
@@ -62,7 +70,7 @@ export async function getWebPushStatus(): Promise<WebPushStatusDto> {
 
     let browserHasSub = false;
     if (supported) {
-      const reg = await navigator.serviceWorker.getRegistration('/sw.js').catch(() => undefined);
+      const reg = await getSwRegistration();
       const existing = reg ? await reg.pushManager.getSubscription().catch(() => null) : null;
       browserHasSub = Boolean(existing);
     }
@@ -70,7 +78,7 @@ export async function getWebPushStatus(): Promise<WebPushStatusDto> {
     return {
       supported,
       permission,
-      subscribed: Boolean(server.subscribed && (!supported || browserHasSub || permission === 'granted')),
+      subscribed: Boolean(server.subscribed && browserHasSub && permission === 'granted'),
       deviceCount: server.deviceCount || 0,
       enableWebPush: server.enableWebPush,
       isWithinBusinessHours: server.isWithinBusinessHours,
@@ -134,11 +142,24 @@ export async function enableWebPush(
   const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
   await navigator.serviceWorker.ready;
 
+  const targetKeyBytes = urlBase64ToUint8Array(status.vapidPublicKey);
   let subscription = await registration.pushManager.getSubscription();
+  if (subscription) {
+    const curBuf = subscription.options?.applicationServerKey;
+    const curBytes = curBuf ? new Uint8Array(curBuf) : null;
+    const sameKey =
+      curBytes &&
+      curBytes.length === targetKeyBytes.length &&
+      curBytes.every((b, idx) => b === targetKeyBytes[idx]);
+    if (!sameKey) {
+      await subscription.unsubscribe().catch(() => false);
+      subscription = null;
+    }
+  }
   if (!subscription) {
     subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(status.vapidPublicKey),
+      applicationServerKey: targetKeyBytes,
     });
   }
 
@@ -173,7 +194,7 @@ export async function enableWebPush(
 export async function disableWebPush(csrfToken?: string): Promise<void> {
   let endpoint: string | undefined;
   if (isWebPushSupported()) {
-    const reg = await navigator.serviceWorker.getRegistration('/sw.js').catch(() => undefined);
+    const reg = await getSwRegistration();
     const sub = reg ? await reg.pushManager.getSubscription().catch(() => null) : null;
     if (sub) {
       endpoint = sub.endpoint;
@@ -185,4 +206,44 @@ export async function disableWebPush(csrfToken?: string): Promise<void> {
     csrfToken,
     body: { endpoint },
   });
+}
+
+export async function triggerLocalDesktopNotification(
+  title: string,
+  body: string,
+  url = '/sales?briefing=1',
+): Promise<boolean> {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('tt:live-push-toast', {
+        detail: { title, body, url },
+      }),
+    );
+  }
+  if (typeof window === 'undefined' || !('Notification' in window)) return false;
+  if (Notification.permission !== 'granted') return false;
+
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await getSwRegistration();
+      if (reg) {
+        await reg.showNotification(title, {
+          body,
+          icon: '/brand/logo-toan-trung.png',
+          badge: '/brand/logo-toan-trung.png',
+          tag: `tt-local-${Date.now()}`,
+          data: { url },
+        });
+        return true;
+      }
+    }
+    const n = new Notification(title, { body });
+    n.onclick = () => {
+      window.focus();
+      window.location.assign(url);
+    };
+    return true;
+  } catch {
+    return false;
+  }
 }

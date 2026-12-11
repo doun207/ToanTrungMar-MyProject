@@ -43,8 +43,13 @@ function normalizeNeonPooledUrl(rawUrl) {
   if (!parsed.searchParams.get('sslmode')) {
     parsed.searchParams.set('sslmode', 'require');
   }
-  if (parsed.hostname.includes('-pooler') && !parsed.searchParams.get('pgbouncer')) {
-    parsed.searchParams.set('pgbouncer', 'true');
+  if (parsed.hostname.includes('-pooler')) {
+    if (!parsed.searchParams.get('pgbouncer')) {
+      parsed.searchParams.set('pgbouncer', 'true');
+    }
+    if (!parsed.searchParams.get('connection_limit')) {
+      parsed.searchParams.set('connection_limit', '15');
+    }
   }
   if (!parsed.searchParams.get('connect_timeout')) {
     parsed.searchParams.set('connect_timeout', '15');

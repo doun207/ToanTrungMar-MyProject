@@ -11,9 +11,11 @@ import {
   Mail,
   MessageCircle,
   Moon,
+  Plus,
   RefreshCw,
   Send,
   Sun,
+  X,
 } from 'lucide-react';
 import { apiRequest } from '@/core/http/client';
 import { useSession } from '@/core/session/SessionContext';
@@ -22,6 +24,7 @@ import {
   enableWebPush,
   getWebPushStatus,
   isWebPushSupported,
+  triggerLocalDesktopNotification,
   type WebPushStatusDto,
 } from '@/components/notifications/web-push-client';
 
@@ -35,6 +38,7 @@ interface PublicDeliveryConfigDto {
   afternoonEnd: string;
   holdOffHoursPush: boolean;
   enableWebPush: boolean;
+  adminReceiveAll?: boolean;
   isWithinBusinessHours: boolean;
   scheduleSummary: string;
   pendingOffHoursCount: number;
@@ -48,6 +52,7 @@ interface PublicDeliveryConfigDto {
     fromName: string;
     fallbackRecipient: string;
     sendInstantInWorkHours: boolean;
+    sendInstant24x7?: boolean;
     sendShiftDigest: boolean;
   };
   telegram: {
@@ -58,6 +63,15 @@ interface PublicDeliveryConfigDto {
     sendInstantInWorkHours: boolean;
     sendShiftDigest: boolean;
   };
+  lastOfflineTest?: {
+    executedAt: string;
+    vnTime: string;
+    delaySeconds: number;
+    notificationId: number | null;
+    push: { enabled: boolean; sent: number; failed: number; errors: string[] };
+    emails: Array<{ to: string; ok: boolean; messageId?: string; response?: string; error?: string }>;
+    telegram?: { enabled: boolean; ok: boolean; error?: string };
+  } | null;
 }
 
 const WEEK_DAYS = [
@@ -87,6 +101,7 @@ export function NotificationDeliverySettingsPanel() {
   const [afternoonEnd, setAfternoonEnd] = useState('17:30');
   const [holdOffHoursPush, setHoldOffHoursPush] = useState(true);
   const [enableWebPushFlag, setEnableWebPushFlag] = useState(true);
+  const [adminReceiveAll, setAdminReceiveAll] = useState(true);
 
   const [emailEnabled, setEmailEnabled] = useState(false);
   const [smtpHost, setSmtpHost] = useState('smtp.gmail.com');
@@ -95,7 +110,9 @@ export function NotificationDeliverySettingsPanel() {
   const [smtpPasswordDraft, setSmtpPasswordDraft] = useState('');
   const [fromName, setFromName] = useState('Toàn Trung CRM');
   const [fallbackRecipient, setFallbackRecipient] = useState('');
+  const [newRecipientEmailDraft, setNewRecipientEmailDraft] = useState('');
   const [emailInstant, setEmailInstant] = useState(true);
+  const [emailInstant24x7, setEmailInstant24x7] = useState(true);
   const [emailDigest, setEmailDigest] = useState(true);
   const [showGmailGuide, setShowGmailGuide] = useState(false);
 
@@ -107,6 +124,17 @@ export function NotificationDeliverySettingsPanel() {
 
   const [pushStatus, setPushStatus] = useState<WebPushStatusDto | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
+  const [offlineCountdown, setOfflineCountdown] = useState<number | null>(null);
+  const [offlineTargetEmails, setOfflineTargetEmails] = useState<string[]>([]);
+  const [offlineTestEmailDraft, setOfflineTestEmailDraft] = useState('');
+
+  useEffect(() => {
+    if (offlineCountdown === null || offlineCountdown <= 0) return;
+    const timer = window.setTimeout(() => {
+      setOfflineCountdown((prev) => (prev !== null && prev > 0 ? prev - 1 : prev));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [offlineCountdown]);
 
   const hydrateFromDto = useCallback((d: PublicDeliveryConfigDto) => {
     setCfg(d);
@@ -118,6 +146,7 @@ export function NotificationDeliverySettingsPanel() {
     setAfternoonEnd(d.afternoonEnd);
     setHoldOffHoursPush(d.holdOffHoursPush);
     setEnableWebPushFlag(d.enableWebPush);
+    setAdminReceiveAll(d.adminReceiveAll !== false);
 
     setEmailEnabled(d.email.enabled);
     setSmtpHost(d.email.smtpHost || 'smtp.gmail.com');
@@ -126,7 +155,9 @@ export function NotificationDeliverySettingsPanel() {
     setFromName(d.email.fromName || 'Toàn Trung CRM');
     setFallbackRecipient(d.email.fallbackRecipient || '');
     setEmailInstant(d.email.sendInstantInWorkHours);
+    setEmailInstant24x7(d.email.sendInstant24x7 !== false);
     setEmailDigest(d.email.sendShiftDigest);
+    setOfflineTestEmailDraft((prev) => prev || d.email.fallbackRecipient || d.email.smtpUser || '');
 
     setTgEnabled(d.telegram.enabled);
     setTgChatId(d.telegram.defaultChatId || '');
@@ -156,6 +187,20 @@ export function NotificationDeliverySettingsPanel() {
   }, [hydrateFromDto]);
 
   useEffect(() => {
+    if (offlineCountdown !== 0) return;
+    const refreshTimer = window.setTimeout(() => {
+      void apiRequest<PublicDeliveryConfigDto>('/api/v1/notifications/delivery-config', {
+        skipCache: true,
+      })
+        .then((fresh) => {
+          hydrateFromDto(fresh);
+        })
+        .catch(() => null);
+    }, 2500);
+    return () => window.clearTimeout(refreshTimer);
+  }, [offlineCountdown, hydrateFromDto]);
+
+  useEffect(() => {
     void loadAll();
   }, [loadAll]);
 
@@ -167,6 +212,59 @@ export function NotificationDeliverySettingsPanel() {
           : prev
         : [...prev, d],
     );
+  };
+
+  const recipientEmailList = React.useMemo(() => {
+    const parts = fallbackRecipient
+      .split(/[,;\r\n]+/)
+      .map((s) => s.trim())
+      .filter((s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s));
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const p of parts) {
+      const key = p.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(p);
+      }
+    }
+    return out;
+  }, [fallbackRecipient]);
+
+  const handleAddRecipientEmails = () => {
+    const candidates = newRecipientEmailDraft
+      .split(/[,;\r\n]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (candidates.length === 0) return;
+    const invalid = candidates.find((c) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c));
+    if (invalid) {
+      setNotice({ type: 'err', text: `Địa chỉ Email không hợp lệ: ${invalid}` });
+      return;
+    }
+    const existingKeys = new Set(recipientEmailList.map((e) => e.toLowerCase()));
+    const nextList = [...recipientEmailList];
+    for (const c of candidates) {
+      if (!existingKeys.has(c.toLowerCase())) {
+        existingKeys.add(c.toLowerCase());
+        nextList.push(c);
+      }
+    }
+    const joined = nextList.join(', ');
+    setFallbackRecipient(joined);
+    setOfflineTestEmailDraft(joined);
+    setNewRecipientEmailDraft('');
+  };
+
+  const handleRemoveRecipientEmail = (target: string) => {
+    const nextList = recipientEmailList.filter(
+      (e) => e.toLowerCase() !== target.toLowerCase(),
+    );
+    const joined = nextList.join(', ');
+    setFallbackRecipient(joined);
+    if (offlineTestEmailDraft.toLowerCase().includes(target.toLowerCase())) {
+      setOfflineTestEmailDraft(joined);
+    }
   };
 
   const handleSaveConfig = async (e?: React.FormEvent) => {
@@ -188,6 +286,7 @@ export function NotificationDeliverySettingsPanel() {
             afternoonEnd,
             holdOffHoursPush,
             enableWebPush: enableWebPushFlag,
+            adminReceiveAll,
             email: {
               enabled: emailEnabled,
               smtpHost,
@@ -197,6 +296,7 @@ export function NotificationDeliverySettingsPanel() {
               fromName,
               fallbackRecipient,
               sendInstantInWorkHours: emailInstant,
+              sendInstant24x7: emailInstant24x7,
               sendShiftDigest: emailDigest,
             },
             telegram: {
@@ -227,21 +327,77 @@ export function NotificationDeliverySettingsPanel() {
   };
 
   const handleRunAction = async (
-    action: 'test_push' | 'test_email' | 'test_telegram' | 'flush_digest',
+    action: 'test_push' | 'test_email' | 'test_telegram' | 'flush_digest' | 'test_offline_delayed',
   ) => {
     setTestingAction(action);
     setNotice(null);
     try {
+      let pushWarning = '';
+      if ((action === 'test_push' || action === 'test_offline_delayed') && !pushStatus?.subscribed) {
+        const subRes = await enableWebPush(user?.csrfToken, false);
+        setPushStatus(await getWebPushStatus());
+        if (!subRes.ok) {
+          if (action === 'test_push') {
+            setNotice({ type: 'err', text: subRes.message });
+            return;
+          }
+          pushWarning = ` (Lưu ý Web Push chưa bật trên trình duyệt: ${subRes.message})`;
+        }
+      }
+
       const res = await apiRequest<{
         ok: boolean;
+        sent?: number;
+        failed?: number;
+        delaySeconds?: number;
+        targetEmails?: string[];
+        payload?: { title: string; body: string; url: string };
         message?: string;
         config?: PublicDeliveryConfigDto;
       }>('/api/v1/notifications/delivery-config', {
         method: 'PATCH',
         csrfToken: user?.csrfToken,
-        body: { action },
+        body:
+          action === 'test_offline_delayed'
+            ? {
+                action,
+                delaySeconds: 15,
+                testEmail: offlineTestEmailDraft.trim() || undefined,
+              }
+            : action === 'test_email'
+              ? {
+                  action,
+                  testEmail: fallbackRecipient.trim() || undefined,
+                }
+              : { action },
       });
       if (res.config) hydrateFromDto(res.config);
+
+      if (action === 'test_offline_delayed') {
+        const delay = res.delaySeconds ?? 15;
+        setOfflineCountdown(delay);
+        setOfflineTargetEmails(Array.isArray(res.targetEmails) ? res.targetEmails : []);
+        setNotice({
+          type: 'ok',
+          text: `${res.message || `Đã đặt lịch kiểm thử sau ${delay}s!`} Hãy ĐÓNG TAB CRM ngay bây giờ.${pushWarning}`,
+        });
+        return;
+      }
+
+      if (action === 'test_push') {
+        await triggerLocalDesktopNotification(
+          res.payload?.title || 'Toàn Trung CRM · Thử nghiệm Web Push',
+          res.payload?.body ||
+            'Kết nối Web Push hoạt động tốt! Khi đóng tab bạn vẫn nhận được thông báo này.',
+          res.payload?.url || '/notifications',
+        );
+        setNotice({
+          type: 'ok',
+          text: `${res.message || 'Đã gửi thử Web Push.'} Nếu góc màn hình Windows không hiện popup ngoài trình duyệt, hãy kiểm tra chế độ Không làm phiền / Focus Assist sau 23:00 trên Windows hoặc Cài đặt thông báo của Chrome/Edge.`,
+        });
+        return;
+      }
+
       setNotice({
         type: 'ok',
         text: res.message || 'Thao tác thử nghiệm thành công.',
@@ -430,7 +586,20 @@ export function NotificationDeliverySettingsPanel() {
               className="w-4 h-4 accent-[#1E3A8A] rounded"
             />
             <span>
-              Ngoài giờ hành chính: tạm giữ thông báo Web Push / Email / Telegram vào hàng đợi để gửi gom 1 bản tin lúc vào ca
+              Ngoài giờ hành chính: tạm giữ thông báo Web Push / Telegram vào hàng đợi để gửi gom 1 bản tin lúc vào ca
+            </span>
+          </label>
+
+          <label className="inline-flex items-center gap-2.5 cursor-pointer text-xs sm:text-sm font-semibold text-[#0F275C] bg-blue-50/60 border border-blue-200/80 rounded-xl px-3 py-2">
+            <input
+              type="checkbox"
+              data-testid="admin-receive-all-checkbox"
+              checked={adminReceiveAll}
+              onChange={(e) => setAdminReceiveAll(e.target.checked)}
+              className="w-4 h-4 accent-[#1E3A8A] rounded shrink-0"
+            />
+            <span>
+              Chế độ Admin nhận toàn bộ thông báo &amp; Việc đầu ca (để test &amp; giám sát mọi Lead mới / chuyển Lead / cần tư vấn; các vai trò Sales/MKT/Ads/Designer vẫn phân quyền chặt)
             </span>
           </label>
 
@@ -528,6 +697,136 @@ export function NotificationDeliverySettingsPanel() {
             </button>
           </div>
         </div>
+
+        <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/50 p-3.5 space-y-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5 max-w-2xl">
+              <p className="font-bold text-indigo-950">
+                Kiểm thử thực tế khi ĐÓNG HẲN TAB WEB (Hẹn giờ 15 giây)
+              </p>
+              <p className="text-slate-600 leading-relaxed">
+                Bấm nút bên cạnh rồi đóng hẳn tab CRM trong 15 giây. Máy chủ sẽ tự bắn đồng thời: Web Push chạy ngầm + Email thật + lưu biên nhận vào chuông hệ thống.
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="test-offline-delayed-btn"
+              disabled={testingAction === 'test_offline_delayed'}
+              onClick={() => void handleRunAction('test_offline_delayed')}
+              className="h-9 px-4 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-bold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50 shrink-0"
+            >
+              <Clock className="w-3.5 h-3.5" />
+              <span>
+                {testingAction === 'test_offline_delayed'
+                  ? 'Đang đặt lịch...'
+                  : 'Hẹn gửi thử sau 15s (đóng tab để test)'}
+              </span>
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="offline-test-email-input" className="font-semibold text-slate-700 shrink-0">
+              Email nhận kiểm thử:
+            </label>
+            <input
+              id="offline-test-email-input"
+              data-testid="offline-test-email-input"
+              type="text"
+              value={offlineTestEmailDraft}
+              onChange={(e) => setOfflineTestEmailDraft(e.target.value)}
+              placeholder="Nhập 1 hoặc nhiều Gmail cách nhau dấu phẩy (vd: vtv55hd@gmail.com)"
+              className="h-8 px-2.5 rounded-lg border border-indigo-200 bg-white text-slate-900 text-xs min-w-[240px] flex-1 max-w-sm"
+            />
+          </div>
+
+          {offlineCountdown !== null && (
+            <div
+              data-testid="offline-test-countdown-banner"
+              className={`rounded-lg border px-3 py-2 flex flex-wrap items-center justify-between gap-2 ${
+                offlineCountdown > 0
+                  ? 'bg-white border-indigo-300 text-indigo-950'
+                  : 'bg-emerald-50 border-emerald-300 text-emerald-950'
+              }`}
+            >
+              <span>
+                {offlineCountdown > 0 ? (
+                  <>
+                    <strong>Còn {offlineCountdown}s</strong> — Hãy <strong>ĐÓNG TAB CRM</strong> ngay bây giờ để kiểm chứng!
+                    {offlineTargetEmails.length > 0 && (
+                      <span className="text-slate-600">
+                        {' '}
+                        (Email sẽ gửi tới: <strong>{offlineTargetEmails.join(', ')}</strong>)
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <strong>Máy chủ vừa phát xong gói kiểm thử!</strong> Hãy kiểm tra biên nhận bên dưới, mở Gmail
+                    {offlineTargetEmails.length > 0 ? ` (${offlineTargetEmails.join(', ')})` : ''} (cả mục <em>Thư rác / Spam</em>) và chuông CRM.
+                  </>
+                )}
+              </span>
+              {offlineCountdown === 0 && (
+                <button
+                  type="button"
+                  onClick={() => setOfflineCountdown(null)}
+                  className="text-xs font-bold underline shrink-0"
+                >
+                  Ẩn
+                </button>
+              )}
+            </div>
+          )}
+
+          {cfg?.lastOfflineTest && (
+            <div
+              data-testid="last-offline-test-receipt"
+              className="rounded-lg border border-slate-200 bg-white p-3 space-y-1.5 text-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-slate-800">
+                <span>Biên nhận lần chạy gần nhất ({cfg.lastOfflineTest.vnTime})</span>
+                <button
+                  type="button"
+                  onClick={() => void loadAll()}
+                  className="text-[11px] font-semibold text-indigo-700 hover:underline inline-flex items-center gap-1"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  <span>Làm mới</span>
+                </button>
+              </div>
+              <div className="space-y-1 text-slate-700">
+                {cfg.lastOfflineTest.emails.length === 0 ? (
+                  <p className="text-amber-800">
+                    • Email: Chưa cấu hình Gmail SMTP hoặc chưa nhập Email nhận.
+                  </p>
+                ) : (
+                  cfg.lastOfflineTest.emails.map((em) => (
+                    <p key={em.to} className={em.ok ? 'text-emerald-800' : 'text-rose-700'}>
+                      • Email tới <strong>{em.to}</strong>:{' '}
+                      {em.ok ? (
+                        <span>
+                          <strong>Đã gửi thành công</strong> ({em.response || em.messageId || 'SMTP 250 OK'}) — nếu chưa thấy ở Hộp thư đến, hãy kiểm tra mục <em>Thư rác (Spam)</em> hoặc <em>Tất cả thư</em>.
+                        </span>
+                      ) : (
+                        <span>
+                          <strong>Gửi THẤT BẠI</strong> ({em.error || 'Lỗi SMTP'})
+                        </span>
+                      )}
+                    </p>
+                  ))
+                )}
+                <p className={cfg.lastOfflineTest.push.sent > 0 ? 'text-emerald-800' : 'text-amber-800'}>
+                  • Web Push chạy ngầm: Đã đẩy <strong>{cfg.lastOfflineTest.push.sent}</strong> thiết bị (lỗi: {cfg.lastOfflineTest.push.failed})
+                  {cfg.lastOfflineTest.push.errors.length > 0 && ` — ${cfg.lastOfflineTest.push.errors[0]}`}.
+                </p>
+              </div>
+            </div>
+          )}
+
+          <p className="text-[11px] text-slate-500">
+            <strong>Mẹo bật popup Windows khi đóng tab:</strong> Nếu không thấy thông báo nổi ở góc màn hình Windows, hãy mở <strong>Cài đặt Windows → Hệ thống → Thông báo (Notifications)</strong> để bật Thông báo cho Windows &amp; Google Chrome, đồng thời tắt chế độ <em>Không làm phiền (Do Not Disturb)</em> ban đêm.
+          </p>
+        </div>
       </section>
 
       {/* 3. Lớp 3A: Email SMTP Miễn phí (Gmail App Password) */}
@@ -557,6 +856,15 @@ export function NotificationDeliverySettingsPanel() {
             <span>Bật gửi Email thông báo</span>
           </label>
         </div>
+
+        {cfg?.email.hasPassword && !emailEnabled && (
+          <div
+            data-testid="email-disabled-warning-banner"
+            className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-950"
+          >
+            <strong>Lưu ý:</strong> Bạn đã lưu Gmail nhưng <strong>CHƯA BẬT gửi Email thông báo</strong> — hãy tick <strong>&ldquo;Bật gửi Email thông báo&rdquo;</strong> ở góc phải và bấm <strong>&ldquo;Lưu toàn bộ cấu hình&rdquo;</strong> để Lead mới / chuyển Lead tự động gửi thư.
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs sm:text-sm">
           <div>
@@ -595,15 +903,67 @@ export function NotificationDeliverySettingsPanel() {
               className="w-full h-9 px-3 rounded-lg border border-slate-200 text-xs sm:text-sm"
             />
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Email nhận dự phòng / Test</label>
-            <input
-              type="email"
-              value={fallbackRecipient}
-              onChange={(e) => setFallbackRecipient(e.target.value)}
-              placeholder="Email nhận khi nhân viên chưa có email hoặc test..."
-              className="w-full h-9 px-3 rounded-lg border border-slate-200 text-xs sm:text-sm"
-            />
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Danh sách Gmail nhận thông báo (thêm được nhiều Gmail cùng lúc)
+            </label>
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              {recipientEmailList.length > 0 && (
+                <div className="flex flex-wrap gap-1.5" data-testid="recipient-email-chips">
+                  {recipientEmailList.map((em) => (
+                    <span
+                      key={em}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-900"
+                    >
+                      <span>{em}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveRecipientEmail(em)}
+                        aria-label={`Xóa ${em}`}
+                        className="text-emerald-700 hover:text-rose-700"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  data-testid="multi-email-recipient-input"
+                  value={newRecipientEmailDraft}
+                  onChange={(e) => setNewRecipientEmailDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ',') {
+                      e.preventDefault();
+                      handleAddRecipientEmails();
+                    }
+                  }}
+                  placeholder="Nhập thêm Gmail rồi bấm Thêm (có thể dán nhiều email ngăn cách dấu phẩy)..."
+                  className="flex-1 min-w-[220px] h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm"
+                />
+                <button
+                  type="button"
+                  data-testid="add-recipient-email-btn"
+                  onClick={handleAddRecipientEmails}
+                  className="h-9 px-3.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Thêm Gmail</span>
+                </button>
+              </div>
+              <input
+                type="text"
+                value={fallbackRecipient}
+                onChange={(e) => setFallbackRecipient(e.target.value)}
+                placeholder="Danh sách cách nhau bởi dấu phẩy: vtv55hd@gmail.com, sales@toantrung.com.vn"
+                className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-[11px] font-mono text-slate-700"
+              />
+              <p className="text-[11px] text-slate-500">
+                Mọi địa chỉ trong danh sách trên đều nhận Email khi có Lead mới, chuyển giao Lead, khách cần tư vấn và Bản tin đầu ca (nhớ bấm <strong>Lưu cấu hình</strong> bên dưới sau khi thêm).
+              </p>
+            </div>
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">SMTP Host</label>
@@ -634,6 +994,16 @@ export function NotificationDeliverySettingsPanel() {
               className="w-4 h-4 accent-emerald-700 rounded"
             />
             <span>Gửi Email ngay trong giờ hành chính khi có Lead mới / chuyển Lead</span>
+          </label>
+          <label className="inline-flex items-center gap-2 cursor-pointer font-semibold text-emerald-900">
+            <input
+              type="checkbox"
+              data-testid="email-instant-24x7-checkbox"
+              checked={emailInstant24x7}
+              onChange={(e) => setEmailInstant24x7(e.target.checked)}
+              className="w-4 h-4 accent-emerald-700 rounded"
+            />
+            <span>Bắn thẳng vào Gmail ngay 24/7 (kể cả ngoài giờ, đồng thời vẫn đưa vào Việc đầu ca)</span>
           </label>
           <label className="inline-flex items-center gap-2 cursor-pointer text-slate-700">
             <input

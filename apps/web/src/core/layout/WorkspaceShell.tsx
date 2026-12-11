@@ -31,6 +31,7 @@ import { publishDataSync, subscribeDataSync } from '../http/data-sync-bus';
 import { useSession } from '../session/SessionContext';
 import { SectionErrorBoundary } from '../components/common/WorkspaceFaultIsolation';
 import { ShiftCatchUpModal } from '@/components/notifications/ShiftCatchUpModal';
+import { LivePushToastBridge } from '@/components/notifications/LivePushToastBridge';
 import {
   enableWebPush,
   getWebPushStatus,
@@ -935,6 +936,8 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       )}
+
+      <LivePushToastBridge />
     </div>
   );
 }

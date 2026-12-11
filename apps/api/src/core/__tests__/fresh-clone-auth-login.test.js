@@ -295,6 +295,38 @@ test('FRESH-04: End-to-end fresh SQLite db:push -> unseeded 503 NO_USERS_PROVISI
           assert.equal(httpsRes.status, 200);
           const httpsCookie = httpsRes.headers.get('set-cookie') || '';
           assert.equal(/;\\s*secure\\b/i.test(httpsCookie), true, 'HTTPS proxy login must set Secure flag');
+
+          // AUTH-RATELIMIT-01: 15 nhân viên dùng chung 1 IP văn phòng không bị 429; thử sai liên tiếp 11 lần cùng 1 tài khoản bị chặn 429
+          const officeIp = '203.0.113.50';
+          for (let i = 1; i <= 15; i += 1) {
+            const empRes = await loginPost(new Request('http://localhost:3000/api/v1/auth/login', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-forwarded-for': officeIp,
+              },
+              body: JSON.stringify({ identifier: 'emp' + i + '@toantrung.vn', password: 'WrongPassword123' }),
+            }));
+            assert.notEqual(empRes.status, 429, 'Office IP employee #' + i + ' must not be rate-limited by shared IP');
+          }
+
+          let blockedOn11th = false;
+          for (let attempt = 1; attempt <= 11; attempt += 1) {
+            const bruteRes = await loginPost(new Request('http://localhost:3000/api/v1/auth/login', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-forwarded-for': officeIp,
+              },
+              body: JSON.stringify({ identifier: 'victim@toantrung.vn', password: 'WrongPassword123' }),
+            }));
+            if (attempt <= 10) {
+              assert.notEqual(bruteRes.status, 429, 'Attempt #' + attempt + ' should be allowed before threshold');
+            } else if (bruteRes.status === 429) {
+              blockedOn11th = true;
+            }
+          }
+          assert.equal(blockedOn11th, true, '11th consecutive attempt on same account must return 429 RATE_LIMITED');
         }
       } finally {
         await prisma.$disconnect().catch(() => {});

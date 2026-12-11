@@ -134,12 +134,18 @@ export function ShiftCatchUpModal({
     [userId, onPendingCountChange],
   );
 
-  // Tải 1 lần ngay khi đăng nhập vào workspace
+  // Tải 1 lần ngay khi đăng nhập + tự kiểm tra lại mỗi 60s để tự bật đầu ca (08:00 / 13:30)
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void loadBriefing({ autoPopup: true });
     }, 650);
-    return () => window.clearTimeout(timer);
+    const interval = window.setInterval(() => {
+      void loadBriefing({ autoPopup: true });
+    }, 60_000);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearInterval(interval);
+    };
   }, [loadBriefing]);
 
   // Mở thủ công từ nút "Nhắc việc tự động" / "Việc đầu ca"

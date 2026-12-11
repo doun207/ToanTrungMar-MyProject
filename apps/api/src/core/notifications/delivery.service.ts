@@ -13,6 +13,7 @@ const nodemailer =
 const VAPID_SETTING_KEY = 'notif_vapid_keys_v1';
 const CONFIG_SETTING_KEY = 'notif_delivery_config_v1';
 const OFFHOURS_QUEUE_KEY = 'notif_offhours_queue_v1';
+const LAST_OFFLINE_TEST_KEY = 'notif_last_offline_test_v1';
 const PUSH_SUB_PREFIX = 'notif_push_subs_user_';
 
 const VN_TZ = 'Asia/Ho_Chi_Minh';
@@ -56,6 +57,7 @@ export interface NotificationDeliveryConfig {
   afternoonEnd: string; // "17:30"
   holdOffHoursPush: boolean;
   enableWebPush: boolean;
+  adminReceiveAll: boolean;
   email: {
     enabled: boolean;
     smtpHost: string;
@@ -65,6 +67,7 @@ export interface NotificationDeliveryConfig {
     fromName: string;
     fallbackRecipient: string;
     sendInstantInWorkHours: boolean;
+    sendInstant24x7: boolean;
     sendShiftDigest: boolean;
   };
   telegram: {
@@ -86,6 +89,7 @@ export interface PublicDeliveryConfigDto {
   afternoonEnd: string;
   holdOffHoursPush: boolean;
   enableWebPush: boolean;
+  adminReceiveAll: boolean;
   isWithinBusinessHours: boolean;
   scheduleSummary: string;
   pendingOffHoursCount: number;
@@ -99,6 +103,7 @@ export interface PublicDeliveryConfigDto {
     fromName: string;
     fallbackRecipient: string;
     sendInstantInWorkHours: boolean;
+    sendInstant24x7: boolean;
     sendShiftDigest: boolean;
   };
   telegram: {
@@ -108,6 +113,32 @@ export interface PublicDeliveryConfigDto {
     defaultChatId: string;
     sendInstantInWorkHours: boolean;
     sendShiftDigest: boolean;
+  };
+  lastOfflineTest?: OfflineTestReceiptDto | null;
+}
+
+export interface OfflineTestReceiptDto {
+  executedAt: string;
+  vnTime: string;
+  delaySeconds: number;
+  notificationId: number | null;
+  push: {
+    enabled: boolean;
+    sent: number;
+    failed: number;
+    errors: string[];
+  };
+  emails: Array<{
+    to: string;
+    ok: boolean;
+    messageId?: string;
+    response?: string;
+    error?: string;
+  }>;
+  telegram?: {
+    enabled: boolean;
+    ok: boolean;
+    error?: string;
   };
 }
 
@@ -142,6 +173,7 @@ export const DEFAULT_DELIVERY_CONFIG: NotificationDeliveryConfig = {
   afternoonEnd: '17:30',
   holdOffHoursPush: true,
   enableWebPush: true,
+  adminReceiveAll: true,
   email: {
     enabled: false,
     smtpHost: 'smtp.gmail.com',
@@ -151,6 +183,7 @@ export const DEFAULT_DELIVERY_CONFIG: NotificationDeliveryConfig = {
     fromName: 'Toàn Trung CRM',
     fallbackRecipient: '',
     sendInstantInWorkHours: true,
+    sendInstant24x7: true,
     sendShiftDigest: true,
   },
   telegram: {
@@ -227,6 +260,87 @@ export function formatScheduleSummary(cfg: NotificationDeliveryConfig): string {
 export function getCurrentShiftKey(date: Date = new Date()): string {
   const { ymd, totalMinutes } = getVnTimeParts(date);
   return `${ymd}-${totalMinutes < 13 * 60 ? 'AM' : 'PM'}`;
+}
+
+const DEMO_SEED_EMAILS = new Set([
+  'admin@toantrung.vn',
+  'admin2@toantrung.vn',
+  'admin3@toantrung.vn',
+  'sales@toantrung.vn',
+  'sales2@toantrung.vn',
+  'sales.lead@toantrung.vn',
+  'marketing@toantrung.vn',
+  'mkt.lead@toantrung.vn',
+  'designer@toantrung.vn',
+  'ads@toantrung.vn',
+  'bod@toantrung.vn',
+]);
+
+export function isNonDeliverableDemoEmail(email: string | null | undefined): boolean {
+  const clean = (email || '').trim().toLowerCase();
+  if (!clean || !clean.includes('@')) return true;
+  if (
+    clean.endsWith('.local') ||
+    clean.endsWith('@example.com') ||
+    clean.endsWith('@example.org') ||
+    clean.endsWith('@test.local')
+  ) {
+    return true;
+  }
+  return DEMO_SEED_EMAILS.has(clean);
+}
+
+const EMAIL_SHAPE_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function parseEmailList(raw: string | string[] | null | undefined): string[] {
+  const parts = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'string'
+      ? raw.split(/[,;\r\n]+/)
+      : [];
+  const seen = new Set<string>();
+  const valid: string[] = [];
+  for (const part of parts) {
+    const clean = String(part || '').trim();
+    if (!clean || !EMAIL_SHAPE_RE.test(clean) || isNonDeliverableDemoEmail(clean)) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    valid.push(clean);
+  }
+  return valid;
+}
+
+export function resolveDeliverableEmailRecipients(
+  users: Array<{ email?: string | null; fullName?: string | null }>,
+  fallbackRecipient: string | null | undefined,
+): string[] {
+  const fallbackEmails = parseEmailList(fallbackRecipient);
+  const seen = new Set<string>();
+  const resolved: string[] = [];
+
+  const add = (addr: string) => {
+    const clean = addr.trim();
+    const key = clean.toLowerCase();
+    if (!clean || seen.has(key)) return;
+    seen.add(key);
+    resolved.push(clean);
+  };
+
+  for (const u of users) {
+    const userEmail = (u.email || '').trim();
+    if (userEmail && !isNonDeliverableDemoEmail(userEmail)) {
+      add(userEmail);
+    } else {
+      for (const fb of fallbackEmails) add(fb);
+    }
+  }
+
+  for (const fb of fallbackEmails) {
+    add(fb);
+  }
+
+  return resolved;
 }
 
 // ---------- VAPID Key Management (Auto-provisioned once, zero manual setup) ----------
@@ -311,6 +425,7 @@ export async function getDeliveryConfig(): Promise<NotificationDeliveryConfig> {
     return {
       ...DEFAULT_DELIVERY_CONFIG,
       ...raw,
+      adminReceiveAll: raw.adminReceiveAll !== false,
       workDays:
         Array.isArray(raw.workDays) && raw.workDays.length > 0
           ? raw.workDays.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
@@ -318,6 +433,7 @@ export async function getDeliveryConfig(): Promise<NotificationDeliveryConfig> {
       email: {
         ...DEFAULT_DELIVERY_CONFIG.email,
         ...(raw.email || {}),
+        sendInstant24x7: raw.email?.sendInstant24x7 !== false,
       },
       telegram: {
         ...DEFAULT_DELIVERY_CONFIG.telegram,
@@ -329,8 +445,45 @@ export async function getDeliveryConfig(): Promise<NotificationDeliveryConfig> {
   }
 }
 
+export async function getLastOfflineTestReceipt(): Promise<OfflineTestReceiptDto | null> {
+  try {
+    const row = await prisma.systemSetting.findUnique({ where: { key: LAST_OFFLINE_TEST_KEY } });
+    if (!row?.value) return null;
+    const parsed = JSON.parse(row.value) as Partial<OfflineTestReceiptDto>;
+    if (!parsed || typeof parsed !== 'object' || !parsed.executedAt) return null;
+    return {
+      executedAt: String(parsed.executedAt),
+      vnTime: String(parsed.vnTime || ''),
+      delaySeconds: Number(parsed.delaySeconds) || 15,
+      notificationId: typeof parsed.notificationId === 'number' ? parsed.notificationId : null,
+      push: {
+        enabled: Boolean(parsed.push?.enabled),
+        sent: Number(parsed.push?.sent) || 0,
+        failed: Number(parsed.push?.failed) || 0,
+        errors: Array.isArray(parsed.push?.errors) ? parsed.push.errors.map(String) : [],
+      },
+      emails: Array.isArray(parsed.emails) ? parsed.emails : [],
+      telegram: parsed.telegram,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function saveLastOfflineTestReceipt(receipt: OfflineTestReceiptDto): Promise<void> {
+  await prisma.systemSetting.upsert({
+    where: { key: LAST_OFFLINE_TEST_KEY },
+    create: { key: LAST_OFFLINE_TEST_KEY, value: JSON.stringify(receipt) },
+    update: { value: JSON.stringify(receipt) },
+  });
+}
+
 export async function getPublicDeliveryConfig(): Promise<PublicDeliveryConfigDto> {
-  const [cfg, queue] = await Promise.all([getDeliveryConfig(), readOffHoursQueue()]);
+  const [cfg, queue, lastOfflineTest] = await Promise.all([
+    getDeliveryConfig(),
+    readOffHoursQueue(),
+    getLastOfflineTestReceipt(),
+  ]);
   const decPass = cfg.email.smtpPassEncrypted ? decryptSecret(cfg.email.smtpPassEncrypted) : '';
   const decBot = cfg.telegram.botTokenEncrypted
     ? decryptSecret(cfg.telegram.botTokenEncrypted)
@@ -345,6 +498,7 @@ export async function getPublicDeliveryConfig(): Promise<PublicDeliveryConfigDto
     afternoonEnd: cfg.afternoonEnd,
     holdOffHoursPush: cfg.holdOffHoursPush,
     enableWebPush: cfg.enableWebPush,
+    adminReceiveAll: cfg.adminReceiveAll,
     isWithinBusinessHours: isWithinBusinessHours(new Date(), cfg),
     scheduleSummary: formatScheduleSummary(cfg),
     pendingOffHoursCount: queue.length,
@@ -358,6 +512,7 @@ export async function getPublicDeliveryConfig(): Promise<PublicDeliveryConfigDto
       fromName: cfg.email.fromName,
       fallbackRecipient: cfg.email.fallbackRecipient,
       sendInstantInWorkHours: cfg.email.sendInstantInWorkHours,
+      sendInstant24x7: cfg.email.sendInstant24x7,
       sendShiftDigest: cfg.email.sendShiftDigest,
     },
     telegram: {
@@ -368,6 +523,7 @@ export async function getPublicDeliveryConfig(): Promise<PublicDeliveryConfigDto
       sendInstantInWorkHours: cfg.telegram.sendInstantInWorkHours,
       sendShiftDigest: cfg.telegram.sendShiftDigest,
     },
+    lastOfflineTest,
   };
 }
 
@@ -382,6 +538,7 @@ export async function updateDeliveryConfig(
     afternoonEnd?: string;
     holdOffHoursPush?: boolean;
     enableWebPush?: boolean;
+    adminReceiveAll?: boolean;
     email?: {
       enabled?: boolean;
       smtpHost?: string;
@@ -392,6 +549,7 @@ export async function updateDeliveryConfig(
       fromName?: string;
       fallbackRecipient?: string;
       sendInstantInWorkHours?: boolean;
+      sendInstant24x7?: boolean;
       sendShiftDigest?: boolean;
     };
     telegram?: {
@@ -431,6 +589,7 @@ export async function updateDeliveryConfig(
     afternoonEnd: patch.afternoonEnd || current.afternoonEnd,
     holdOffHoursPush: patch.holdOffHoursPush ?? current.holdOffHoursPush,
     enableWebPush: patch.enableWebPush ?? current.enableWebPush,
+    adminReceiveAll: patch.adminReceiveAll ?? current.adminReceiveAll,
     email: {
       enabled: patch.email?.enabled ?? current.email.enabled,
       smtpHost: (patch.email?.smtpHost ?? current.email.smtpHost).trim() || 'smtp.gmail.com',
@@ -438,9 +597,14 @@ export async function updateDeliveryConfig(
       smtpUser: (patch.email?.smtpUser ?? current.email.smtpUser).trim(),
       smtpPassEncrypted: nextEmailPass,
       fromName: (patch.email?.fromName ?? current.email.fromName).trim() || 'Toàn Trung CRM',
-      fallbackRecipient: (patch.email?.fallbackRecipient ?? current.email.fallbackRecipient).trim(),
+      fallbackRecipient: parseEmailList(
+        patch.email?.fallbackRecipient ?? current.email.fallbackRecipient,
+      )
+        .join(', ')
+        .slice(0, 1000),
       sendInstantInWorkHours:
         patch.email?.sendInstantInWorkHours ?? current.email.sendInstantInWorkHours,
+      sendInstant24x7: patch.email?.sendInstant24x7 ?? current.email.sendInstant24x7,
       sendShiftDigest: patch.email?.sendShiftDigest ?? current.email.sendShiftDigest,
     },
     telegram: {
@@ -567,9 +731,9 @@ async function writeOffHoursQueue(items: OffHoursQueuedItem[]): Promise<void> {
 export async function sendWebPushToUser(
   userId: number,
   payload: { title: string; body: string; url: string; tag?: string },
-): Promise<{ sent: number; failed: number }> {
+): Promise<{ sent: number; failed: number; errors: string[] }> {
   const subs = await getUserPushSubscriptions(userId);
-  if (subs.length === 0) return { sent: 0, failed: 0 };
+  if (subs.length === 0) return { sent: 0, failed: 0, errors: [] };
 
   await getOrProvisionVapidKeys();
 
@@ -582,6 +746,7 @@ export async function sendWebPushToUser(
 
   let sent = 0;
   let failed = 0;
+  const errors: string[] = [];
   const expiredEndpoints: string[] = [];
 
   await Promise.all(
@@ -593,11 +758,12 @@ export async function sendWebPushToUser(
             keys: sub.keys,
           },
           bodyJson,
-          { TTL: 12 * 3600 },
+          { TTL: 12 * 3600, urgency: 'high' },
         );
         sent += 1;
       } catch (err: unknown) {
         failed += 1;
+        errors.push(err instanceof Error ? err.message : String(err));
         const statusCode =
           typeof err === 'object' && err !== null && 'statusCode' in err
             ? Number((err as { statusCode?: unknown }).statusCode)
@@ -618,7 +784,7 @@ export async function sendWebPushToUser(
     });
   }
 
-  return { sent, failed };
+  return { sent, failed, errors };
 }
 
 export async function sendTelegramAlert(
@@ -662,15 +828,25 @@ export async function sendEmailAlert(
   toEmail: string,
   subject: string,
   html: string,
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; recipient?: string; messageId?: string; response?: string; error?: string }> {
   const smtpUser = cfg.email.smtpUser.trim();
   const smtpPass = cfg.email.smtpPassEncrypted
-    ? decryptSecret(cfg.email.smtpPassEncrypted)
+    ? decryptSecret(cfg.email.smtpPassEncrypted).replace(/\s+/g, '')
     : '';
   const recipient = (toEmail || cfg.email.fallbackRecipient || smtpUser).trim();
   if (!smtpUser || !smtpPass || !recipient) {
-    return { ok: false, error: 'Chưa cấu hình đầy đủ tài khoản Gmail SMTP / App Password.' };
+    return {
+      ok: false,
+      recipient,
+      error: 'Chưa cấu hình đầy đủ tài khoản Gmail SMTP / App Password.',
+    };
   }
+  const plainText = html
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   try {
     const transporter = nodemailer.createTransport({
       host: cfg.email.smtpHost || 'smtp.gmail.com',
@@ -681,16 +857,26 @@ export async function sendEmailAlert(
         pass: smtpPass,
       },
     });
-    await transporter.sendMail({
-      from: `"${cfg.email.fromName || 'Toàn Trung CRM'}" <${smtpUser}>`,
+    const info = await transporter.sendMail({
+      from: {
+        name: (cfg.email.fromName || 'Toàn Trung CRM').trim(),
+        address: smtpUser,
+      },
       to: recipient,
       subject,
+      text: plainText,
       html,
     });
-    return { ok: true };
+    return {
+      ok: true,
+      recipient,
+      messageId: typeof info.messageId === 'string' ? info.messageId : undefined,
+      response: typeof info.response === 'string' ? info.response : undefined,
+    };
   } catch (err) {
     return {
       ok: false,
+      recipient,
       error: err instanceof Error ? err.message : 'Không thể gửi Email qua SMTP.',
     };
   }
@@ -716,6 +902,46 @@ function buildAbsoluteUrl(path: string): string {
 
 // ---------- High-Level Dispatcher (Respects Business Hours, Preserves Lead Realtime!) ----------
 
+function buildInstantEmailHtml(params: {
+  category: string;
+  title: string;
+  summary: string;
+  timeStr: string;
+  fullUrl: string;
+  offHoursNote?: boolean;
+}): string {
+  return `
+    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:16px;border:1px solid #e2e8f0;border-radius:12px;background:#ffffff;">
+      <div style="font-size:12px;color:#1e3a8a;font-weight:700;text-transform:uppercase;">Toàn Trung CRM · ${escapeHtml(params.category)}</div>
+      <h2 style="margin:8px 0;font-size:17px;color:#0f172a;">${escapeHtml(params.title)}</h2>
+      <p style="font-size:14px;color:#334155;line-height:1.5;">${escapeHtml(params.summary)}</p>
+      ${
+        params.offHoursNote
+          ? '<p style="font-size:12px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;">Phát sinh ngoài giờ hành chính — hệ thống đã tự động ghi nhận vào <strong>Bảng Việc Đầu Ca</strong> và sẽ nhắc lại đúng giờ vào ca.</p>'
+          : ''
+      }
+      <p style="font-size:12px;color:#64748b;">Thời điểm phát sinh (realtime): <strong>${escapeHtml(params.timeStr)}</strong></p>
+      <a href="${escapeHtml(params.fullUrl)}" style="display:inline-block;margin-top:10px;padding:10px 18px;background:#1e3a8a;color:#fff;text-decoration:none;border-radius:8px;font-weight:700;font-size:13px;">Mở xử lý ngay →</a>
+    </div>`;
+}
+
+export async function resolveRecipientsWithAdmin(
+  baseUserIds: number[],
+  existingCfg?: NotificationDeliveryConfig,
+): Promise<{ userIds: number[]; cfg: NotificationDeliveryConfig }> {
+  const cfg = existingCfg || (await getDeliveryConfig());
+  const idSet = new Set(baseUserIds.filter((id) => Number.isInteger(id) && id > 0));
+  if (cfg.adminReceiveAll !== false) {
+    const admins = await prisma.user.findMany({
+      where: { isActive: true, role: { roleCode: 'ADMIN' } },
+      select: { id: true },
+      take: 10,
+    });
+    for (const admin of admins) idSet.add(admin.id);
+  }
+  return { userIds: Array.from(idSet), cfg };
+}
+
 export async function dispatchExternalNotification(params: {
   userIds: number[];
   title: string;
@@ -726,19 +952,18 @@ export async function dispatchExternalNotification(params: {
   occurredAt?: Date;
 }): Promise<void> {
   try {
-    const uniqueUserIds = Array.from(
-      new Set(params.userIds.filter((id) => Number.isInteger(id) && id > 0)),
-    );
+    const { userIds: uniqueUserIds, cfg } = await resolveRecipientsWithAdmin(params.userIds);
     if (uniqueUserIds.length === 0) return;
 
-    const cfg = await getDeliveryConfig();
     const now = params.occurredAt || new Date();
     const inWorkHours = isWithinBusinessHours(now, cfg);
     const actionUrl = params.actionUrl || '/leads';
     const category = params.category || 'Lead';
     const eventType = params.eventType || 'lead_new';
+    const fullUrl = buildAbsoluteUrl(actionUrl);
+    const timeStr = VN_DISPLAY_TIME_FMT.format(now);
 
-    // Ngoài giờ hành chính -> KHÔNG đánh thức chuông đêm, gom vào hàng đợi để nổ thông báo đầu ca!
+    // Ngoài giờ hành chính -> giữ Web Push vào hàng đợi đầu ca, nhưng nếu bật Email 24/7 vẫn bắn thẳng vào Gmail ngay!
     // (Lưu ý: Lead & Notification DB vẫn lưu chính xác 100% thời gian realtime thực tế.)
     if (cfg.enabled && cfg.holdOffHoursPush && !inWorkHours) {
       const queue = await readOffHoursQueue();
@@ -756,13 +981,33 @@ export async function dispatchExternalNotification(params: {
         });
       }
       await writeOffHoursQueue(queue);
+
+      if (cfg.email.enabled && cfg.email.sendInstant24x7 !== false) {
+        const users = await prisma.user.findMany({
+          where: { id: { in: uniqueUserIds }, isActive: true },
+          select: { id: true, email: true, fullName: true },
+        });
+        const targetEmails = resolveDeliverableEmailRecipients(users, cfg.email.fallbackRecipient);
+        if (targetEmails.length > 0) {
+          const html = buildInstantEmailHtml({
+            category,
+            title: params.title,
+            summary: params.summary,
+            timeStr,
+            fullUrl,
+            offHoursNote: true,
+          });
+          await Promise.allSettled(
+            targetEmails.map((targetEmail) =>
+              sendEmailAlert(cfg, targetEmail, `[Toàn Trung CRM] ${params.title}`, html),
+            ),
+          );
+        }
+      }
       return;
     }
 
     // Trong giờ hành chính -> đẩy thông báo ngay qua Web Push + Telegram + Email (nếu đã bật)
-    const fullUrl = buildAbsoluteUrl(actionUrl);
-    const timeStr = VN_DISPLAY_TIME_FMT.format(now);
-
     if (cfg.enableWebPush) {
       await Promise.allSettled(
         uniqueUserIds.map((uid) =>
@@ -785,26 +1030,26 @@ export async function dispatchExternalNotification(params: {
       await sendTelegramAlert(cfg, tgText);
     }
 
-    if (cfg.email.enabled && cfg.email.sendInstantInWorkHours) {
+    if (cfg.email.enabled && (cfg.email.sendInstantInWorkHours || cfg.email.sendInstant24x7)) {
       const users = await prisma.user.findMany({
         where: { id: { in: uniqueUserIds }, isActive: true },
         select: { id: true, email: true, fullName: true },
       });
-      await Promise.allSettled(
-        users.map((u) => {
-          const targetEmail = u.email || cfg.email.fallbackRecipient;
-          if (!targetEmail) return Promise.resolve();
-          const html = `
-            <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:16px;border:1px solid #e2e8f0;border-radius:12px;">
-              <div style="font-size:12px;color:#1e3a8a;font-weight:700;text-transform:uppercase;">Toàn Trung CRM · ${escapeHtml(category)}</div>
-              <h2 style="margin:8px 0;font-size:17px;color:#0f172a;">${escapeHtml(params.title)}</h2>
-              <p style="font-size:14px;color:#334155;line-height:1.5;">${escapeHtml(params.summary)}</p>
-              <p style="font-size:12px;color:#64748b;">Thời điểm phát sinh (realtime): <strong>${timeStr}</strong></p>
-              <a href="${escapeHtml(fullUrl)}" style="display:inline-block;margin-top:10px;padding:10px 18px;background:#1e3a8a;color:#fff;text-decoration:none;border-radius:8px;font-weight:700;font-size:13px;">Mở xử lý ngay →</a>
-            </div>`;
-          return sendEmailAlert(cfg, targetEmail, `[Toàn Trung CRM] ${params.title}`, html);
-        }),
-      );
+      const targetEmails = resolveDeliverableEmailRecipients(users, cfg.email.fallbackRecipient);
+      if (targetEmails.length > 0) {
+        const html = buildInstantEmailHtml({
+          category,
+          title: params.title,
+          summary: params.summary,
+          timeStr,
+          fullUrl,
+        });
+        await Promise.allSettled(
+          targetEmails.map((targetEmail) =>
+            sendEmailAlert(cfg, targetEmail, `[Toàn Trung CRM] ${params.title}`, html),
+          ),
+        );
+      }
     }
   } catch {
     // External notification delivery must never break core CRM mutations
@@ -849,6 +1094,11 @@ export async function flushOffHoursDigestIfDue(force = false): Promise<{
   });
   const userMap = new Map(users.map((u) => [u.id, u]));
 
+  const digestByEmail = new Map<
+    string,
+    { label: string; itemsById: Map<string, OffHoursQueuedItem> }
+  >();
+
   for (const [uid, items] of byUser.entries()) {
     const u = userMap.get(uid);
     const leadCount = items.filter((i) => i.eventType !== 'broadcast').length;
@@ -868,9 +1118,36 @@ export async function flushOffHoursDigestIfDue(force = false): Promise<{
     }
 
     if (cfg.email.enabled && cfg.email.sendShiftDigest) {
-      const recipient = u?.email || cfg.email.fallbackRecipient;
-      if (recipient) {
-        const listHtml = items
+      const recipients = resolveDeliverableEmailRecipients(
+        u ? [u] : [],
+        cfg.email.fallbackRecipient,
+      );
+      for (const emailAddr of recipients) {
+        const key = emailAddr.toLowerCase();
+        const entry = digestByEmail.get(key) || {
+          label:
+            u && !isNonDeliverableDemoEmail(u.email) && u.email?.toLowerCase() === key
+              ? u.fullName
+              : 'Quản trị / Team Kinh doanh',
+          itemsById: new Map<string, OffHoursQueuedItem>(),
+        };
+        for (const it of items) {
+          const dedupKey = `${it.eventType}|${it.title}|${it.summary}`;
+          if (!entry.itemsById.has(dedupKey)) {
+            entry.itemsById.set(dedupKey, it);
+          }
+        }
+        digestByEmail.set(key, entry);
+      }
+    }
+  }
+
+  if (cfg.email.enabled && cfg.email.sendShiftDigest && digestByEmail.size > 0) {
+    await Promise.allSettled(
+      Array.from(digestByEmail.entries()).map(([recipient, entry]) => {
+        const itemsList = Array.from(entry.itemsById.values());
+        const title = `☀️ Đầu ca làm việc: Có ${itemsList.length} thông báo phát sinh ngoài giờ`;
+        const listHtml = itemsList
           .slice(0, 20)
           .map((it) => {
             const t = VN_DISPLAY_TIME_FMT.format(new Date(it.createdAt));
@@ -879,14 +1156,14 @@ export async function flushOffHoursDigestIfDue(force = false): Promise<{
           .join('');
         const html = `
           <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:18px;border:1px solid #e2e8f0;border-radius:12px;">
-            <h2 style="margin:0 0 8px;color:#0f275c;font-size:18px;">☀️ Chào đầu ca ${escapeHtml(u?.fullName || '')}!</h2>
-            <p style="font-size:14px;color:#334155;">Trong thời gian ngoài giờ hành chính có <strong>${items.length}</strong> thông báo/Lead phát sinh đang chờ xử lý:</p>
+            <h2 style="margin:0 0 8px;color:#0f275c;font-size:18px;">☀️ Chào đầu ca ${escapeHtml(entry.label)}!</h2>
+            <p style="font-size:14px;color:#334155;">Trong thời gian ngoài giờ hành chính có <strong>${itemsList.length}</strong> thông báo/Lead phát sinh đang chờ xử lý:</p>
             <ul style="padding-left:18px;color:#0f172a;">${listHtml}</ul>
             <a href="${escapeHtml(buildAbsoluteUrl('/sales?briefing=1'))}" style="display:inline-block;margin-top:12px;padding:10px 18px;background:#1e3a8a;color:#fff;text-decoration:none;border-radius:8px;font-weight:700;font-size:13px;">Mở Bảng Việc Đầu Ca →</a>
           </div>`;
-        await sendEmailAlert(cfg, recipient, `[Toàn Trung CRM] ${title}`, html).catch(() => null);
-      }
-    }
+        return sendEmailAlert(cfg, recipient, `[Toàn Trung CRM] ${title}`, html);
+      }),
+    );
   }
 
   if (cfg.telegram.enabled && cfg.telegram.sendShiftDigest) {
@@ -978,7 +1255,8 @@ export async function getShiftBriefingForUser(
     void flushOffHoursDigestIfDue(false).catch(() => null);
   }
 
-  const canSeeAllLeads = ['ADMIN', 'BOD', 'SALES_LEAD'].includes(roleCode);
+  const isAdminMonitor = roleCode === 'ADMIN' && cfg.adminReceiveAll !== false;
+  const canSeeAllLeads = isAdminMonitor || ['ADMIN', 'BOD', 'SALES_LEAD'].includes(roleCode);
   const canSeeOwnLeads = ['SALES', 'SALES_LEAD', 'ADMIN', 'BOD', 'MKT_LEAD'].includes(roleCode);
 
   type BriefingRawLead = {
@@ -1054,21 +1332,32 @@ export async function getShiftBriefingForUser(
       : Promise.resolve([] as BriefingRawLead[]),
     canSeeOwnLeads
       ? (prisma.lead.findMany({
-          where: {
-            isSpam: false,
-            pipelineStatus: { notIn: ['won', 'lost'] },
-            assignedSalesId: userId,
-            receivedAt: { not: null },
-            OR: [{ receivedByUserId: null }, { receivedByUserId: { not: userId } }],
-            activities: {
-              some: {
-                actionType: 'reassign_sales',
-                toSalesId: userId,
+          where: isAdminMonitor
+            ? {
+                isSpam: false,
+                pipelineStatus: { notIn: ['won', 'lost'] },
+                assignedSalesId: { not: null },
+                activities: {
+                  some: {
+                    actionType: 'reassign_sales',
+                  },
+                },
+              }
+            : {
+                isSpam: false,
+                pipelineStatus: { notIn: ['won', 'lost'] },
+                assignedSalesId: userId,
+                receivedAt: { not: null },
+                OR: [{ receivedByUserId: null }, { receivedByUserId: { not: userId } }],
+                activities: {
+                  some: {
+                    actionType: 'reassign_sales',
+                    toSalesId: userId,
+                  },
+                },
               },
-            },
-          },
           orderBy: { updatedAt: 'desc' },
-          take: 20,
+          take: isAdminMonitor ? 30 : 20,
           select: {
             id: true,
             leadCode: true,
@@ -1137,9 +1426,18 @@ export async function getShiftBriefingForUser(
       : Promise.resolve(0),
   ]);
 
+  const filteredPendingReassign = isAdminMonitor
+    ? rawPendingReassign.filter(
+        (l) =>
+          l.receivedAt === null ||
+          l.receivedByUserId === null ||
+          l.receivedByUserId !== l.assignedSalesId,
+      )
+    : rawPendingReassign;
+
   const seenLeadIds = new Set<number>();
   const combinedCandidateLeads: BriefingRawLead[] = [];
-  for (const l of [...rawPendingReassign, ...rawUnreceived]) {
+  for (const l of [...filteredPendingReassign, ...rawUnreceived]) {
     if (seenLeadIds.has(l.id)) continue;
     seenLeadIds.add(l.id);
     combinedCandidateLeads.push(l);
@@ -1151,7 +1449,12 @@ export async function getShiftBriefingForUser(
   for (const l of combinedCandidateLeads) {
     const latestTransfer = l.activities[0];
     const isHandover = Boolean(
-      latestTransfer && (latestTransfer.toSalesId === userId || l.assignedSalesId === userId),
+      latestTransfer &&
+        (isAdminMonitor
+          ? l.receivedAt === null ||
+            l.receivedByUserId === null ||
+            l.receivedByUserId !== l.assignedSalesId
+          : latestTransfer.toSalesId === userId || l.assignedSalesId === userId),
     );
     const refTimestamp = isHandover && latestTransfer?.createdAt ? latestTransfer.createdAt : l.createdAt;
     const rawNote = latestTransfer?.transferReason || latestTransfer?.note || null;
