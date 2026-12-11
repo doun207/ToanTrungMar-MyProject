@@ -150,7 +150,7 @@ export function WebsiteDashboardHeader({
                   aria-label="Chọn website nguồn"
                   value={scope.websiteId}
                   onChange={(e) => onChangeScope({ websiteId: e.target.value })}
-                  className="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none pr-1 cursor-pointer max-w-[230px]"
+                  className="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none pr-1 cursor-pointer max-w-[170px] sm:max-w-[230px]"
                 >
                   <option value="all">Tất cả website</option>
                   {availableWebsites.map((site) => {
@@ -193,7 +193,7 @@ export function WebsiteDashboardHeader({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0 print:hidden">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0 print:hidden">
             {timeSelectorEl}
             {actions}
           </div>

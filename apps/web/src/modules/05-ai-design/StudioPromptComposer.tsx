@@ -41,6 +41,8 @@ export interface StudioPromptComposerProps {
   statelessBranchingEnabled: boolean;
   onToggleStatelessBranching: () => void;
   hasPendingPreview: boolean;
+  aiIntelligenceMode?: 'smart' | 'fast';
+  onToggleAiIntelligenceMode?: () => void;
 }
 
 export const StudioPromptComposer = React.memo(function StudioPromptComposer({
@@ -70,6 +72,8 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
   statelessBranchingEnabled,
   onToggleStatelessBranching,
   hasPendingPreview,
+  aiIntelligenceMode = 'smart',
+  onToggleAiIntelligenceMode,
 }: StudioPromptComposerProps) {
   const [showPromptMenu, setShowPromptMenu] = useState(false);
 
@@ -135,6 +139,26 @@ export const StudioPromptComposer = React.memo(function StudioPromptComposer({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          {onToggleAiIntelligenceMode && (
+            <button
+              type="button"
+              data-testid="toggle-ai-intelligence-btn"
+              onClick={onToggleAiIntelligenceMode}
+              title={
+                aiIntelligenceMode === 'smart'
+                  ? 'Đang bật AI Thông minh (ưu tiên Sonnet / Pro / GPT-4o + kèm phân tích ảnh Vision). Bấm để chuyển sang AI Tiết kiệm.'
+                  : 'Đang bật AI Tiết kiệm (ưu tiên Flash / Mini nhanh và tối ưu chi phí). Bấm để bật AI Thông minh.'
+              }
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10.5px] font-bold transition ${
+                aiIntelligenceMode === 'smart'
+                  ? 'border-purple-200 bg-purple-50 text-[#6D28D9] hover:bg-purple-100'
+                  : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+              }`}
+            >
+              <Sparkles className="h-3 w-3" />
+              <span>{aiIntelligenceMode === 'smart' ? 'AI Thông minh' : 'AI Tiết kiệm'}</span>
+            </button>
+          )}
           <button
             type="button"
             data-testid="toggle-prompt-approval-btn"

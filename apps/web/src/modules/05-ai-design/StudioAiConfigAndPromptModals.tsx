@@ -22,6 +22,8 @@ export function StudioAiConfigAndPromptModals({
   consultantModelId,
   setConsultantModelId,
   setConsultantModelName,
+  setConsultantProviderId,
+  selectedModelId,
   setSelectedModelId,
   setSelectedProviderId,
   setConfigModalProviderId,
@@ -62,6 +64,8 @@ export function StudioAiConfigAndPromptModals({
   consultantModelId: string;
   setConsultantModelId: (v: string) => void;
   setConsultantModelName: (v: string) => void;
+  setConsultantProviderId?: (v: AiProviderId) => void;
+  selectedModelId?: string;
   setSelectedModelId: (v: string) => void;
   setSelectedProviderId: (v: AiProviderId) => void;
   setConfigModalProviderId: (v: AiProviderId) => void;
@@ -175,19 +179,17 @@ export function StudioAiConfigAndPromptModals({
                     {autoDiscoveredModels
                       .filter((m) => m.category === 'image')
                       .map((m) => {
-                        const isSelected = consultantModelId === m.id;
+                        const isSelected = selectedModelId === m.id;
                         return (
                           <button
                             key={m.id}
                             type="button"
                             onClick={() => {
-                              setConsultantModelId(m.id);
-                              setConsultantModelName(m.name);
                               setSelectedModelId(m.id);
                               setSelectedProviderId(m.providerId);
                               setConfigModalProviderId(m.providerId);
                               setConfigCustomModelInput(m.id);
-                              setSuccessToast(`Đã chọn Model: ${m.name} (${m.providerLabel})`);
+                              setSuccessToast(`Đã chọn Model vẽ ảnh: ${m.name} (${m.providerLabel})`);
                               setShowAiConfigModal(false);
                             }}
                             className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition ${
@@ -234,11 +236,8 @@ export function StudioAiConfigAndPromptModals({
                             onClick={() => {
                               setConsultantModelId(m.id);
                               setConsultantModelName(m.name);
-                              setSelectedModelId(m.id);
-                              setSelectedProviderId(m.providerId);
-                              setConfigModalProviderId(m.providerId);
-                              setConfigCustomModelInput(m.id);
-                              setSuccessToast(`Đã chọn Model: ${m.name} (${m.providerLabel})`);
+                              setConsultantProviderId?.(m.providerId);
+                              setSuccessToast(`Đã chọn Model Chat & Phân tích: ${m.name} (${m.providerLabel})`);
                               setShowAiConfigModal(false);
                             }}
                             className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition ${

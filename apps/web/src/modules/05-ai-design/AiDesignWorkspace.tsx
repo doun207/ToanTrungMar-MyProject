@@ -80,6 +80,8 @@ export function AiDesignWorkspace() {
     setSelectedProviderId,
     selectedModelId,
     setSelectedModelId,
+    aiIntelligenceMode,
+    toggleAiIntelligenceMode,
     showAiConfigModal,
     setShowAiConfigModal,
     aiModalTab,
@@ -608,6 +610,7 @@ export function AiDesignWorkspace() {
               prompt: promptInputForPreview,
               taskCode: activeTaskCode,
               quality: isIterativePromptRefinement ? previewQuality : chatQuality,
+              intelligenceMode: aiIntelligenceMode,
               sourceVersionId: parentVersionIdForEdit,
               parentVersionId: parentVersionIdForEdit,
               selectedPhotoId: selectedPhoto?.id ?? null,
@@ -703,6 +706,7 @@ export function AiDesignWorkspace() {
         prompt: finalPrompt,
         taskCode: activeTaskCode,
         chatMode: effectiveMode,
+        intelligenceMode: aiIntelligenceMode,
         quality: opts?.overrideQuality || chatQuality,
         providerId: effectiveMode === 'consultant_free' ? consultantProviderId : selectedProviderId,
         modelId: effectiveMode === 'consultant_free' ? consultantModelId : selectedModelId,
@@ -1225,6 +1229,8 @@ export function AiDesignWorkspace() {
               }}
               promptApprovalEnabled={promptApprovalEnabled}
               onTogglePromptApprovalMode={togglePromptApprovalMode}
+              aiIntelligenceMode={aiIntelligenceMode}
+              onToggleAiIntelligenceMode={toggleAiIntelligenceMode}
             />
           }
         />
@@ -1301,6 +1307,8 @@ export function AiDesignWorkspace() {
           consultantModelId={consultantModelId}
           setConsultantModelId={setConsultantModelId}
           setConsultantModelName={setConsultantModelName}
+          setConsultantProviderId={setConsultantProviderId}
+          selectedModelId={selectedModelId}
           setSelectedModelId={setSelectedModelId}
           setSelectedProviderId={setSelectedProviderId}
           setConfigModalProviderId={setConfigModalProviderId}

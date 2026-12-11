@@ -85,7 +85,7 @@ export async function POST(req: Request) {
     testResult = await sendWebPushToUser(auth.user.id, {
       title: 'Toàn Trung CRM · Đã bật thông báo ngoài web',
       body: 'Ngay cả khi đóng tab, trong giờ hành chính bạn vẫn sẽ nhận thông báo Lead & bàn giao tức thì.',
-      url: '/leads?briefing=1',
+      url: '/sales?briefing=1',
       tag: 'toantrung-welcome-push',
     }).catch(() => ({ sent: 0, failed: 1 }));
   }

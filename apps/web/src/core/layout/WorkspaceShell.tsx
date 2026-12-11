@@ -56,6 +56,10 @@ const GlobalCommandPalette = dynamic(
   () => import('../components/common/GlobalCommandPalette'),
   { ssr: false },
 );
+const AutoOverflowTooltip = dynamic(
+  () => import('@/components/common/AutoOverflowTooltip').then((m) => m.AutoOverflowTooltip),
+  { ssr: false },
+);
 
 export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || '/dashboard';
@@ -830,8 +834,8 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         tabIndex={-1}
         className={
           isFullBleed
-            ? 'flex-1 min-h-0 w-full overflow-y-auto flex flex-col p-0 pb-16 md:pb-0 bg-[#F8FAFC] focus:outline-none'
-            : 'flex-1 w-full px-2.5 sm:px-3.5 py-2.5 pb-14 md:pb-4 bg-[#F8FAFC] focus:outline-none'
+            ? 'flex-1 min-h-0 min-w-0 w-full overflow-x-clip overflow-y-auto flex flex-col p-0 pb-20 md:pb-0 bg-[#F8FAFC] focus:outline-none'
+            : 'flex-1 min-w-0 w-full overflow-x-clip px-2.5 sm:px-3.5 py-2.5 pb-20 md:pb-4 bg-[#F8FAFC] focus:outline-none'
         }
       >
         <SectionErrorBoundary key={pathname} sectionTitle={currentBreadcrumb}>
@@ -854,6 +858,8 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
           user={user}
         />
       )}
+
+      <AutoOverflowTooltip />
 
       {/* Thanh điều hướng di động (< 768px) */}
       <WorkspaceMobileBottomNav

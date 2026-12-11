@@ -212,21 +212,26 @@ export function useStudioDataLoader(params: UseStudioDataLoaderParams) {
         productOptions: ProductOpt[];
         providerStatus: ProviderStatusInfo;
       };
+      const urlProjectId =
+        typeof window !== 'undefined'
+          ? Number(new URLSearchParams(window.location.search).get('projectId'))
+          : NaN;
+      const hasValidUrlProjectId = Number.isInteger(urlProjectId) && urlProjectId > 0;
       const cachedDesign = !silent ? peekApiCache<DesignListPayload>('/api/v1/design') : null;
+      const cachedHasUrlProject =
+        !hasValidUrlProjectId ||
+        Boolean(cachedDesign?.requests?.some((r) => r.id === urlProjectId));
       if (cachedDesign) {
         const cachedList: DesignRequestItemDto[] = cachedDesign.requests || [];
         setRequests(cachedList);
         setLeadOptions(cachedDesign.leadOptions || []);
         setProductOptions(cachedDesign.productOptions || []);
         hydrateFromProviderStatus(cachedDesign.providerStatus, silent);
-        if (cachedList.length > 0) {
-          let targetId = preferredProjectId ?? selectedId;
+        if (cachedList.length > 0 && cachedHasUrlProject) {
+          let targetId = preferredProjectId ?? (hasValidUrlProjectId ? urlProjectId : selectedId);
           if (!targetId && typeof window !== 'undefined') {
-            const urlParams = new URLSearchParams(window.location.search);
-            const fromUrl = Number(urlParams.get('projectId'));
             const fromStorage = Number(window.localStorage.getItem(STORAGE_SELECTED_PROJECT_KEY));
-            if (Number.isInteger(fromUrl) && fromUrl > 0) targetId = fromUrl;
-            else if (Number.isInteger(fromStorage) && fromStorage > 0) targetId = fromStorage;
+            if (Number.isInteger(fromStorage) && fromStorage > 0) targetId = fromStorage;
           }
           const currentReq = (targetId ? cachedList.find((r) => r.id === targetId) : null) || cachedList[0];
           syncProjectSelection(currentReq);
@@ -238,7 +243,7 @@ export function useStudioDataLoader(params: UseStudioDataLoaderParams) {
       setError(null);
       try {
         const data = await apiRequest<DesignListPayload>('/api/v1/design', {
-          skipCache: Boolean(silent),
+          skipCache: Boolean(silent) || !cachedHasUrlProject,
           signal: controller.signal,
         });
         if (reqSeq !== reqSeqRef.current || controller.signal.aborted) return;
@@ -250,13 +255,10 @@ export function useStudioDataLoader(params: UseStudioDataLoaderParams) {
         hydrateFromProviderStatus(data.providerStatus, silent);
 
         if (list.length > 0) {
-          let targetId = preferredProjectId ?? selectedId;
+          let targetId = preferredProjectId ?? (hasValidUrlProjectId ? urlProjectId : selectedId);
           if (!targetId && typeof window !== 'undefined') {
-            const urlParams = new URLSearchParams(window.location.search);
-            const fromUrl = Number(urlParams.get('projectId'));
             const fromStorage = Number(window.localStorage.getItem(STORAGE_SELECTED_PROJECT_KEY));
-            if (Number.isInteger(fromUrl) && fromUrl > 0) targetId = fromUrl;
-            else if (Number.isInteger(fromStorage) && fromStorage > 0) targetId = fromStorage;
+            if (Number.isInteger(fromStorage) && fromStorage > 0) targetId = fromStorage;
           }
           const currentReq = (targetId ? list.find((r) => r.id === targetId) : null) || list[0];
           if (!silent || currentReq.id !== selectedId) {

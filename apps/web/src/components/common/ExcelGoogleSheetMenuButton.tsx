@@ -1,13 +1,15 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   Download,
   ExternalLink,
   FileSpreadsheet,
   FileText,
   FolderUp,
+  KeyRound,
   Loader2,
   MoreHorizontal,
   Printer,
@@ -16,8 +18,11 @@ import {
 import { useSession } from '@/core/session/SessionContext';
 import { redirectWindowToSheetsWithTsv } from '@/core/export/client-export-helpers';
 
+const PENDING_GSHEET_KEY = 'tt_pending_gsheet_export_v1';
+let lastAutoResumedKey: string | null = null;
+
 export interface GoogleSheetDirectExportConfig {
-  source: 'reports' | 'leads' | 'tracking';
+  source: 'reports' | 'leads' | 'tracking' | 'sales';
   params?: Record<string, string>;
 }
 
@@ -48,6 +53,14 @@ export interface ExcelGoogleSheetMenuButtonProps {
   align?: 'left' | 'right';
   includePdfPrint?: boolean;
   items: ExcelGoogleSheetMenuItem[];
+}
+
+interface GoogleAuthPromptState {
+  config: GoogleSheetDirectExportConfig;
+  hint: string;
+  apiNotEnabled?: boolean;
+  apiErrorDetail?: string;
+  tsvContent: string;
 }
 
 const KIND_STYLE: Record<
@@ -157,66 +170,96 @@ export function ExcelGoogleSheetMenuButton({
   items,
 }: ExcelGoogleSheetMenuButtonProps) {
   const { user } = useSession();
+  const userCsrf = user?.csrfToken;
+  const userRoleCode = user?.roleCode;
+  const canGrantGoogleAuth = userRoleCode === 'ADMIN' || userRoleCode === 'MKT_LEAD';
+
   const [open, setOpen] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadErr, setDownloadErr] = useState<string | null>(null);
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
+  const [createdSheetUrl, setCreatedSheetUrl] = useState<string | null>(null);
+  const [authPrompt, setAuthPrompt] = useState<GoogleAuthPromptState | null>(null);
+  const [isAuthorizingGoogle, setIsAuthorizingGoogle] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
-  const handleOpenGoogleSheetsDirect = async (item: ExcelGoogleSheetMenuItem) => {
-    if (!item.googleSheetExport || downloadingId || item.disabled) return;
-    setDownloadingId(item.id);
-    setDownloadErr(null);
-    setActionSuccessMsg(null);
-    setOpen(false);
+  const executeGoogleSheetsExport = useCallback(
+    async (
+      itemId: string,
+      config: GoogleSheetDirectExportConfig,
+      sheetWin: Window | null,
+    ) => {
+      setDownloadingId(itemId);
+      setDownloadErr(null);
+      setActionSuccessMsg(null);
+      setCreatedSheetUrl(null);
 
-    const sheetWin = typeof window !== 'undefined' ? window.open('', '_blank') : null;
-    if (sheetWin && !sheetWin.closed) {
       try {
-        sheetWin.document.write(
-          "<!doctype html><title>Đang mở Google Sheets...</title><body style='font-family:Segoe UI,sans-serif;display:grid;place-items:center;height:90vh;color:#0B1D48;background:#F8FAFC'><div style='text-align:center'><h3>Đang tạo bảng tính trên Google Sheets...</h3><p style='color:#64748b;font-size:13px'>Hệ thống đang đồng bộ dữ liệu, vui lòng đợi trong giây lát.</p></div></body>",
-        );
-      } catch {
-        // ignore cross-window write errors
-      }
-    }
+        const res = await fetch('/api/v1/export/google-sheets', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(userCsrf ? { 'x-csrf-token': userCsrf } : {}),
+          },
+          body: JSON.stringify(config),
+        });
 
-    try {
-      const res = await fetch('/api/v1/export/google-sheets', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(user?.csrfToken ? { 'x-csrf-token': user.csrfToken } : {}),
-        },
-        body: JSON.stringify(item.googleSheetExport),
-      });
-
-      const json = (await res.json()) as {
-        ok?: boolean;
-        data?: {
-          mode: 'google_drive_direct' | 'sheets_new_clipboard';
-          spreadsheetUrl?: string;
-          tsvContent?: string;
-          hint?: string;
+        const json = (await res.json()) as {
+          ok?: boolean;
+          data?: {
+            mode: 'google_drive_direct' | 'needs_google_auth' | 'sheets_new_clipboard';
+            apiNotEnabled?: boolean;
+            apiErrorDetail?: string;
+            spreadsheetUrl?: string;
+            tsvContent?: string;
+            hint?: string;
+          };
+          error?: { message?: string };
         };
-        error?: { message?: string };
-      };
 
-      if (!res.ok || !json.ok || !json.data) {
-        throw new Error(json?.error?.message || `Không thể xuất lên Google Sheets (${res.status}).`);
-      }
-
-      if (json.data.mode === 'google_drive_direct' && json.data.spreadsheetUrl) {
-        if (sheetWin && !sheetWin.closed) {
-          sheetWin.location.replace(json.data.spreadsheetUrl);
-        } else {
-          window.open(json.data.spreadsheetUrl, '_blank', 'noopener,noreferrer');
+        if (!res.ok || !json.ok || !json.data) {
+          throw new Error(
+            json?.error?.message || `Không thể xuất lên Google Sheets (${res.status}).`,
+          );
         }
-        setActionSuccessMsg(
-          json.data.hint || 'Đã mở bảng tính Google Sheets trực tiếp trên Drive.',
-        );
-      } else {
+
+        if (json.data.mode === 'google_drive_direct' && json.data.spreadsheetUrl) {
+          const url = json.data.spreadsheetUrl;
+          if (sheetWin && !sheetWin.closed) {
+            sheetWin.location.replace(url);
+          } else if (typeof window !== 'undefined') {
+            window.open(url, '_blank', 'noopener,noreferrer');
+          }
+          setCreatedSheetUrl(url);
+          setActionSuccessMsg(
+            json.data.hint || 'Đã tạo trực tiếp Google Sheet đầy đủ bảng & số liệu.',
+          );
+          window.setTimeout(() => {
+            setActionSuccessMsg(null);
+            setCreatedSheetUrl(null);
+          }, 9000);
+          return;
+        }
+
+        if (json.data.mode === 'needs_google_auth') {
+          try {
+            if (sheetWin && !sheetWin.closed) sheetWin.close();
+          } catch {
+            // ignore close failure
+          }
+          setAuthPrompt({
+            config,
+            hint:
+              json.data.hint ||
+              'Cần cấp quyền Google Drive & Sheets 1 lần để nạp bảng & số liệu trực tiếp.',
+            apiNotEnabled: json.data.apiNotEnabled,
+            apiErrorDetail: json.data.apiErrorDetail,
+            tsvContent: json.data.tsvContent || '',
+          });
+          return;
+        }
+
         if (json.data.tsvContent && typeof navigator !== 'undefined' && navigator.clipboard) {
           try {
             await navigator.clipboard.writeText(json.data.tsvContent);
@@ -229,19 +272,127 @@ export function ExcelGoogleSheetMenuButton({
           json.data.hint ||
             'Đã mở Google Sheets mới & chép sẵn dữ liệu — bấm Ctrl + V để dán ngay!',
         );
+        window.setTimeout(() => setActionSuccessMsg(null), 6500);
+      } catch (err) {
+        try {
+          if (sheetWin && !sheetWin.closed) sheetWin.close();
+        } catch {
+          // ignore close failure
+        }
+        setDownloadErr(err instanceof Error ? err.message : 'Không thể mở Google Sheets lúc này.');
+        window.setTimeout(() => setDownloadErr(null), 6500);
+      } finally {
+        setDownloadingId(null);
       }
-      window.setTimeout(() => setActionSuccessMsg(null), 5500);
-    } catch (err) {
+    },
+    [userCsrf],
+  );
+
+  const handleOpenGoogleSheetsDirect = async (item: ExcelGoogleSheetMenuItem) => {
+    if (!item.googleSheetExport || downloadingId || item.disabled) return;
+    setOpen(false);
+
+    const sheetWin = typeof window !== 'undefined' ? window.open('', '_blank') : null;
+    if (sheetWin && !sheetWin.closed) {
       try {
-        if (sheetWin && !sheetWin.closed) sheetWin.close();
+        sheetWin.document.write(
+          "<!doctype html><title>Đang mở Google Sheets...</title><body style='font-family:Segoe UI,sans-serif;display:grid;place-items:center;height:90vh;color:#0B1D48;background:#F8FAFC'><div style='text-align:center'><h3>Đang tạo bảng tính trên Google Sheets...</h3><p style='color:#64748b;font-size:13px'>Hệ thống đang nạp bảng biểu & số liệu, vui lòng đợi trong giây lát.</p></div></body>",
+        );
       } catch {
-        // ignore close failure
+        // ignore cross-window write errors
       }
-      setDownloadErr(err instanceof Error ? err.message : 'Không thể mở Google Sheets lúc này.');
-      window.setTimeout(() => setDownloadErr(null), 5500);
-    } finally {
-      setDownloadingId(null);
     }
+
+    await executeGoogleSheetsExport(item.id, item.googleSheetExport, sheetWin);
+  };
+
+  // Auto-resume Google Sheets export immediately after OAuth callback (?google_auth=success)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !userCsrf) return;
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('google_auth') !== 'success') return;
+
+    let raw: string | null = null;
+    try {
+      raw = window.sessionStorage.getItem(PENDING_GSHEET_KEY);
+    } catch {
+      return;
+    }
+    if (!raw || lastAutoResumedKey === raw) return;
+
+    try {
+      const parsed = JSON.parse(raw) as {
+        config?: GoogleSheetDirectExportConfig;
+        itemId?: string;
+        ts?: number;
+      };
+      if (!parsed?.config?.source || !parsed.ts || Date.now() - parsed.ts > 10 * 60 * 1000) {
+        window.sessionStorage.removeItem(PENDING_GSHEET_KEY);
+        return;
+      }
+      const matchingItem = items.find(
+        (i) => i.googleSheetExport?.source === parsed.config?.source,
+      );
+      if (!matchingItem) return;
+
+      lastAutoResumedKey = raw;
+      window.sessionStorage.removeItem(PENDING_GSHEET_KEY);
+
+      urlParams.delete('google_auth');
+      urlParams.delete('email');
+      urlParams.delete('name');
+      const nextQs = urlParams.toString();
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${nextQs ? `?${nextQs}` : ''}`,
+      );
+
+      void executeGoogleSheetsExport(matchingItem.id, parsed.config, null);
+    } catch {
+      try {
+        window.sessionStorage.removeItem(PENDING_GSHEET_KEY);
+      } catch {
+        // ignore storage cleanup error
+      }
+    }
+  }, [items, userCsrf, executeGoogleSheetsExport]);
+
+  const handleGrantGoogleAuth = () => {
+    if (!authPrompt || isAuthorizingGoogle || typeof window === 'undefined') return;
+    setIsAuthorizingGoogle(true);
+    try {
+      window.sessionStorage.setItem(
+        PENDING_GSHEET_KEY,
+        JSON.stringify({
+          config: authPrompt.config,
+          ts: Date.now(),
+        }),
+      );
+    } catch {
+      // non-fatal if sessionStorage unavailable
+    }
+    const returnPath = window.location.pathname || '/sales';
+    window.location.assign(
+      `/api/v1/auth/google/authorize?returnPath=${encodeURIComponent(returnPath)}&redirect=true`,
+    );
+  };
+
+  const handleFallbackClipboardSheets = async () => {
+    if (!authPrompt) return;
+    const tsv = authPrompt.tsvContent;
+    setAuthPrompt(null);
+    if (tsv && typeof navigator !== 'undefined' && navigator.clipboard) {
+      try {
+        await navigator.clipboard.writeText(tsv);
+      } catch {
+        // handled inside redirectWindowToSheetsWithTsv
+      }
+    }
+    const win = typeof window !== 'undefined' ? window.open('', '_blank') : null;
+    redirectWindowToSheetsWithTsv(win, tsv);
+    setActionSuccessMsg('Đã mở Google Sheets mới & chép sẵn dữ liệu — bấm Ctrl + V để dán ngay.');
+    window.setTimeout(() => setActionSuccessMsg(null), 6000);
   };
 
   const handleDownloadHref = async (item: ExcelGoogleSheetMenuItem) => {
@@ -249,6 +400,7 @@ export function ExcelGoogleSheetMenuButton({
     setDownloadingId(item.id);
     setDownloadErr(null);
     setActionSuccessMsg(null);
+    setCreatedSheetUrl(null);
     try {
       const res = await fetch(item.href, {
         method: 'GET',
@@ -309,14 +461,20 @@ export function ExcelGoogleSheetMenuButton({
   };
 
   useEffect(() => {
-    if (!open) return;
+    if (!open && !authPrompt) return;
     const onMouseDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+      if (open && rootRef.current && !rootRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        if (authPrompt && !isAuthorizingGoogle) {
+          setAuthPrompt(null);
+        } else if (open) {
+          setOpen(false);
+        }
+      }
     };
     window.addEventListener('mousedown', onMouseDown);
     window.addEventListener('keydown', onKeyDown);
@@ -324,7 +482,7 @@ export function ExcelGoogleSheetMenuButton({
       window.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [open]);
+  }, [open, authPrompt, isAuthorizingGoogle]);
 
   if (items.length === 0) return null;
 
@@ -388,7 +546,7 @@ export function ExcelGoogleSheetMenuButton({
           role="menu"
           className={`absolute ${
             align === 'left' ? 'left-0' : 'left-0 lg:left-auto lg:right-0'
-          } top-full mt-2 w-[336px] sm:w-[376px] rounded-2xl border border-slate-200/90 bg-white shadow-xl shadow-slate-900/10 overflow-hidden z-50 text-xs`}
+          } top-full mt-2 w-[min(340px,calc(100vw-24px))] sm:w-[376px] max-w-[calc(100vw-24px)] rounded-2xl border border-slate-200/90 bg-white shadow-xl shadow-slate-900/10 overflow-hidden z-50 text-xs`}
         >
           <div className="bg-slate-50/90 border-b border-slate-100 px-3.5 py-2.5 text-[11px] font-bold uppercase tracking-wide text-slate-500 flex items-center justify-between gap-2">
             <span>{headerTitle}</span>
@@ -530,6 +688,119 @@ export function ExcelGoogleSheetMenuButton({
         </div>
       )}
 
+      {/* MODAL CẤP QUYỀN GOOGLE SHEETS 1 LẦN KHI THIẾU DRIVE/SHEETS SCOPE */}
+      {authPrompt && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cấp quyền xuất Google Sheets trực tiếp"
+          data-testid="gsheet-auth-modal"
+          className="fixed inset-0 z-[70] bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-3"
+          onClick={() => !isAuthorizingGoogle && setAuthPrompt(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span
+                  className={`w-8 h-8 rounded-xl grid place-items-center shrink-0 ${
+                    authPrompt.apiNotEnabled
+                      ? 'bg-amber-50 text-amber-700'
+                      : 'bg-emerald-50 text-emerald-700'
+                  }`}
+                >
+                  {authPrompt.apiNotEnabled ? (
+                    <AlertTriangle className="w-4 h-4" />
+                  ) : (
+                    <KeyRound className="w-4 h-4" />
+                  )}
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-slate-900 truncate">
+                    {authPrompt.apiNotEnabled
+                      ? 'Cần bật Google Drive / Sheets API'
+                      : 'Cấp quyền tạo Google Sheets tự động (1 lần)'}
+                  </h3>
+                  <p className="text-[11px] text-slate-500 truncate">
+                    Nạp thẳng bảng biểu &amp; số liệu vào Google Sheet không cần nhập tay
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isAuthorizingGoogle}
+                onClick={() => setAuthPrompt(null)}
+                aria-label="Đóng hộp thoại cấp quyền Google Sheets"
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 space-y-3 text-xs text-slate-700">
+              <p className="leading-relaxed">{authPrompt.hint}</p>
+
+              {authPrompt.apiErrorDetail && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-900 break-words">
+                  <strong>Chi tiết kỹ thuật:</strong> {authPrompt.apiErrorDetail}
+                </div>
+              )}
+
+              {!authPrompt.apiNotEnabled && !canGrantGoogleAuth && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+                  Vui lòng nhờ tài khoản <strong>Quản trị viên (ADMIN)</strong> hoặc{' '}
+                  <strong>Trưởng phòng Marketing (MKT_LEAD)</strong> bấm cấp quyền Google Drive &amp;
+                  Sheets 1 lần trong hệ thống để cả công ty dùng ngay.
+                </div>
+              )}
+
+              <div className="flex flex-col gap-2 pt-1">
+                {!authPrompt.apiNotEnabled && canGrantGoogleAuth && (
+                  <button
+                    type="button"
+                    disabled={isAuthorizingGoogle}
+                    data-testid="gsheet-grant-oauth-btn"
+                    onClick={handleGrantGoogleAuth}
+                    className="h-9 w-full px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold inline-flex items-center justify-center gap-2 disabled:opacity-60 transition"
+                  >
+                    {isAuthorizingGoogle ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <FileSpreadsheet className="w-4 h-4" />
+                    )}
+                    <span>
+                      {isAuthorizingGoogle
+                        ? 'Đang chuyển sang Google...'
+                        : 'Cấp quyền Google Sheets & tự động xuất ngay (1 lần)'}
+                    </span>
+                  </button>
+                )}
+
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleFallbackClipboardSheets()}
+                    className="flex-1 h-8 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700"
+                  >
+                    Tạm mở Sheet trống &amp; chép dữ liệu (Ctrl + V)
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isAuthorizingGoogle}
+                    onClick={() => setAuthPrompt(null)}
+                    className="h-8 px-3 rounded-xl border border-slate-200 text-[11px] font-semibold text-slate-500 hover:bg-slate-50"
+                  >
+                    Đóng
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {(actionSuccessMsg || downloadErr) && !open && (
         <div
           role="status"
@@ -542,12 +813,26 @@ export function ExcelGoogleSheetMenuButton({
           <CheckCircle2
             className={`w-4 h-4 shrink-0 mt-0.5 ${downloadErr ? 'text-rose-400' : 'text-emerald-400'}`}
           />
-          <span className="leading-snug flex-1">{downloadErr || actionSuccessMsg}</span>
+          <div className="leading-snug flex-1 space-y-1.5">
+            <span className="block">{downloadErr || actionSuccessMsg}</span>
+            {createdSheetUrl && !downloadErr && (
+              <a
+                href={createdSheetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px]"
+              >
+                <span>Mở file Google Sheet vừa tạo</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => {
               setActionSuccessMsg(null);
               setDownloadErr(null);
+              setCreatedSheetUrl(null);
             }}
             aria-label="Đóng thông báo"
             className="text-slate-400 hover:text-white p-0.5 shrink-0"

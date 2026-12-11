@@ -3,6 +3,7 @@ import * as nodemailerNs from 'nodemailer';
 import { prisma } from '@toantrung/database';
 import type { RoleCode } from '@toantrung/contracts';
 import { decryptSecret, encryptSecret, maskSecret } from '../security/vault';
+import { shouldAnonymizeLeadForRole } from '../../modules/01-leads/lead-catalog-and-helpers';
 
 const webPush =
   (webPushNs as unknown as { default?: typeof webPushNs }).default || webPushNs;
@@ -861,7 +862,7 @@ export async function flushOffHoursDigestIfDue(force = false): Promise<{
       await sendWebPushToUser(uid, {
         title,
         body,
-        url: '/leads?briefing=1',
+        url: '/sales?briefing=1',
         tag: `shift-digest-${uid}`,
       }).catch(() => null);
     }
@@ -881,7 +882,7 @@ export async function flushOffHoursDigestIfDue(force = false): Promise<{
             <h2 style="margin:0 0 8px;color:#0f275c;font-size:18px;">☀️ Chào đầu ca ${escapeHtml(u?.fullName || '')}!</h2>
             <p style="font-size:14px;color:#334155;">Trong thời gian ngoài giờ hành chính có <strong>${items.length}</strong> thông báo/Lead phát sinh đang chờ xử lý:</p>
             <ul style="padding-left:18px;color:#0f172a;">${listHtml}</ul>
-            <a href="${escapeHtml(buildAbsoluteUrl('/leads?briefing=1'))}" style="display:inline-block;margin-top:12px;padding:10px 18px;background:#1e3a8a;color:#fff;text-decoration:none;border-radius:8px;font-weight:700;font-size:13px;">Mở Bảng Việc Đầu Ca →</a>
+            <a href="${escapeHtml(buildAbsoluteUrl('/sales?briefing=1'))}" style="display:inline-block;margin-top:12px;padding:10px 18px;background:#1e3a8a;color:#fff;text-decoration:none;border-radius:8px;font-weight:700;font-size:13px;">Mở Bảng Việc Đầu Ca →</a>
           </div>`;
         await sendEmailAlert(cfg, recipient, `[Toàn Trung CRM] ${title}`, html).catch(() => null);
       }
@@ -900,7 +901,7 @@ export async function flushOffHoursDigestIfDue(force = false): Promise<{
       `☀️ <b>TỔNG HỢP VIỆC NGOÀI GIỜ ĐẦU CA (${queue.length} mục)</b>`,
       topLines,
       queue.length > 12 ? `... và ${queue.length - 12} mục khác.` : '',
-      `<a href="${escapeHtml(buildAbsoluteUrl('/leads?briefing=1'))}">Mở CRM xử lý ngay →</a>`,
+      `<a href="${escapeHtml(buildAbsoluteUrl('/sales?briefing=1'))}">Mở CRM xử lý ngay →</a>`,
     ]
       .filter(Boolean)
       .join('\n');
@@ -928,6 +929,7 @@ export function ensureShiftFlushTicker(): void {
 export interface ShiftBriefingLeadItem {
   id: number;
   leadCode: string;
+  version: number;
   customerLabel: string;
   phone: string;
   projectName: string | null;
@@ -982,6 +984,7 @@ export async function getShiftBriefingForUser(
   type BriefingRawLead = {
     id: number;
     leadCode: string;
+    version: number;
     companyName: string | null;
     contactName: string | null;
     phone: string;
@@ -999,6 +1002,7 @@ export async function getShiftBriefingForUser(
     }>;
   };
 
+  const isAnonymized = shouldAnonymizeLeadForRole(roleCode);
   const canSeeMktMissingWeb = ['MKT_STAFF', 'MKT_LEAD', 'ADS', 'ADMIN', 'BOD'].includes(roleCode);
   const canSeeAllDesign = ['DESIGNER', 'ADMIN', 'BOD', 'SALES_LEAD', 'MKT_LEAD'].includes(roleCode);
   const canSeeOwnDesign = canSeeAllDesign || ['SALES', 'MKT_STAFF'].includes(roleCode);
@@ -1029,6 +1033,7 @@ export async function getShiftBriefingForUser(
           select: {
             id: true,
             leadCode: true,
+            version: true,
             companyName: true,
             contactName: true,
             phone: true,
@@ -1067,6 +1072,7 @@ export async function getShiftBriefingForUser(
           select: {
             id: true,
             leadCode: true,
+            version: true,
             companyName: true,
             contactName: true,
             phone: true,
@@ -1103,6 +1109,7 @@ export async function getShiftBriefingForUser(
           where: {
             isSpam: false,
             pipelineStatus: 'quote_sent',
+            quoteRespondedAt: null,
             firstQuoteSentAt: { lte: quoteOverdueCutoff },
             ...(canSeeAllLeads ? {} : { assignedSalesId: userId }),
           },
@@ -1147,17 +1154,21 @@ export async function getShiftBriefingForUser(
       latestTransfer && (latestTransfer.toSalesId === userId || l.assignedSalesId === userId),
     );
     const refTimestamp = isHandover && latestTransfer?.createdAt ? latestTransfer.createdAt : l.createdAt;
+    const rawNote = latestTransfer?.transferReason || latestTransfer?.note || null;
     const item: ShiftBriefingLeadItem = {
       id: l.id,
       leadCode: l.leadCode,
-      customerLabel: l.companyName || l.contactName || l.phone,
-      phone: l.phone,
-      projectName: l.projectName,
+      version: l.version,
+      customerLabel: isAnonymized
+        ? `*** (${l.leadCode})`
+        : l.companyName || l.contactName || l.phone,
+      phone: isAnonymized ? '***' : l.phone,
+      projectName: isAnonymized ? null : l.projectName,
       sourceWebsite: l.sourceWebsite,
       createdAt: l.createdAt.toISOString(),
       isOffHours: !isWithinBusinessHours(refTimestamp, cfg),
       isHandover,
-      handoverNote: latestTransfer?.transferReason || latestTransfer?.note || null,
+      handoverNote: isAnonymized ? null : rawNote,
     };
     if (isHandover) {
       pendingHandovers.push(item);

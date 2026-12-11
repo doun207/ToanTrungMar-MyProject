@@ -251,7 +251,7 @@ export function LeadClassificationDropdown({
                       void handleAddOption();
                     }
                   }}
-                  placeholder="Nhập tên nguồn mới, VD: Đối tác thi công..."
+                  placeholder="Tên nguồn mới..."
                   className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                 />
                 <button

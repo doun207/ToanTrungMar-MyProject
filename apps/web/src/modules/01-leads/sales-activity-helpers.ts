@@ -1,8 +1,14 @@
+export type ActionGroupKey = 'all' | 'handover' | 'pipeline' | 'interaction' | 'risk';
+export type ProductGroupKey = 'led_screen' | 'electronic_board' | 'other';
+
 export interface SalesMemberOption {
   id: number;
   fullName: string;
   avatarUrl: string | null;
   roleCode: string;
+  isOnline?: boolean;
+  isReceivingLeads?: boolean;
+  specialtyGroup?: string | null;
 }
 
 export interface SalesChartRow {
@@ -32,12 +38,23 @@ export interface ProductGroupRow {
 export interface SalesLeadItem {
   id: number;
   leadCode: string;
+  version?: number;
   customerLabel: string;
+  phone?: string | null;
+  areaLabel?: string | null;
   projectName: string | null;
   sourceWebsite: string | null;
   contactChannel: string;
   pipelineStatus: string;
   pipelineStatusLabel: string;
+  lostReason?: string | null;
+  reopenCount?: number;
+  firstQuoteSentAt?: string | null;
+  quoteRespondedAt?: string | null;
+  needsManagerAttention?: boolean;
+  autoReassignCount?: number;
+  isSuspectedPriceCheck?: boolean;
+  activityCount?: number;
   assignedSalesId: number | null;
   assignedSalesName: string;
   productLabel: string;
@@ -66,6 +83,7 @@ export interface SalesActivityItem {
   sourceWebsite: string | null;
   pipelineStatus: string;
   actionType: string;
+  actionGroup?: Exclude<ActionGroupKey, 'all'>;
   actionLabel: string;
   actorName: string;
   fromSalesName: string | null;
@@ -79,8 +97,12 @@ export interface SalesActivityItem {
 export interface ActionItemDto {
   leadId: number;
   leadCode: string;
+  version?: number;
   customerLabel: string;
   projectName: string | null;
+  sourceWebsite?: string | null;
+  contactChannel?: string;
+  productGroup?: ProductGroupKey;
   pipelineStatus: string;
   pipelineStatusLabel: string;
   assignedSalesId: number | null;
@@ -93,6 +115,107 @@ export interface ActionItemDto {
   isPendingReceive: boolean;
   isOverdueFollowUp: boolean;
   isQuoteOverdue7d: boolean;
+}
+
+export interface WorkloadRadarItem {
+  salesId: number;
+  fullName: string;
+  roleCode: string;
+  isOnline: boolean;
+  isReceivingLeads: boolean;
+  specialtyGroup: string | null;
+  openLeadCount: number;
+  pendingReceiveCount: number;
+  staleLeadCount: number;
+  oldestPendingLeadId: number | null;
+  loadLevel: 'light' | 'balanced' | 'heavy';
+}
+
+export interface ManagerAttentionLeadItem {
+  leadId: number;
+  leadCode: string;
+  version: number;
+  customerLabel: string;
+  productGroup: ProductGroupKey;
+  assignedSalesId: number | null;
+  assignedSalesName: string;
+  autoReassignCount: number;
+  waitingHours: number;
+}
+
+export interface DailyWorkLogTimelineItem extends SalesActivityItem {
+  actorId: number | null;
+  newStatus: string | null;
+  timeVn: string;
+}
+
+export interface TeamDailyBreakdownRow {
+  salesId: number;
+  salesName: string;
+  roleCode: string;
+  receivedCount: number;
+  noteCount: number;
+  quoteCount: number;
+  statusChangeCount: number;
+  handoverCount: number;
+  totalActions: number;
+  lastActionAt: string | null;
+  lastActionLabel: string | null;
+}
+
+export interface DailyWorkLogDto {
+  date: string;
+  summary: {
+    totalCount: number;
+    receivedCount: number;
+    noteCount: number;
+    quoteCount: number;
+    statusChangeCount: number;
+    handoverCount: number;
+    otherCount: number;
+  };
+  teamDailyBreakdown: TeamDailyBreakdownRow[];
+  timeline: DailyWorkLogTimelineItem[];
+}
+
+export interface LostReasonItem {
+  reason: string;
+  count: number;
+  pct: number;
+  byProductGroup: {
+    led_screen: number;
+    electronic_board: number;
+    other: number;
+  };
+  leadIds: number[];
+}
+
+export interface ActivePriceCheckAlertItem {
+  id: number;
+  leadId: number;
+  leadCode: string;
+  customerLabel: string;
+  reason: string;
+  hasScreenshot: boolean;
+  screenshotUrl: string | null;
+  createdByName: string;
+  createdAt: string;
+}
+
+export interface ReopenedLeadItem {
+  leadId: number;
+  leadCode: string;
+  customerLabel: string;
+  assignedSalesName: string;
+  pipelineStatusLabel: string;
+  reopenCount: number;
+  lastReopenNote: string | null;
+}
+
+export interface LossAndRiskDto {
+  lostReasons: LostReasonItem[];
+  activePriceCheckAlerts: ActivePriceCheckAlertItem[];
+  reopenedLeads: ReopenedLeadItem[];
 }
 
 export interface SalesSummaryRowDto {
@@ -117,8 +240,11 @@ export interface SalesActivityPayload {
     from: string | null;
     to: string | null;
     salesId: number | null;
+    dailyDate?: string;
+    actionGroup?: ActionGroupKey;
     restrictToSelf: boolean;
     isAnonymized: boolean;
+    canDispatch?: boolean;
   };
   salesList: SalesMemberOption[];
   kpis: {
@@ -141,6 +267,10 @@ export interface SalesActivityPayload {
     quoteOverdue7d: { count: number; leadIds: number[]; items: ActionItemDto[] };
   };
   bySalesSummary?: SalesSummaryRowDto[];
+  workloadRadar?: WorkloadRadarItem[];
+  managerAttentionLeads?: ManagerAttentionLeadItem[];
+  dailyWorkLog?: DailyWorkLogDto;
+  lossAndRisk?: LossAndRiskDto;
 }
 
 export type ActionBucketKey = 'pendingReceive' | 'overdueFollowUp' | 'quoteOverdue7d' | null;
@@ -401,4 +531,29 @@ export function getHumanSalesCareNote(
   const cleaned = rawNote.replace(/\s+/g, ' ').trim();
   if (!cleaned || isAutomatedIntakeNote(cleaned)) return null;
   return cleaned.length > 140 ? `${cleaned.slice(0, 137)}...` : cleaned;
+}
+
+export const SPECIALTY_GROUP_LABELS: Record<string, string> = {
+  led_screen: 'Màn hình LED',
+  electronic_board: 'Bảng điện tử',
+  other: 'Đa sản phẩm',
+};
+
+export const QUICK_CARE_NOTE_TEMPLATES = [
+  'Đã gọi — khách hẹn tuần sau',
+  'Đang chờ duyệt dự toán/mặt bằng',
+  'Khách xin chỉnh lại phương án LED',
+  'Đã gửi bổ sung thông số kỹ thuật',
+] as const;
+
+export const ACTION_GROUP_OPTIONS: Array<{ key: ActionGroupKey; label: string }> = [
+  { key: 'all', label: 'Tất cả nhóm thao tác' },
+  { key: 'handover', label: 'Bàn giao & Thu hồi' },
+  { key: 'pipeline', label: 'Tiến độ & Mở lại' },
+  { key: 'interaction', label: 'Tương tác & Báo giá' },
+  { key: 'risk', label: 'Rủi ro (Spam · Dò giá)' },
+];
+
+export function getTodayVnYmd(): string {
+  return SALES_VN_YMD_FMT.format(new Date());
 }

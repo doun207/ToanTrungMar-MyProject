@@ -451,7 +451,7 @@ export function LeadRiskAndFraudModals({
                   required
                   value={priceCheckReason}
                   onChange={(e) => onChangePriceCheckReason(e.target.value)}
-                  placeholder="VD: Hỏi giá rời nhiều kích thước P2/P3 nhưng từ chối cho địa chỉ khảo sát..."
+                  placeholder="Nhập căn cứ nghi ngờ..."
                   className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-orange-500"
                 />
               </div>
@@ -662,7 +662,7 @@ export function LeadRiskAndFraudModals({
                             required
                             value={dismissAlertReason}
                             onChange={(e) => setDismissAlertReason(e.target.value)}
-                            placeholder="Nhập lý do gỡ bắt buộc (VD: Nhầm khách thật, đã xác minh địa chỉ công trình)..."
+                            placeholder="Nhập lý do gỡ..."
                             className="flex-1 h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs"
                           />
                           <div className="flex items-center gap-1.5 shrink-0">

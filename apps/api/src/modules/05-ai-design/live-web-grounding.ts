@@ -85,7 +85,7 @@ const WEB_NEWS_INTENT_REGEX =
   /(?:\b(?:tin\s*tức|báo\s*mới|giá\s*vàng|giá\s*xăng|giá\s*dầu|tỷ\s*số|lịch\s*thi\s*đấu|chứng\s*khoán|vn-?index|bitcoin|crypto)\b|\b(?:thời\s*tiết|nhiệt\s*độ|tỷ\s*giá)\b.*?\b(?:hôm\s*nay|hiện\s*tại|mới\s*nhất)\b|\b(?:tra\s*cứu|tìm\s*kiếm|cập\s*nhật)\s+(?:tin|giá|thời\s*tiết|tỷ\s*giá|thông\s*tin\s+mới))/i;
 
 const ENTITY_RESEARCH_INTENT_REGEX =
-  /(?:trường|đại\s*học|học\s*viện|công\s*ty|tập\s*đoàn|doanh\s*nghiệp|bệnh\s*viện|ngân\s*hàng|khách\s*sạn|nhà\s*máy|khu\s*công\s*nghiệp|ủy\s*ban|ubnd|quân\s*đội|lục\s*quân|hải\s*quân|không\s*quân|công\s*an|bộ\s*quốc\s*phòng|hội\s*nghị|lễ\s*kỷ\s*niệm|khai\s*trương|thương\s*hiệu|logo|slogan|khẩu\s*hiệu|lịch\s*sử|thành\s*lập|địa\s*chỉ|là\s*gì|là\s*ai|ở\s*đâu|khi\s*nào|tìm\s*hiểu|tra\s*cứu|tìm\s*kiếm|giới\s*thiệu\s*về|thông\s*tin\s*về|wikipedia|search|google)/i;
+  /(?:trường\s+(?:đại\s*học|cao\s*đẳng|thpt|thcs|tiểu\s*học|mầm\s*non|sĩ\s*quan|quân\s*sự|chuyên|học|quốc\s*tế)|đại\s*học|học\s*viện|tập\s*đoàn|ủy\s*ban|ubnd|quân\s*đội|lục\s*quân|hải\s*quân|không\s*quân|công\s*an|bộ\s*quốc\s*phòng|khẩu\s*hiệu|lịch\s*sử|thành\s*lập|địa\s*chỉ|là\s*gì|là\s*ai|ở\s*đâu|khi\s*nào|tìm\s*hiểu|tra\s*cứu|tìm\s*kiếm|giới\s*thiệu\s*về|thông\s*tin\s*về|wikipedia|search|google)/i;
 
 const PROPER_NOUN_PHRASE_REGEX =
   /(?:^|\s)[A-ZĐÀÁẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬÈÉẺẼẸÊẾỀỂỄỆÌÍỈĨỊÒÓỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÙÚỦŨỤƯỨỪỬỮỰỲÝỶỸỴ][a-zđàáảãạăắằẳẵặâấầẩẫậèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]+(?:\s+[A-ZĐÀÁẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬÈÉẺẼẸÊẾỀỂỄỆÌÍỈĨỊÒÓỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÙÚỦŨỤƯỨỪỬỮỰỲÝỶỸỴ0-9][a-zđàáảãạăắằẳẵặâấầẩẫậèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ0-9]*){1,}/;
@@ -94,6 +94,9 @@ const TRIVIAL_NON_SEARCH_REGEX =
   /^(?:(?:xin\s*)?chào(?:\s*(?:bạn|em|anh|chị|mọi\s*người))?|hi|hello|hey|alo|ok|oke|okay|ừ|ừm|dạ|vâng|cảm\s*ơn(?:\s*(?:bạn|em|anh|chị|nhiều))?|thanks?|tuyệt(?:\s*vời)?|được(?:\s*rồi)?|tốt|hay(?:\s*quá)?|test|ping)[\s!.,?]*$/i;
 
 const PURE_MATH_REGEX = /^\s*\d+(?:[.,]\d+)?\s*[+\-*/x×:]\s*\d+(?:[.,]\d+)?\s*[=?]?\s*$/i;
+
+const EXPLICIT_RESEARCH_OR_FOLLOWUP_REGEX =
+  /(?:\btự\s*tìm\b|\btìm\s*kiếm\b|\btra\s*cứu\b|\btìm\s*hiểu\b|\btrên\s*mạng\b|\binternet\b|\bmới\s*nhất\b|\bhiện\s*nay\b|\bnăm\s*202[4-9]\b|\bxu\s*hướng\b|\bthị\s*trường\b|\bđối\s*thủ\b|\bgiá\s*(?:cả|thị\s*trường|bán|tham\s*khảo)\b|\bđịa\s*chỉ\b|\blịch\s*sử\b|\bthành\s*lập\b|\bkhẩu\s*hiệu\b|\bslogan\s*của\b)/i;
 
 export function shouldTriggerWebResearch(userPrompt: string): boolean {
   const trimmed = (userPrompt || '').trim();
@@ -105,9 +108,7 @@ export function shouldTriggerWebResearch(userPrompt: string): boolean {
   if (WEB_NEWS_INTENT_REGEX.test(trimmed)) return true;
   if (ENTITY_RESEARCH_INTENT_REGEX.test(trimmed)) return true;
   if (PROPER_NOUN_PHRASE_REGEX.test(trimmed)) return true;
-  // Proactive default: any real conversational request (2+ words or >= 8 chars) gets web grounding
-  const wordCount = trimmed.split(/\s+/).filter(Boolean).length;
-  return wordCount >= 2 || trimmed.length >= 8;
+  return EXPLICIT_RESEARCH_OR_FOLLOWUP_REGEX.test(trimmed);
 }
 
 const FOLLOWUP_GENERIC_ASCII_STRIP_REGEX =

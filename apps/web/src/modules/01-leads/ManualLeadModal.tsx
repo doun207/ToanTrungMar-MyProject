@@ -498,10 +498,10 @@ export function ManualLeadModal({
           transform: `translate(${modalOffset.x}px, ${modalOffset.y}px)`,
         }}
         className={`bg-white w-full ${modalSize.width ? '' : 'max-w-5xl xl:max-w-[1160px]'
-          } max-h-[94vh] rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200/80 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200`}
+          } max-h-[95dvh] sm:max-h-[94vh] rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200/80 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200`}
       >
         {/* Fixed Header */}
-        <div className="px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0">
+        <div className="px-4 sm:px-5 py-3 sm:py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-[#1E3A8A] text-white grid place-items-center shrink-0 shadow-xs">
               <FolderPlus className="w-4 h-4" />
@@ -519,7 +519,7 @@ export function ManualLeadModal({
               onPointerDown={startHeaderDrag}
               title="Giữ và kéo để di chuyển cửa sổ"
               aria-label="Kéo di chuyển cửa sổ"
-              className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 grid place-items-center cursor-grab active:cursor-grabbing"
+              className="hidden sm:grid w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 place-items-center cursor-grab active:cursor-grabbing"
             >
               <GripHorizontal className="w-4 h-4" />
             </button>
@@ -641,7 +641,7 @@ export function ManualLeadModal({
                     list="manual-lead-website-presets"
                     value={sourceWebsite}
                     onChange={(e) => setSourceWebsite(e.target.value)}
-                    placeholder="Hoặc gõ tên miền website khác, VD: manhinhledquangcao.vn..."
+                    placeholder="Nhập tên miền khác..."
                     className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-semibold text-slate-800 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:border-indigo-600"
                   />
                   <datalist id="manual-lead-website-presets">
@@ -717,7 +717,7 @@ export function ManualLeadModal({
                           value={reassignCustomReason}
                           aria-invalid={Boolean(fieldErrors.reassignCustomReason)}
                           onChange={(e) => setReassignCustomReason(e.target.value)}
-                          placeholder="Nhập lý do chuyển giao Sales..."
+                          placeholder="Nhập lý do..."
                           className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                         />
                         {fieldErrors.reassignCustomReason && (
@@ -954,7 +954,7 @@ export function ManualLeadModal({
                     name="projectName"
                     type="text"
                     defaultValue=""
-                    placeholder="VD: Hội trường UBND Q.1, Showroom Toyota Thủ Đức..."
+                    placeholder="Tên dự án..."
                     className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm font-medium text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
                   />
                   <span className="block text-[11px] text-slate-400 mt-1">
@@ -1015,7 +1015,7 @@ export function ManualLeadModal({
                       const min = String(d.getMinutes()).padStart(2, '0');
                       return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
                     })()}
-                    placeholder="VD: 08/12/2026 09:30"
+                    placeholder="dd/mm/yyyy HH:mm"
                     className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                   />
                 </div>
@@ -1078,7 +1078,7 @@ export function ManualLeadModal({
                     name="customProductNote"
                     type="text"
                     defaultValue=""
-                    placeholder="VD: Kích thước 4m x 2.5m, lắp hội trường..."
+                    placeholder="Kích thước / quy cách..."
                     className="w-full h-10 px-3.5 rounded-lg border border-slate-200 text-slate-800 text-sm focus:outline-none focus:border-[#1E3A8A]"
                   />
                 </div>
@@ -1094,7 +1094,7 @@ export function ManualLeadModal({
                     name="initialNote"
                     type="text"
                     defaultValue=""
-                    placeholder="VD: Cần báo giá trong chiều nay..."
+                    placeholder="Ghi chú tư vấn..."
                     className="w-full h-10 px-3.5 rounded-lg border border-slate-200 text-slate-800 text-sm focus:outline-none focus:border-[#1E3A8A]"
                   />
                 </div>
@@ -1105,7 +1105,7 @@ export function ManualLeadModal({
         </form>
 
         {/* Fixed Footer Actions */}
-        <div className="shrink-0 px-6 py-3.5 border-t border-slate-200/80 bg-white flex flex-wrap items-center justify-between gap-2.5 text-xs">
+        <div className="shrink-0 px-4 sm:px-6 py-3 sm:py-3.5 safe-area-pb border-t border-slate-200/80 bg-white flex flex-wrap items-center justify-between gap-2.5 text-xs">
           <div className="text-slate-500 font-medium">
             {leadActionChoice === 'work_on_existing' && targetExistingLeadId && (
               <span className="text-blue-800 font-semibold inline-flex items-center gap-1">

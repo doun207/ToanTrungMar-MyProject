@@ -1020,3 +1020,404 @@ test('M05-28: Seamless dual-model routing auto-switches chat-only models to real
     `Expected gemini-2.5-flash to auto-resolve to an Imagen/image model, got "${resolvedGoogle}"`,
   );
 });
+
+test('M05-29: rankSmartChatModel prioritizes Pro/Sonnet/GPT-4.1/GPT-4o ahead of Flash/Mini/Lite and supports OpenRouter namespaces', () => {
+  const { rankSmartChatModel } = require('../led-ai-playbook.ts');
+  const { AiDesignProviderFactory } = require(
+    path.join(V2_ROOT, 'apps/api/src/modules/05-ai-design/providers/index.ts'),
+  );
+
+  const models = [
+    'gemini-3.5-flash-lite',
+    'gpt-4o-mini',
+    'gemini-2.5-flash',
+    'google/gemini-2.5-pro',
+    'openai/gpt-4o',
+    'anthropic/claude-sonnet-4',
+  ];
+  const sorted = [...models].sort((a, b) => rankSmartChatModel(a) - rankSmartChatModel(b));
+
+  assert.equal(sorted[0], 'anthropic/claude-sonnet-4');
+  assert.ok(
+    sorted.indexOf('google/gemini-2.5-pro') < sorted.indexOf('gemini-2.5-flash'),
+    'gemini-2.5-pro must rank ahead of gemini-2.5-flash in smart mode',
+  );
+  assert.ok(
+    sorted.indexOf('openai/gpt-4o') < sorted.indexOf('gpt-4o-mini'),
+    'gpt-4o must rank ahead of gpt-4o-mini in smart mode',
+  );
+
+  assert.equal(AiDesignProviderFactory.isChatOnlyModel('anthropic/claude-sonnet-4'), true);
+  assert.equal(AiDesignProviderFactory.isChatOnlyModel('google/gemini-2.5-pro'), true);
+  assert.equal(AiDesignProviderFactory.isChatOnlyModel('openai/gpt-4o'), true);
+  assert.equal(AiDesignProviderFactory.isChatOnlyModel('openai/gpt-image-1'), false);
+});
+
+test('M05-30: shouldAttachVisualContext auto-attaches Vision for design/edit/critique messages and skips greetings/weather', () => {
+  const { shouldAttachVisualContext } = require('../chat-consultant.ts');
+
+  assert.equal(
+    shouldAttachVisualContext({
+      prompt: 'Đề xuất giúp tôi bố cục và màu sắc cho ảnh hội trường này để màn LED nổi bật hơn',
+      hasActivePhoto: true,
+      hasProductPhotos: false,
+    }),
+    true,
+    'Design critique without explicit "nhìn ảnh" phrase must attach Vision when site photo exists',
+  );
+  assert.equal(
+    shouldAttachVisualContext({
+      prompt: 'Ghép sản phẩm này vào sảnh',
+      hasActivePhoto: false,
+      hasProductPhotos: true,
+    }),
+    true,
+    'Attached product reference photo must enable Vision automatically',
+  );
+  assert.equal(
+    shouldAttachVisualContext({
+      prompt: 'Xin chào',
+      hasActivePhoto: true,
+      hasProductPhotos: false,
+    }),
+    false,
+    'Short greeting should skip unnecessary Vision image payload',
+  );
+  assert.equal(
+    shouldAttachVisualContext({
+      prompt: 'Thời tiết Hà Nội hôm nay thế nào?',
+      hasActivePhoto: true,
+      hasProductPhotos: false,
+    }),
+    false,
+    'Weather question unrelated to design should skip Vision image payload',
+  );
+  assert.equal(
+    shouldAttachVisualContext({
+      prompt: 'Phân tích thiết kế đẹp hơn',
+      hasActivePhoto: false,
+      hasProductPhotos: false,
+    }),
+    false,
+  );
+});
+
+test('M05-31: buildSmartDesignSystemInstruction embeds rich project specs/Vision guidance and refiner lifts 85-word cap', () => {
+  const { buildSmartDesignSystemInstruction } = require('../chat-consultant.ts');
+  const { buildCompactRefinerSystemPrompt } = require('../led-ai-playbook.ts');
+
+  const sys = buildSmartDesignSystemInstruction({
+    projectName: 'Hội trường Trường Quân đội',
+    dbType: '3d_perspective',
+    widthM: 6,
+    heightM: 3.5,
+    bannerWidthPx: 1920,
+    bannerHeightPx: 1080,
+    aspectRatio: '16:9',
+    pitch: 'P2.0',
+    screenStyle: 'flat',
+    photosCount: 2,
+    versionsCount: 3,
+    activeSourceVersionNumber: 2,
+    productNames: ['Cabinet P2.0 Indoor'],
+    hasVisionAttached: true,
+    liveGroundingContextText: null,
+  });
+
+  assert.ok(sys.includes('Hội trường Trường Quân đội'));
+  assert.ok(sys.includes('P2.0'));
+  assert.ok(sys.includes('6m × 3.5m'));
+  assert.ok(sys.includes('R2'));
+  assert.ok(sys.includes('Cabinet P2.0 Indoor'));
+  assert.ok(sys.includes('PHÂN TÍCH TRỰC QUAN TỪ ẢNH ĐÍNH KÈM'));
+
+  const refinerPrompt = buildCompactRefinerSystemPrompt({
+    workflow: 'banner',
+    designSpecsSummary: 'Banner 1920×1080px',
+    isBranchEdit: false,
+  });
+  assert.equal(refinerPrompt.includes('<=85 từ'), false);
+  assert.ok(refinerPrompt.includes('100–160 từ'));
+});
+
+test('M05-32: shouldTriggerWebResearch avoids polluting normal design-edit messages while still researching entities/weather/FX/explicit lookups', () => {
+  const { shouldTriggerWebResearch } = require(
+    path.join(V2_ROOT, 'apps/api/src/modules/05-ai-design/live-web-grounding.ts'),
+  );
+
+  for (const designMsg of [
+    'Đổi màu nền sang xanh navy cho sang hơn',
+    'Sửa chữ to hơn một chút giúp mình',
+    'Góp ý bố cục banner hiện tại sao cho đẹp',
+    'Bỏ bớt hiệu ứng rườm rà ở góc phải',
+    'Tư vấn chọn P2.5 hay P3 cho hội trường 5m x 3m',
+    'Thiết kế banner khai trương cho công ty màu xanh navy',
+  ]) {
+    assert.equal(
+      shouldTriggerWebResearch(designMsg),
+      false,
+      `Normal design edit "${designMsg}" must NOT trigger web scraping`,
+    );
+  }
+
+  for (const lookupMsg of [
+    'Thời tiết Hà Nội hôm nay thế nào?',
+    'Tỷ giá USD hôm nay bao nhiêu?',
+    'Tự tìm hiểu xu hướng banner LED năm 2026',
+    'Tìm hiểu thông tin về Tập đoàn Hòa Phát',
+  ]) {
+    assert.equal(
+      shouldTriggerWebResearch(lookupMsg),
+      true,
+      `Research/weather/FX/entity query "${lookupMsg}" MUST trigger web/search grounding`,
+    );
+  }
+});
+
+test('M05-33: buildOrderedChatCandidates upgrades weak stored models in smart mode and prefers fast models in fast mode', () => {
+  const { buildOrderedChatCandidates } = require('../chat-consultant.ts');
+
+  const smartOrder = buildOrderedChatCandidates({
+    requestedModel: 'claude-haiku-4-5',
+    discoveredModels: ['claude-haiku-4-5', 'claude-sonnet-4-5', 'gpt-4o-mini'],
+    fallbackModels: ['gpt-4o'],
+    intelligenceMode: 'smart',
+    maxCandidates: 5,
+  });
+  assert.equal(
+    smartOrder[0],
+    'claude-sonnet-4-5',
+    'Smart mode must upgrade claude-haiku-4-5 behind stronger discovered claude-sonnet-4-5',
+  );
+
+  const fastOrder = buildOrderedChatCandidates({
+    requestedModel: 'gpt-4o-mini',
+    discoveredModels: ['claude-sonnet-4-5', 'gpt-4o-mini', 'gemini-2.5-flash'],
+    fallbackModels: ['claude-3-5-haiku-latest'],
+    intelligenceMode: 'fast',
+    maxCandidates: 5,
+  });
+  assert.equal(fastOrder[0], 'gpt-4o-mini');
+});
+
+test('M05-34: runConsultantChatTurn sends Vision images, uses 4096 max_tokens, parses block content & commands, and preserves API errors over web search', async (t) => {
+  const os = require('node:os');
+  const { runConsultantChatTurn } = require('../chat-consultant.ts');
+  const { createInitialDesignContext } = require('../design-context.ts');
+  const { encryptSecret } = require(
+    path.join(V2_ROOT, 'apps/api/src/core/security/vault.ts'),
+  );
+  const { prisma } = require('@toantrung/database');
+
+  const prevStorage = process.env.STORAGE_ROOT;
+  const prevAllowMock = process.env.ALLOW_MOCK_LIVE_CHAT_IN_TEST;
+  const prevSecret = process.env.SESSION_SECRET;
+  const prevFetch = globalThis.fetch;
+  const prevUpdate = prisma.designRequest.update;
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'm05-chat-e2e-'));
+  fs.mkdirSync(path.join(tmpDir, 'config'), { recursive: true });
+  process.env.STORAGE_ROOT = tmpDir;
+  process.env.ALLOW_MOCK_LIVE_CHAT_IN_TEST = '1';
+  if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
+    process.env.SESSION_SECRET = 'test-session-secret-minimum-32-characters-m05';
+  }
+  globalThis.__toantrungMultiAiConfigCache = null;
+
+  fs.writeFileSync(
+    path.join(tmpDir, 'config', 'multi-ai-providers.json'),
+    JSON.stringify({
+      defaultProviderId: 'custom_endpoint',
+      defaultModelId: 'gpt-4o-mini',
+      autoFallbackToLocal: true,
+      providers: {
+        custom_endpoint: {
+          apiKey: encryptSecret('sk-or-mock-e2e-test-key-123456'),
+          apiEndpoint: 'https://openrouter.ai/api/v1',
+          activeModel: 'gpt-4o-mini',
+          discoveredModels: [
+            { id: 'gpt-4o-mini', name: 'GPT-4o Mini', badge: 'Chat', costPerImageUsd: 0, supportsInpainting: false, description: '' },
+            { id: 'anthropic/claude-sonnet-4', name: 'Claude Sonnet 4', badge: 'Chat', costPerImageUsd: 0, supportsInpainting: false, description: '' },
+          ],
+        },
+      },
+    }),
+    'utf8',
+  );
+
+  prisma.designRequest.update = async () => ({ id: 901 });
+
+  t.after(() => {
+    prisma.designRequest.update = prevUpdate;
+    globalThis.fetch = prevFetch;
+    if (prevStorage === undefined) delete process.env.STORAGE_ROOT;
+    else process.env.STORAGE_ROOT = prevStorage;
+    if (prevAllowMock === undefined) delete process.env.ALLOW_MOCK_LIVE_CHAT_IN_TEST;
+    else process.env.ALLOW_MOCK_LIVE_CHAT_IN_TEST = prevAllowMock;
+    if (prevSecret === undefined) delete process.env.SESSION_SECRET;
+    else process.env.SESSION_SECRET = prevSecret;
+    globalThis.__toantrungMultiAiConfigCache = null;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  const capturedPayloads = [];
+  globalThis.fetch = async (url, init) => {
+    const urlStr = String(url);
+    if (urlStr.includes('openrouter.ai/api/v1/chat/completions')) {
+      const body = JSON.parse(init.body);
+      capturedPayloads.push(body);
+      return new Response(
+        JSON.stringify({
+          model: 'anthropic/claude-sonnet-4',
+          choices: [
+            {
+              message: {
+                content: [
+                  {
+                    type: 'text',
+                    text: 'Tôi đã xem ảnh phòng họp và ảnh tủ LED đính kèm.\n👉 Gợi ý thực thi: @TaoAnhPoster: Thiết kế Banner LED P2.5 tông xanh navy sang trọng cho phòng họp hiện đại',
+                  },
+                ],
+              },
+            },
+          ],
+          usage: { total_tokens: 412 },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+    return new Response('Not Found', { status: 404 });
+  };
+
+  const tinyBuf = Buffer.from(TINY_PNG_B64, 'base64');
+  const ctx = createInitialDesignContext({ projectId: 901, widthMm: 4800, heightMm: 2700, pixelPitch: 'P2.5' });
+
+  const okRes = await runConsultantChatTurn({
+    requestId: 901,
+    requestType: '3d_perspective',
+    aspectRatio: '16:9',
+    projectName: 'Hội trường Test E2E',
+    photosCount: 1,
+    versionsCount: 1,
+    input: {
+      prompt: 'Góp ý giúp mình phối cảnh màn hình LED trong ảnh phòng này cho sang trọng hơn',
+      providerId: 'custom_endpoint',
+      modelId: 'gpt-4o-mini',
+      intelligenceMode: 'smart',
+    },
+    currentMeta: {
+      projectName: 'Hội trường Test E2E',
+      chatMessages: [
+        { id: 'old-fail', role: 'assistant', text: '⚠️ Không thể gọi API AI trước đó', timestamp: new Date().toISOString(), status: 'failed' },
+      ],
+    },
+    designContext: ctx,
+    dbType: '3d_perspective',
+    effectiveWidthM: 4.8,
+    effectiveHeightM: 2.7,
+    effectiveBannerW: 1920,
+    effectiveBannerH: 1080,
+    effectivePitch: 'P2.5',
+    effectiveStyle: 'flat',
+    routeDecision: {
+      action: 'CHAT',
+      commandToken: null,
+      cleanInstruction: 'Góp ý giúp mình phối cảnh màn hình LED trong ảnh phòng này cho sang trọng hơn',
+      isMetaQuestionAboutCommand: false,
+      blockedNonUserTrigger: false,
+      reason: 'CHAT',
+    },
+    newlyConfirmedLabels: [],
+    activePhotoFileData: {
+      buffer: tinyBuf,
+      mimeType: 'image/png',
+      fileName: 'site.png',
+    },
+    productReferenceBuffers: [{ buffer: tinyBuf, mimeType: 'image/png', name: 'Cabinet P2.5.png' }],
+    attachedProductPhotosMeta: [{ id: 'prod-1', name: 'Cabinet P2.5', url: '/api/v1/design/asset-file?key=prod.png' }],
+  });
+
+  assert.equal(capturedPayloads.length, 1);
+  assert.equal(capturedPayloads[0].model, 'anthropic/claude-sonnet-4');
+  assert.equal(capturedPayloads[0].max_tokens, 4096);
+  const lastUserMsg = capturedPayloads[0].messages[capturedPayloads[0].messages.length - 1];
+  assert.ok(Array.isArray(lastUserMsg.content));
+  const imageParts = lastUserMsg.content.filter((p) => p.type === 'image_url');
+  assert.equal(imageParts.length, 2, 'Must attach both active site photo and product reference photo');
+  assert.equal(
+    capturedPayloads[0].messages.some((m) => typeof m.content === 'string' && m.content.includes('Không thể gọi API AI')),
+    false,
+    'Previous failed error messages must be excluded from LLM chat history',
+  );
+  const replyMsg = okRes.chatMessages[okRes.chatMessages.length - 1];
+  assert.equal(replyMsg.modelUsed, 'anthropic/claude-sonnet-4');
+  assert.equal(replyMsg.tokenUsed, 412);
+  assert.ok(okRes.suggestedTaoAnhPrompt?.startsWith('@TaoAnhPoster:'));
+
+  // Case B: When Gateway returns 401 AND web search succeeds, API error must NOT be hidden by raw search snippets
+  const prevNodeTestCtx = process.env.NODE_TEST_CONTEXT;
+  delete process.env.NODE_TEST_CONTEXT;
+  globalThis.__toantrungWebGroundingCache = null;
+  globalThis.fetch = async (url) => {
+    const urlStr = String(url);
+    if (urlStr.includes('openrouter.ai/api/v1/chat/completions')) {
+      return new Response(JSON.stringify({ error: { message: 'Invalid OpenRouter API key' } }), { status: 401 });
+    }
+    if (urlStr.includes('open-meteo.com/v1/forecast')) {
+      return new Response(
+        JSON.stringify({ current: { time: '2026-12-11T09:00', temperature_2m: 26, weather_code: 0 } }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+    return new Response('Not Found', { status: 404 });
+  };
+  try {
+    const errRes = await runConsultantChatTurn({
+      requestId: 901,
+      requestType: 'banner',
+      aspectRatio: '16:9',
+      input: {
+        prompt: 'Thời tiết Hà Nội hôm nay như thế nào?',
+        providerId: 'custom_endpoint',
+        modelId: 'gpt-4o-mini',
+        intelligenceMode: 'smart',
+      },
+      currentMeta: { projectName: 'Hội trường Test E2E', chatMessages: [] },
+      designContext: ctx,
+      dbType: 'banner',
+      effectiveWidthM: 4.8,
+      effectiveHeightM: 2.7,
+      effectiveBannerW: 1920,
+      effectiveBannerH: 1080,
+      effectivePitch: 'P2.5',
+      effectiveStyle: 'flat',
+      routeDecision: {
+        action: 'CHAT',
+        commandToken: null,
+        cleanInstruction: 'Thời tiết Hà Nội hôm nay như thế nào?',
+        isMetaQuestionAboutCommand: false,
+        blockedNonUserTrigger: false,
+        reason: 'CHAT',
+      },
+      newlyConfirmedLabels: [],
+      activePhotoFileData: null,
+      attachedProductPhotosMeta: [],
+    });
+    const errReply = errRes.chatMessages[errRes.chatMessages.length - 1];
+    assert.match(errReply.text, /Không thể gọi API AI trò chuyện trực tiếp/);
+    assert.match(errReply.text, /HTTP 401/);
+  } finally {
+    if (prevNodeTestCtx !== undefined) process.env.NODE_TEST_CONTEXT = prevNodeTestCtx;
+  }
+});
+
+test('M05-35: StudioChatThread renders safe React markdown, uses accurate chat loading copy, and keeps limit warnings visible', () => {
+  const threadSrc = fs.readFileSync(
+    path.join(V2_ROOT, 'apps/web/src/modules/05-ai-design/StudioChatThread.tsx'),
+    'utf8',
+  );
+  assert.ok(threadSrc.includes('export function renderFormattedChatText('));
+  assert.equal(threadSrc.includes('dangerouslySetInnerHTML'), false);
+  assert.ok(threadSrc.includes('đang phân tích & trả lời...'));
+  assert.equal(threadSrc.includes("!msg.text?.includes('API Key Gmail')"), false);
+});

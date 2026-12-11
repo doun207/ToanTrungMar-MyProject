@@ -64,6 +64,8 @@ export interface StudioChatPanelProps {
   onOpenPromptLibrary: () => void;
   promptApprovalEnabled: boolean;
   onTogglePromptApprovalMode: () => void;
+  aiIntelligenceMode?: 'smart' | 'fast';
+  onToggleAiIntelligenceMode?: () => void;
 }
 
 export function StudioChatPanel({
@@ -119,7 +121,12 @@ export function StudioChatPanel({
   onOpenPromptLibrary,
   promptApprovalEnabled,
   onTogglePromptApprovalMode,
+  aiIntelligenceMode = 'smart',
+  onToggleAiIntelligenceMode,
 }: StudioChatPanelProps) {
+  const hasAnyCloudKey = (providerStatus?.availableProviders || []).some(
+    (p) => p.providerId !== 'local_sandbox' && p.hasApiKey && p.isConfigured
+  );
   return (
     <aside
       style={mobilePane === 'assistant' ? { width: '100%' } : { width: `${chatPanelWidth}px` }}
@@ -238,6 +245,21 @@ export function StudioChatPanel({
             2. Duyệt &amp; Tạo ảnh
           </div>
         </div>
+
+        {providerStatus && !hasAnyCloudKey && (
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-200/90 bg-amber-50/90 px-2.5 py-1.5 text-[11px] text-amber-900">
+            <span className="truncate font-medium">
+              Chưa gắn API Key AI Cloud — đang dùng bộ quy tắc nội bộ ($0).
+            </span>
+            <button
+              type="button"
+              onClick={onOpenKeyModal}
+              className="shrink-0 rounded-md bg-amber-600 hover:bg-amber-700 px-2 py-0.5 text-[10.5px] font-bold text-white transition"
+            >
+              Gắn API Key
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Interactive Branch-Filtered Chat Thread + In-Thread Prompt Card */}
@@ -315,6 +337,8 @@ export function StudioChatPanel({
         statelessBranchingEnabled={statelessBranchingEnabled}
         onToggleStatelessBranching={onToggleStatelessBranching}
         hasPendingPreview={Boolean(pendingPromptPreview)}
+        aiIntelligenceMode={aiIntelligenceMode}
+        onToggleAiIntelligenceMode={onToggleAiIntelligenceMode}
       />
     </aside>
   );

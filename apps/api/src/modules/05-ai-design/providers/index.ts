@@ -591,6 +591,7 @@ export class AiDesignProviderFactory {
   static isChatOnlyModel(modelId?: string | null): boolean {
     if (!modelId) return false;
     const clean = modelId.trim().toLowerCase();
+    const baseName = clean.includes('/') ? clean.slice(clean.lastIndexOf('/') + 1) : clean;
     if (
       clean.includes('image') ||
       clean.includes('imagen') ||
@@ -606,18 +607,21 @@ export class AiDesignProviderFactory {
     }
     if (
       clean === 'toantrung-rules-v3' ||
-      /^gemini-(?:1\.5|2\.0|2\.5|3(?:\.\d+)?)/.test(clean) ||
-      clean.startsWith('gemini-flash') ||
-      clean.startsWith('gemma-') ||
-      clean.startsWith('gpt-4') ||
-      clean.startsWith('gpt-5') ||
-      clean.startsWith('gpt-6') ||
-      clean.startsWith('gpt-3.5') ||
-      /^o[134](?:-|$)/.test(clean) ||
-      clean.startsWith('codex') ||
-      clean.startsWith('deepseek') ||
-      clean.startsWith('llama-') ||
-      clean.startsWith('claude-')
+      /^gemini-(?:1\.5|2\.0|2\.5|3(?:\.\d+)?)/.test(baseName) ||
+      baseName.startsWith('gemini-flash') ||
+      baseName.startsWith('gemma-') ||
+      baseName.startsWith('gpt-4') ||
+      baseName.startsWith('gpt-5') ||
+      baseName.startsWith('gpt-6') ||
+      baseName.startsWith('gpt-3.5') ||
+      /^o[134](?:-|$)/.test(baseName) ||
+      baseName.startsWith('codex') ||
+      baseName.startsWith('deepseek') ||
+      baseName.startsWith('llama-') ||
+      baseName.startsWith('claude-') ||
+      baseName.startsWith('qwen') ||
+      baseName.startsWith('mistral') ||
+      baseName.startsWith('grok')
     ) {
       return true;
     }

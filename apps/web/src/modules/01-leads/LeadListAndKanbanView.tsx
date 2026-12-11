@@ -249,10 +249,10 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
   if (mode === 'table') {
     return (
       <>
-        {/* Mobile Card-View Alternative (< 768px) */}
-        <div className="md:hidden space-y-4">
+        {/* Mobile / Tablet Card-View Alternative (< 1024px) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 lg:hidden">
           {activePaginatedLeads.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white py-10 px-4 text-center text-sm text-slate-500">
+            <div className="md:col-span-2 rounded-2xl border border-slate-200 bg-white py-10 px-4 text-center text-sm text-slate-500">
               Không có hồ sơ Lead nào khớp bộ lọc đang chọn.
             </div>
           ) : (
@@ -276,13 +276,22 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="font-semibold text-slate-900 text-sm truncate">
+                      <h3
+                        data-full-text={(lead.companyName || lead.contactName || 'Khách hàng mới').replace(
+                          /\s*\(nghi (dò|khảo) giá\)/i,
+                          '',
+                        )}
+                        className="font-semibold text-slate-900 text-sm truncate"
+                      >
                         {(lead.companyName || lead.contactName || 'Khách hàng mới').replace(
                           /\s*\(nghi (dò|khảo) giá\)/i,
                           '',
                         )}
                       </h3>
-                      <p className="text-[13px] text-slate-600 truncate mt-0.5">
+                      <p
+                        data-full-text={lead.projectName ? lead.projectName : 'Chưa cập nhật tên dự án'}
+                        className="text-[13px] text-slate-600 truncate mt-0.5"
+                      >
                         {lead.projectName ? lead.projectName : 'Chưa cập nhật tên dự án'}
                       </p>
                       <span className="font-mono text-[11px] text-slate-500 mt-0.5 block">
@@ -391,7 +400,7 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
         </div>
 
         {/* Bảng 7 cột dạng hàng thẻ tách biệt rõ từng Lead (border-spacing-y-2.5 trên nền slate-100/80) */}
-        <div className="hidden md:block bg-slate-100/80 border border-slate-200/90 rounded-2xl p-2.5 overflow-visible shadow-2xs">
+        <div className="hidden lg:block bg-slate-100/80 border border-slate-200/90 rounded-2xl p-2.5 overflow-visible shadow-2xs">
           {(hasAnyActiveFilter || hasDateFilter) && (
             <div className="px-3.5 py-2 mb-2 rounded-xl bg-blue-50/90 border border-blue-200 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-[#0F275C] font-medium">
@@ -715,6 +724,7 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
                                 e.stopPropagation();
                                 onOpenLeadDetail(lead.id);
                               }}
+                              data-full-text={primaryCustomerLabel}
                               className="font-semibold text-slate-900 group-hover:text-[#1E3A8A] hover:underline truncate text-left block focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
                             >
                               {primaryCustomerLabel}
@@ -734,7 +744,10 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
                             )}
                           </div>
                           {secondaryProjectLine ? (
-                            <div className="text-xs text-slate-600 truncate max-w-full leading-relaxed">
+                            <div
+                              data-full-text={secondaryProjectLine}
+                              className="text-xs text-slate-600 truncate max-w-full leading-relaxed"
+                            >
                               {secondaryProjectLine}
                             </div>
                           ) : lead.hasMissingSubjectContent ? (
@@ -758,7 +771,10 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
                               {lead.phone}
                             </div>
                             {hasCompany && lead.contactName && (
-                              <div className="text-xs text-slate-600 truncate max-w-full">
+                              <div
+                                data-full-text={lead.contactName}
+                                className="text-xs text-slate-600 truncate max-w-full"
+                              >
                                 {lead.contactName}
                               </div>
                             )}
@@ -800,7 +816,10 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
                               <div className="flex flex-col items-start gap-1">
                                 {(primaryProduct || pitchTags.length > 0) && (
                                   <div className="flex items-center gap-1.5 flex-wrap max-w-full">
-                                    <span className="px-2.5 py-0.5 rounded-md bg-blue-50 text-[#1E3A8A] border border-blue-200/80 text-xs font-semibold truncate max-w-full">
+                                    <span
+                                      data-full-text={displayProductLabel}
+                                      className="px-2.5 py-0.5 rounded-md bg-blue-50 text-[#1E3A8A] border border-blue-200/80 text-xs font-semibold truncate max-w-full"
+                                    >
                                       {displayProductLabel}
                                     </span>
                                     {extraCount > 0 && (
@@ -903,7 +922,10 @@ export const LeadListAndKanbanView = React.memo(function LeadListAndKanbanView({
 
                         {/* Cột 5: Sales phụ trách */}
                         <td className="py-4 px-3 align-middle bg-white group-hover:bg-blue-50/50 border-y border-slate-200/90">
-                          <div className="text-xs font-semibold text-slate-900 truncate max-w-full">
+                          <div
+                            data-full-text={lead.assignedSalesName || 'Chưa phân bổ'}
+                            className="text-xs font-semibold text-slate-900 truncate max-w-full"
+                          >
                             {lead.assignedSalesName || 'Chưa phân bổ'}
                           </div>
                           <div className="mt-1">

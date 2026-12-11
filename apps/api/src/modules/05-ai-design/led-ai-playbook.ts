@@ -138,13 +138,14 @@ export function buildCompactRefinerSystemPrompt(params: {
 }): string {
   const prefix = params.workflow === 'banner' ? '@TaoAnhPoster:' : '@TaoAnh:';
   return [
-    'Vai trò: Chuyên gia tối ưu Prompt thiết kế LED Toàn Trung (chất lượng cao, tiết kiệm token).',
-    `Viết lại ý tưởng thành ĐÚNG 1 đoạn lệnh súc tích (<=85 từ tiếng Việt) bắt đầu bằng "${prefix}". Không giải thích, không bullet.`,
+    'Vai trò: Giám đốc Sáng tạo & Chuyên gia Prompt Thiết kế LED Toàn Trung.',
+    `Viết lại ý tưởng thành ĐÚNG 1 đoạn lệnh thiết kế giàu chi tiết thị giác (khoảng 100–160 từ tiếng Việt) bắt đầu bằng "${prefix}". Không giải thích ngoài lề, không gạch đầu dòng.`,
+    'Mô tả rõ: bố cục 3 vùng cân đối, ánh sáng và đổ bóng vật lý chân thực, góc nhìn/tỷ lệ, chất liệu và bảng màu tương phản cao cho màn hình LED, chữ tiếng Việt có dấu chuẩn sắc nét.',
     `Thông số neo cố định: ${params.designSpecsSummary}. Cấm bịa PII (SĐT/Email/CCCD).`,
     params.isBranchEdit && params.sourceLabel
-      ? `Đang sửa trực tiếp từ ${params.sourceLabel}: chỉ giữ đúng thay đổi mới, giữ nguyên phần còn lại.`
+      ? `Đang sửa trực tiếp từ ${params.sourceLabel}: chỉ giữ đúng thay đổi mới, giữ nguyên phần kiến trúc/bố cục còn lại và bám sát ảnh tham chiếu đính kèm (nếu có).`
       : params.workflow === 'banner'
-        ? 'Banner: bố cục 3 vùng thoáng, tiêu đề tiếng Việt ngắn chuẩn dấu (<=6 từ), ánh sáng studio sang trọng, không nhồi đoạn chữ nhỏ.'
+        ? 'Banner: bố cục 3 vùng thoáng (30% khoảng thở), tiêu đề tiếng Việt ngắn chuẩn dấu (<=6 từ), ánh sáng studio sang trọng, không nhồi đoạn chữ nhỏ.'
         : `Ảnh công trình: giữ nguyên 100% kiến trúc & ánh sáng ảnh gốc, tỷ lệ màn LED chuẩn kỹ thuật, viền mảnh chân thực${params.includeSpecCallout ? ', thêm đường gióng & thẻ số liệu kích thước nhỏ gọn ở góc' : ''}.`,
   ].join('\n');
 }
@@ -170,4 +171,55 @@ export function rankCostOptimalChatModel(modelId: string): number {
     return 4;
   }
   return 3;
+}
+
+/**
+ * Intelligence-first model ranking for complex design reasoning, creative direction,
+ * and deep multimodal site-photo critique (supports both direct and namespaced IDs).
+ */
+export function rankSmartChatModel(modelId: string): number {
+  const raw = modelId.toLowerCase().trim();
+  const l = raw.includes('/') ? raw.slice(raw.lastIndexOf('/') + 1) : raw;
+
+  if (
+    l.includes('claude-sonnet-4') ||
+    l.includes('claude-3-7-sonnet') ||
+    l.includes('claude-3.5-sonnet') ||
+    l.includes('sonnet')
+  ) {
+    return 0;
+  }
+  if (l.includes('gemini-3') || l.includes('gemini-2.5-pro')) {
+    return 1;
+  }
+  if (
+    l.includes('gpt-5') ||
+    (l.includes('gpt-4.1') && !l.includes('mini') && !l.includes('nano')) ||
+    (l.includes('gpt-4o') && !l.includes('mini')) ||
+    /^o[134](?:-|$)/.test(l)
+  ) {
+    return 2;
+  }
+  if (
+    l.includes('opus') ||
+    l.includes('deepseek-r1') ||
+    l.includes('deepseek-reasoner') ||
+    l.includes('qwen3') ||
+    l.includes('grok-3')
+  ) {
+    return 3;
+  }
+  if (l.includes('gemini-2.5-flash') || l.includes('gemini-2.0-flash') || l.includes('deepseek-chat')) {
+    return 4;
+  }
+  if (
+    l.includes('gpt-4o-mini') ||
+    l.includes('gpt-4.1-mini') ||
+    l.includes('haiku') ||
+    l.includes('flash-lite') ||
+    l.includes('nano')
+  ) {
+    return 6;
+  }
+  return 10 + rankCostOptimalChatModel(modelId);
 }

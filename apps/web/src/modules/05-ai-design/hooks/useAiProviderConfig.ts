@@ -24,6 +24,38 @@ export interface TestAiConnectionResult {
   providerStatus?: ProviderStatusInfo;
 }
 
+function rankClientSmartChatModel(id: string): number {
+  const raw = id.toLowerCase().trim();
+  const l = raw.includes('/') ? raw.slice(raw.lastIndexOf('/') + 1) : raw;
+  if (l.includes('sonnet')) return 0;
+  if (l.includes('gemini-3') || l.includes('gemini-2.5-pro')) return 1;
+  if (l.includes('gpt-5') || (l.includes('gpt-4.1') && !l.includes('mini')) || (l.includes('gpt-4o') && !l.includes('mini'))) return 2;
+  if (l.includes('opus') || l.includes('deepseek-r1') || l.includes('qwen3') || l.includes('grok-3')) return 3;
+  if (l.includes('gemini-2.5-flash') || l.includes('gemini-2.0-flash')) return 4;
+  if (l.includes('mini') || l.includes('haiku') || l.includes('lite') || l.includes('nano')) return 7;
+  return 5;
+}
+
+function rankClientFastChatModel(id: string): number {
+  const raw = id.toLowerCase().trim();
+  const l = raw.includes('/') ? raw.slice(raw.lastIndexOf('/') + 1) : raw;
+  if (l.includes('gemini-2.5-flash') || l.includes('gpt-4o-mini') || l.includes('gpt-4.1-mini')) return 0;
+  if (l.includes('flash') || l.includes('haiku') || l.includes('mini') || l.includes('lite') || l.includes('nano')) return 1;
+  if (l.includes('gpt-4o') || l.includes('sonnet')) return 3;
+  return 5;
+}
+
+function rankClientImageModel(id: string): number {
+  const l = id.toLowerCase();
+  if (l.includes('gpt-image-2.5')) return 0;
+  if (l.includes('gpt-image-1')) return 1;
+  if (l.includes('imagen-3')) return 2;
+  if (l.includes('gemini') && l.includes('image')) return 3;
+  if (l.includes('flux')) return 4;
+  if (l.includes('dall-e-3')) return 5;
+  return 10;
+}
+
 /**
  * Manages M05 AI provider & model configuration, keeping Chat Consultant model state
  * strictly separate from Image Generation model state.
@@ -52,6 +84,7 @@ export function useAiProviderConfig(params: {
   const [taoAnhExecStrategy, setTaoAnhExecStrategy] = useState<'smart_hybrid' | 'cloud_direct'>(
     'smart_hybrid'
   );
+  const [aiIntelligenceMode, setAiIntelligenceMode] = useState<'smart' | 'fast'>('smart');
   const [showAiConfigModal, setShowAiConfigModal] = useState(false);
   const [aiModalTab, setAiModalTab] = useState<'select_ai' | 'setting_ai'>('select_ai');
   const [configModalProviderId, setConfigModalProviderId] =
@@ -102,6 +135,10 @@ export function useAiProviderConfig(params: {
       if (savedStrat === 'smart_hybrid' || savedStrat === 'cloud_direct') {
         setTaoAnhExecStrategy(savedStrat);
       }
+      const savedIntel = window.localStorage.getItem('toantrung_m05_ai_intelligence_v1');
+      if (savedIntel === 'smart' || savedIntel === 'fast') {
+        setAiIntelligenceMode(savedIntel);
+      }
     } catch {
       // ignore client storage errors
     }
@@ -143,20 +180,41 @@ export function useAiProviderConfig(params: {
       if (!status.isConfigured && !googleProv && !customProv) {
         setConsultantModelName('Chưa kết nối khóa AI (Dựng nội bộ)');
       } else if (googleProv) {
+        const googleChatCandidates = (googleProv.models || [])
+          .filter((m) => !isImageOnlyModelId(m.id))
+          .map((m) => m.id)
+          .sort((a, b) => rankClientSmartChatModel(a) - rankClientSmartChatModel(b));
+        const googleImgCandidates = (googleProv.models || [])
+          .filter((m) => isImageOnlyModelId(m.id))
+          .map((m) => m.id)
+          .sort((a, b) => rankClientImageModel(a) - rankClientImageModel(b));
         const googleChatModel =
-          googleProv.models?.find((m) => !isImageOnlyModelId(m.id))?.id ||
+          googleChatCandidates[0] ||
           (googleProv.activeModel && !isImageOnlyModelId(googleProv.activeModel)
             ? googleProv.activeModel
             : 'gemini-2.5-flash');
         setConsultantProviderId('google_imagen');
         setConsultantModelId(googleChatModel);
         setConsultantModelName(`Google ${googleChatModel}`);
+        if (googleImgCandidates[0] && isImageOnlyModelId(defModel) === false) {
+          setSelectedModelId(googleImgCandidates[0]);
+        }
       } else if (customProv) {
-        const customChatModel =
-          customProv.models?.find((m) => !isImageOnlyModelId(m.id))?.id || 'gpt-4o-mini';
+        const customChatCandidates = (customProv.models || [])
+          .filter((m) => !isImageOnlyModelId(m.id))
+          .map((m) => m.id)
+          .sort((a, b) => rankClientSmartChatModel(a) - rankClientSmartChatModel(b));
+        const customImgCandidates = (customProv.models || [])
+          .filter((m) => isImageOnlyModelId(m.id))
+          .map((m) => m.id)
+          .sort((a, b) => rankClientImageModel(a) - rankClientImageModel(b));
+        const customChatModel = customChatCandidates[0] || 'gpt-4o';
         setConsultantProviderId(customProv.providerId);
         setConsultantModelId(customChatModel);
         setConsultantModelName(customProv.providerName || customChatModel);
+        if (customImgCandidates[0] && !isImageOnlyModelId(defModel)) {
+          setSelectedModelId(customImgCandidates[0]);
+        }
       } else if (!isImageOnlyModelId(defModel)) {
         setConsultantProviderId(defPid);
         setConsultantModelId(defModel);
@@ -318,19 +376,30 @@ export function useAiProviderConfig(params: {
             setProviderStatus(saveRes.providerStatus);
           }
         }
-        const discoveredCount = testRes.discoveredModels?.length || 0;
-        const foundModelObj = testRes.discoveredModels?.find((m) => m.id === verifiedModel);
+        const discovered = testRes.discoveredModels || [];
+        const discoveredCount = discovered.length;
+        const bestImgModel = discovered
+          .filter((m) => isImageOnlyModelId(m.id))
+          .sort((a, b) => rankClientImageModel(a.id) - rankClientImageModel(b.id))[0];
+        const bestChatModel = discovered
+          .filter((m) => !isImageOnlyModelId(m.id))
+          .sort((a, b) => rankClientSmartChatModel(a.id) - rankClientSmartChatModel(b.id))[0];
+
+        const nextImgModelId = bestImgModel?.id || (!isImageOnlyModelId(verifiedModel) ? selectedModelId : verifiedModel);
+        const nextChatModelId = bestChatModel?.id || (!isImageOnlyModelId(verifiedModel) ? verifiedModel : consultantModelId);
+        const foundChatObj = bestChatModel || discovered.find((m) => m.id === nextChatModelId);
+
         setSelectedProviderId(finalPid);
         setConfigModalProviderId(finalPid);
-        setSelectedModelId(verifiedModel);
+        setSelectedModelId(nextImgModelId);
         setConsultantProviderId(finalPid);
-        setConsultantModelId(verifiedModel);
-        setConsultantModelName(foundModelObj?.name || verifiedModel);
+        setConsultantModelId(nextChatModelId);
+        setConsultantModelName(foundChatObj?.name || nextChatModelId);
         setGmailGeminiKeyInput('');
         setSuccessToast(
           discoveredCount > 0
-            ? `Đã tự động nhận diện API & phân loại ${discoveredCount} Model! Đang dùng: ${foundModelObj?.name || verifiedModel}.`
-            : `Đã kết nối thành công API (${verifiedModel} · ${testRes.latencyMs}ms)!`
+            ? `Đã tự động nhận diện ${discoveredCount} Model! Chat: ${foundChatObj?.name || nextChatModelId}${bestImgModel ? ` · Tạo ảnh: ${bestImgModel.name}` : ''}.`
+            : `Đã kết nối thành công API (${nextChatModelId} · ${testRes.latencyMs}ms)!`
         );
       }
     } catch (err) {
@@ -466,6 +535,24 @@ export function useAiProviderConfig(params: {
     setSuccessToast('Đã xoá Model AI tùy chỉnh khỏi danh sách.');
   };
 
+  const toggleAiIntelligenceMode = useCallback(() => {
+    const next = aiIntelligenceMode === 'smart' ? 'fast' : 'smart';
+    setAiIntelligenceMode(next);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('toantrung_m05_ai_intelligence_v1', next);
+    }
+    const chatModels = autoDiscoveredModels.filter((m) => m.category === 'chat');
+    if (chatModels.length > 0) {
+      const rankFn = next === 'smart' ? rankClientSmartChatModel : rankClientFastChatModel;
+      const best = [...chatModels].sort((a, b) => rankFn(a.id) - rankFn(b.id))[0];
+      if (best) {
+        setConsultantModelId(best.id);
+        setConsultantModelName(best.name);
+        setConsultantProviderId(best.providerId);
+      }
+    }
+  }, [aiIntelligenceMode, autoDiscoveredModels]);
+
   return {
     providerStatus,
     setProviderStatus,
@@ -481,6 +568,9 @@ export function useAiProviderConfig(params: {
     setSelectedModelId,
     taoAnhExecStrategy,
     setTaoAnhExecStrategy,
+    aiIntelligenceMode,
+    setAiIntelligenceMode,
+    toggleAiIntelligenceMode,
     showAiConfigModal,
     setShowAiConfigModal,
     aiModalTab,

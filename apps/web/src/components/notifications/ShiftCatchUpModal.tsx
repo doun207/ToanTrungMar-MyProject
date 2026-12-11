@@ -9,6 +9,8 @@ import {
   Bell,
   BellRing,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Globe,
   Moon,
@@ -28,6 +30,7 @@ import {
 export interface ShiftBriefingLeadItem {
   id: number;
   leadCode: string;
+  version?: number;
   customerLabel: string;
   phone: string;
   projectName: string | null;
@@ -65,6 +68,8 @@ export interface ShiftBriefingDto {
 interface SystemAnomalySummary {
   id: string;
   title: string;
+  evidenceText?: string;
+  recommendedAction?: string;
   actionHref: string;
 }
 
@@ -109,12 +114,15 @@ export function ShiftCatchUpModal({
         onPendingCountChange?.(data.totalPendingCount, data.offHoursCount);
 
         if (opts?.autoPopup && data.totalPendingCount > 0 && typeof window !== 'undefined') {
-          const urlParams = new URLSearchParams(window.location.search);
-          const wantsBriefing = urlParams.get('briefing') === '1';
-          const storageKey = `tt_shift_briefing_seen_${userId}_${data.shiftKey}`;
-          const alreadySeen = window.localStorage.getItem(storageKey) === '1';
-          if (wantsBriefing || (!alreadySeen && data.isWithinBusinessHours)) {
-            setOpen(true);
+          const isSalesWorkspace = window.location.pathname.startsWith('/sales');
+          if (!isSalesWorkspace) {
+            const urlParams = new URLSearchParams(window.location.search);
+            const wantsBriefing = urlParams.get('briefing') === '1';
+            const storageKey = `tt_shift_briefing_seen_${userId}_${data.shiftKey}`;
+            const alreadySeen = window.localStorage.getItem(storageKey) === '1';
+            if (wantsBriefing || (!alreadySeen && data.isWithinBusinessHours)) {
+              setOpen(true);
+            }
           }
         }
       } catch {
@@ -196,7 +204,7 @@ export function ShiftCatchUpModal({
             id: 'handovers',
             title: 'Lead được bàn giao chờ bạn tiếp nhận',
             count: briefing.pendingHandovers.length,
-            href: '/leads?unreceived=1',
+            href: '/sales?briefing=1&tab=handover',
             tone: 'amber' as const,
             icon: ArrowRightLeft,
           },
@@ -209,7 +217,7 @@ export function ShiftCatchUpModal({
             title: 'Lead mới đổ về chưa bấm Tiếp nhận',
             count: briefing.unreceivedLeads.length,
             badgeText: unreceivedOffHours > 0 ? `${unreceivedOffHours} ngoài giờ` : undefined,
-            href: '/leads?unreceived=1',
+            href: '/sales?briefing=1&tab=unreceived',
             tone: 'blue' as const,
             icon: UserCheck,
           },
@@ -221,7 +229,7 @@ export function ShiftCatchUpModal({
             id: 'overdue_quotes',
             title: 'Báo giá quá 7 ngày chưa phản hồi',
             count: overdueQuotes,
-            href: '/leads?overdue7d=1',
+            href: '/sales?briefing=1&tab=quote_overdue',
             tone: 'rose' as const,
             icon: Clock,
           },
@@ -266,9 +274,13 @@ export function ShiftCatchUpModal({
       role="dialog"
       aria-modal="true"
       aria-label="Nhắc việc tự động đầu ca"
+      onClick={() => setOpen(false)}
       className="fixed inset-0 z-[80] bg-slate-900/55 flex items-center justify-center p-3 sm:p-5"
     >
-      <div className="w-full max-w-xl max-h-[88vh] flex flex-col rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-xl max-h-[88vh] flex flex-col rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden"
+      >
         {/* Header */}
         <div className="shrink-0 px-5 py-4 bg-gradient-to-r from-[#0F275C] to-[#1E3A8A] text-white flex items-start justify-between gap-3">
           <div className="space-y-1 min-w-0">
@@ -290,10 +302,11 @@ export function ShiftCatchUpModal({
                 {briefing.scheduleSummary}
               </span>
             </div>
-            <h2 className="text-base sm:text-lg font-bold tracking-tight flex items-center gap-2">
+            <h2 className="text-base sm:text-lg font-bold tracking-tight flex flex-wrap items-center gap-2">
               <BellRing className="w-4 h-4 text-amber-300 shrink-0" />
-              <span>
-                Nhắc việc tự động · Đầu ca ({headlineItems.length + (anomalies.length > 0 ? 1 : 0)} đầu mục)
+              <span>Nhắc việc tự động · Đầu ca</span>
+              <span className="px-2 py-0.5 rounded-full bg-white/15 text-blue-100 text-[11px] font-bold tabular-nums">
+                {headlineItems.length + (anomalies.length > 0 ? 1 : 0)} đầu mục
               </span>
             </h2>
           </div>
@@ -378,34 +391,55 @@ export function ShiftCatchUpModal({
               })}
 
               {anomalies.length > 0 && (
-                <div className="px-4 py-3 space-y-2">
-                  <div className="flex items-center justify-between gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setShowAnomalyDetails((v) => !v)}
-                      className="flex items-center gap-3 min-w-0 text-left flex-1"
-                    >
+                <div className="px-4 py-3 space-y-2.5">
+                  <button
+                    type="button"
+                    data-testid="shift-anomalies-toggle"
+                    aria-expanded={showAnomalyDetails}
+                    onClick={() => setShowAnomalyDetails((v) => !v)}
+                    className="w-full flex items-center justify-between gap-3 text-left"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
                       <span className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 grid place-items-center shrink-0">
                         <AlertTriangle className="w-4 h-4" />
                       </span>
-                      <span className="font-bold text-slate-900 truncate">
-                        • Cảnh báo hệ thống cần kiểm tra ({showAnomalyDetails ? 'thu gọn' : 'bấm xem'})
+                      <span className="font-bold text-slate-900">
+                        • Cảnh báo hệ thống cần kiểm tra
                       </span>
-                    </button>
-                    <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-extrabold tabular-nums shrink-0">
-                      {anomalies.length}
-                    </span>
-                  </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-extrabold tabular-nums">
+                        {anomalies.length}
+                      </span>
+                      {showAnomalyDetails ? (
+                        <ChevronUp className="w-4 h-4 text-slate-400" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4 text-slate-400" />
+                      )}
+                    </div>
+                  </button>
 
                   {showAnomalyDetails && (
-                    <ul className="pl-11 space-y-1">
+                    <ul className="pl-11 space-y-2 pt-0.5">
                       {anomalies.map((a) => (
-                        <li key={a.id} className="flex items-center justify-between gap-2 text-[11px]">
-                          <span className="text-slate-700 truncate">– {a.title}</span>
+                        <li key={a.id} className="flex items-start justify-between gap-3 text-[11px]">
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <p className="text-slate-800 font-medium leading-snug break-words">
+                              – {a.title}
+                            </p>
+                            {a.evidenceText && (
+                              <p
+                                data-full-text={a.evidenceText}
+                                className="text-[10.5px] text-slate-500 leading-snug break-words pl-2.5"
+                              >
+                                {a.evidenceText}
+                              </p>
+                            )}
+                          </div>
                           <Link
                             href={a.actionHref}
                             onClick={handleAcknowledgeShift}
-                            className="font-semibold text-[#1E3A8A] hover:underline shrink-0"
+                            className="font-semibold text-[#1E3A8A] hover:underline shrink-0 pt-0.5"
                           >
                             Kiểm tra →
                           </Link>

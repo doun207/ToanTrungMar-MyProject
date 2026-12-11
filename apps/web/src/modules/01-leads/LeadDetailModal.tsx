@@ -142,10 +142,10 @@ export function LeadDetailModal({
   ];
 
   return (
-    <div className="fixed inset-0 z-[60] bg-slate-900/50 flex items-center justify-center p-2.5 sm:p-4 overflow-hidden">
-      <div className="bg-white w-full max-w-5xl xl:max-w-[1160px] max-h-[94vh] rounded-2xl shadow-xl border border-slate-200 flex flex-col overflow-hidden text-sm animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-[60] bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-hidden">
+      <div className="bg-white w-full max-w-5xl xl:max-w-[1160px] max-h-[96dvh] sm:max-h-[94vh] rounded-t-3xl sm:rounded-2xl shadow-xl border border-slate-200 flex flex-col overflow-hidden text-sm animate-in fade-in zoom-in-95 duration-150">
         {/* Header Gọn Sạch */}
-        <div className="px-5 py-3.5 border-b border-slate-200 bg-white shrink-0">
+        <div className="px-4 sm:px-5 py-3 sm:py-3.5 border-b border-slate-200 bg-white shrink-0">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -155,7 +155,12 @@ export function LeadDetailModal({
                 >
                   {formatCompactLeadCode(selectedLead.leadCode)}
                 </span>
-                <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 truncate max-w-[440px]">
+                <h2
+                  data-full-text={
+                    selectedLead.companyName || selectedLead.contactName || selectedLead.phone
+                  }
+                  className="font-display text-base sm:text-lg font-bold text-slate-900 truncate max-w-full sm:max-w-[440px]"
+                >
                   {selectedLead.companyName || selectedLead.contactName || selectedLead.phone}
                 </h2>
                 <span
@@ -187,7 +192,10 @@ export function LeadDetailModal({
 
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
                 {selectedLead.projectName && (
-                  <span className="font-medium text-slate-700 truncate max-w-[300px]">
+                  <span
+                    data-full-text={selectedLead.projectName}
+                    className="font-medium text-slate-700 truncate max-w-full sm:max-w-[300px]"
+                  >
                     Dự án: {selectedLead.projectName}
                   </span>
                 )}
@@ -253,7 +261,7 @@ export function LeadDetailModal({
         <div
           role="tablist"
           aria-label="Chi tiết hồ sơ Lead"
-          className="flex items-center justify-between px-5 border-b border-slate-200 bg-slate-50/60 shrink-0 gap-2 overflow-x-auto"
+          className="flex items-center justify-between px-4 sm:px-5 border-b border-slate-200 bg-slate-50/60 shrink-0 gap-2 overflow-x-auto [scrollbar-width:none]"
         >
           <div className="flex items-center gap-1">
             {tabs.map((tab) => {
@@ -309,7 +317,7 @@ export function LeadDetailModal({
           onChangeCapture={() => {
             isDetailDirtyRef.current = true;
           }}
-          className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 bg-slate-50/40"
+          className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-3.5 bg-slate-50/40 safe-area-pb"
         >
           {/* Hiển thị thông báo lỗi / thành công ngay trong Modal */}
           {errorMsg && (

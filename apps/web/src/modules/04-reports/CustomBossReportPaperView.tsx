@@ -814,7 +814,7 @@ export function CustomBossReportPaperView({
       </div>
 
       {/* Khối chữ ký xác nhận cuối bài báo cáo */}
-      <div className="pt-6 mt-6 border-t border-slate-200 grid grid-cols-3 gap-4 text-center text-xs break-inside-avoid">
+      <div className="pt-6 mt-6 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-4 text-center text-xs break-inside-avoid">
         <div>
           <div className="font-bold text-slate-800">Người lập báo cáo</div>
           <div className="text-[11px] text-slate-400 italic">(Ký, ghi rõ họ tên)</div>

@@ -12,10 +12,11 @@ import type { RoutedCommandResult } from './command-router';
 import type { ProjectDesignContext } from './design-context';
 import type { StoredMetadata } from './design-mappers';
 import { evaluateLedTechnicalConfig } from './led-technical.engine';
-import { rankCostOptimalChatModel } from './led-ai-playbook';
+import { rankCostOptimalChatModel, rankSmartChatModel } from './led-ai-playbook';
 import {
   formatVietnamNowLabel,
   gatherLiveWebGrounding,
+  shouldTriggerWebResearch,
 } from './live-web-grounding';
 import {
   AiDesignProviderFactory,
@@ -23,11 +24,28 @@ import {
   resolveEffectiveProviderCredential,
 } from './providers';
 
-function extractActionableImageCommand(rawAiText: string): {
+function extractGatewayMessageText(content: unknown): string {
+  if (typeof content === 'string') return content.trim();
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => {
+        if (typeof part === 'string') return part;
+        if (part && typeof part === 'object' && 'text' in part && typeof part.text === 'string') {
+          return part.text;
+        }
+        return '';
+      })
+      .join('')
+      .trim();
+  }
+  return '';
+}
+
+export function extractActionableImageCommand(rawAiText: string): {
   cleanReply: string;
   suggestedCommand?: string;
 } {
-  // Match fenced code blocks or single lines containing @TaoAnhPoster / @banner / @taobanner / @TaoAnh / @taoanh / @suaanh
+  // Match fenced code blocks or single lines (including prefixed hints like "👉 @TaoAnhPoster: ...")
   const fenceRegex =
     /```[a-z]*\s*\n?\s*(@(?:TaoAnhPoster|taobanner|banner|TaoAnh|taoanh|suaanh)\s*:?[\s\S]*?)\s*```/i;
   const fenceMatch = rawAiText.match(fenceRegex);
@@ -46,12 +64,13 @@ function extractActionableImageCommand(rawAiText: string): {
   }
 
   const lineRegex =
-    /(?:^|\n)\s*(?:[-•*>]\s*)?[`*]*(@(?:TaoAnhPoster|taobanner|banner|TaoAnh|taoanh|suaanh)\s*:?[^\n`]+)[`*]*/i;
+    /(?:^|\n)\s*(?:[-•*>✨\s]|👉|📌|🎯)*(?:[^\n@]{0,60}:\s*)?[`*]*(@(?:TaoAnhPoster|taobanner|banner|TaoAnh|taoanh|suaanh)\s*:?[^\n`]+)[`*]*/i;
   const lineMatch = rawAiText.match(lineRegex);
   if (lineMatch && lineMatch[1]) {
     const cmd = lineMatch[1]
       .replace(/\*\*/g, '')
       .replace(/`/g, '')
+      .replace(/\s+/g, ' ')
       .trim();
     const cleaned = rawAiText
       .replace(lineMatch[0], '\n')
@@ -63,6 +82,54 @@ function extractActionableImageCommand(rawAiText: string): {
   }
 
   return { cleanReply: rawAiText };
+}
+
+export function buildOrderedChatCandidates(params: {
+  requestedModel?: string;
+  discoveredModels: string[];
+  fallbackModels: string[];
+  intelligenceMode: 'smart' | 'fast';
+  maxCandidates?: number;
+}): string[] {
+  const {
+    requestedModel = '',
+    discoveredModels,
+    fallbackModels,
+    intelligenceMode,
+    maxCandidates = 5,
+  } = params;
+  const rankFn = intelligenceMode === 'fast' ? rankCostOptimalChatModel : rankSmartChatModel;
+  const sortedDiscovered = [...discoveredModels].sort((a, b) => rankFn(a) - rankFn(b));
+  const cleanRequested = requestedModel.trim();
+
+  if (!cleanRequested) {
+    return Array.from(new Set([...sortedDiscovered, ...fallbackModels].filter(Boolean))).slice(
+      0,
+      maxCandidates
+    );
+  }
+
+  // In 'smart' mode, upgrade a weak stored/selected model (e.g. haiku / flash-lite / gpt-4o-mini)
+  // behind genuinely stronger models discovered for this API key.
+  if (intelligenceMode === 'smart' && rankSmartChatModel(cleanRequested) >= 6) {
+    const strongDiscovered = sortedDiscovered.filter(
+      (id) => id !== cleanRequested && rankSmartChatModel(id) <= 3
+    );
+    if (strongDiscovered.length > 0) {
+      return Array.from(
+        new Set([
+          ...strongDiscovered,
+          cleanRequested,
+          ...sortedDiscovered,
+          ...fallbackModels,
+        ].filter(Boolean))
+      ).slice(0, maxCandidates);
+    }
+  }
+
+  return Array.from(
+    new Set([cleanRequested, ...sortedDiscovered, ...fallbackModels].filter(Boolean))
+  ).slice(0, maxCandidates);
 }
 
 export function buildConsultantReplyAndSuggestedPrompt(params: {
@@ -250,6 +317,144 @@ function isImageOnlyModelId(id: string): boolean {
   );
 }
 
+function isNonChatUtilityModelId(id: string): boolean {
+  const lower = id.toLowerCase();
+  return (
+    lower.includes('embedding') ||
+    lower.includes('whisper') ||
+    lower.includes('tts') ||
+    lower.includes('moderation') ||
+    lower.includes('transcribe') ||
+    lower.includes('rerank') ||
+    lower.includes('audio-only') ||
+    lower.includes('realtime')
+  );
+}
+
+export function shouldAttachVisualContext(params: {
+  prompt: string;
+  taskCode?: string;
+  hasProductPhotos: boolean;
+  hasActivePhoto: boolean;
+}): boolean {
+  if (!params.hasActivePhoto && !params.hasProductPhotos) {
+    return false;
+  }
+  if (params.taskCode === 'brief_analyze' || params.hasProductPhotos) {
+    return true;
+  }
+  const clean = (params.prompt || '').trim();
+  const lower = clean.toLowerCase();
+
+  // Short greetings or pure non-visual utility questions skip Vision bytes to keep latency fast
+  if (
+    clean.length < 25 &&
+    /^(xin\s*chào|chào|hi|hello|hey|alo|ok|oke|ừ|dạ|vâng|cảm\s*ơn|thank|test|ping)\b/i.test(lower)
+  ) {
+    return false;
+  }
+  if (/^\s*\d+(?:[.,]\d+)?\s*[+\-*/x×:]\s*\d+(?:[.,]\d+)?\s*[=?]?\s*$/i.test(clean)) {
+    return false;
+  }
+  if (
+    /\b(thời\s*tiết|nhiệt\s*độ|dự\s*báo|tỷ\s*giá|ngoại\s*tệ|giá\s*vàng|giá\s*xăng|vn-?index|bitcoin|tin\s*tức)\b/i.test(
+      lower
+    ) &&
+    !/ảnh|hình|thiết\s*kế|banner|poster|màn\s*hình|phối\s*cảnh|màu|sửa|góp\s*ý|đẹp/i.test(lower)
+  ) {
+    return false;
+  }
+  if (
+    /nhìn\s*ảnh|xem\s*ảnh|phân\s*tích|đánh\s*giá|góp\s*ý|nhận\s*xét|trong\s*bức\s*ảnh|ảnh\s*này|hình\s*này|thiết\s*kế|phối\s*cảnh|banner|poster|sửa|chỉnh|đổi|thêm|bớt|màu|ánh\s*sáng|bố\s*cục|chữ|slogan|logo|vị\s*trí|lắp|màn\s*hình|kích\s*thước|phương\s*án|đẹp/i.test(
+      lower
+    )
+  ) {
+    return true;
+  }
+  return clean.length >= 25;
+}
+
+export function buildSmartDesignSystemInstruction(params: {
+  projectName?: string;
+  dbType: 'banner' | '3d_perspective';
+  widthM: number;
+  heightM: number;
+  bannerWidthPx: number;
+  bannerHeightPx: number;
+  aspectRatio: string;
+  pitch: string;
+  screenStyle: 'flat' | 'curved' | 'corner_90';
+  cabinetModelCode?: string | null;
+  placementQuad?: QuadCoordinatesDto | null;
+  photosCount: number;
+  versionsCount: number;
+  activeSourceVersionNumber?: number | null;
+  productNames: string[];
+  designBrief?: ProjectDesignContext['fields'] extends never
+    ? never
+    : StoredMetadata['designBrief'];
+  hasVisionAttached: boolean;
+  liveGroundingContextText?: string | null;
+}): string {
+  const techEval = evaluateLedTechnicalConfig({
+    widthMm: Math.round(params.widthM * 1000),
+    heightMm: Math.round(params.heightM * 1000),
+    pixelPitch: params.pitch,
+    cabinetModelCode: params.cabinetModelCode ?? undefined,
+    screenStyle: params.screenStyle,
+  });
+  const areaM2 = Number((params.widthM * params.heightM).toFixed(2));
+  const styleDesc =
+    params.screenStyle === 'curved'
+      ? 'Màn hình cong'
+      : params.screenStyle === 'corner_90'
+        ? 'Màn hình vuông góc 90°'
+        : 'Màn hình phẳng viền mỏng';
+  const quadSummary = params.placementQuad
+    ? `Đã chấm khung 4 góc A(${Math.round(params.placementQuad.topLeft.x)}%,${Math.round(params.placementQuad.topLeft.y)}%) → C(${Math.round(params.placementQuad.bottomRight.x)}%,${Math.round(params.placementQuad.bottomRight.y)}%)`
+    : 'Chưa chấm khung 4 góc lắp đặt';
+
+  const briefLines: string[] = [];
+  if (params.designBrief) {
+    if (params.designBrief.objective) briefLines.push(`Mục tiêu: ${params.designBrief.objective}`);
+    if (params.designBrief.targetChannel) briefLines.push(`Kênh: ${params.designBrief.targetChannel}`);
+    if (params.designBrief.headlineText) briefLines.push(`Tiêu đề chính: "${params.designBrief.headlineText}"`);
+    if (params.designBrief.subheadlineText) briefLines.push(`Phụ đề: "${params.designBrief.subheadlineText}"`);
+    if (params.designBrief.ctaText) briefLines.push(`CTA: "${params.designBrief.ctaText}"`);
+    if (params.designBrief.brandPrimaryColor) briefLines.push(`Màu chủ đạo: ${params.designBrief.brandPrimaryColor}`);
+    if (params.designBrief.keepElementsNote) briefLines.push(`Giữ nguyên: ${params.designBrief.keepElementsNote}`);
+    if (params.designBrief.changeElementsNote) briefLines.push(`Cần đổi: ${params.designBrief.changeElementsNote}`);
+  }
+
+  return [
+    `Thời gian hiện tại (Việt Nam): ${formatVietnamNowLabel()}.`,
+    'Bạn là Giám đốc Sáng tạo & Chuyên gia Tư vấn Kỹ thuật Màn hình LED cao cấp của Toàn Trung — trả lời thông minh, sắc sảo, giàu kinh nghiệm thực chiến, tự nhiên và cực kỳ dễ hiểu.',
+    '- GIAO TIẾP SÂU SẮC & THỰC TẾ: Dùng tiếng Việt tự nhiên, logic chặt chẽ. KHÔNG dùng thuật ngữ AI hàn lâm ("prompt", "token", "model", "training data"), KHÔNG giảng giải cách gõ cú pháp lệnh `@`.',
+    '- TƯ DUY ĐA CHIỀU & CHỦ ĐỘNG: Đọc kỹ ngữ cảnh dự án bên dưới; nếu câu hỏi mang tính sáng tạo hoặc phân tích phương án, hãy đưa ra gợi ý cụ thể có chiều sâu (Tiêu đề ngắn chuẩn dấu tiếng Việt, bảng màu, tỷ lệ bố cục 3 vùng thoáng, ánh sáng/đổ bóng vật lý, giải pháp tối ưu tầm nhìn & tính thẩm mỹ). TUYỆT ĐỐI không hỏi vặn vẹo lặt vặt, không nói "tôi không có internet", và TUYỆT ĐỐI không bịa SĐT/Email/CCCD khách hàng.',
+    ...(params.hasVisionAttached
+      ? [
+          '- PHÂN TÍCH TRỰC QUAN TỪ ẢNH ĐÍNH KÈM: Đang có ảnh hiện trường / bản vẽ / ảnh sản phẩm đính kèm trong lượt này. Hãy quan sát kỹ chi tiết thật trong ảnh (ánh sáng, kết cấu tường/trần/sàn, vật cản, độ tương phản chữ, tỷ lệ màn hình hoặc sản phẩm) để nhận xét chính xác đúng với những gì nhìn thấy, KHÔNG đoán mò chung chung.',
+        ]
+      : []),
+    '- NÚT TẠO ẢNH TỰ ĐỘNG KHI LIÊN QUAN ĐẾN THIẾT KẾ/SỬA ẢNH: Khi nội dung trao đổi có đề xuất phương án hình ảnh/banner/poster/phối cảnh/chỉnh sửa ảnh, ở dòng cuối cùng hãy xuất đúng 1 dòng lệnh thật chi tiết bắt đầu bằng `@TaoAnhPoster: <mô tả chi tiết>`, `@TaoAnh: <mô tả chi tiết>` hoặc `@SuaAnh: <mô tả cần sửa trên ảnh đang xem>`. Giao diện sẽ tự chuyển dòng này thành nút bấm 1 chạm cho người dùng.',
+    '',
+    '=== HỒ SƠ NGỮ CẢNH DỰ ÁN ĐANG MỞ (ZERO-PII) ===',
+    `- Dự án: "${params.projectName || 'Dự án Thiết kế AI'}" · Loại: ${params.dbType === 'banner' ? `Banner/Poster (${params.bannerWidthPx}×${params.bannerHeightPx}px · tỷ lệ ${params.aspectRatio})` : `Phối cảnh 3D LED (${styleDesc})`}`,
+    `- Cấu hình LED: ${params.pitch} · ${params.widthM}m × ${params.heightM}m (${areaM2}m²) · Độ phân giải lý thuyết ${techEval.theoreticalResolutionWidthPx}×${techEval.theoreticalResolutionHeightPx}px · ${techEval.cabinetCount ? `${techEval.cabinetCount} cabinet` : `${techEval.moduleCount} module`} · ${quadSummary}`,
+    `- Tài nguyên đang có: ${params.photosCount} ảnh hiện trường · ${params.versionsCount} phiên bản AI đã tạo${params.activeSourceVersionNumber ? ` (đang mở bản R${params.activeSourceVersionNumber})` : ''}${params.productNames.length > 0 ? ` · Đính kèm ${params.productNames.length} ảnh SP: ${params.productNames.join(', ')}` : ''}`,
+    ...(briefLines.length > 0 ? [`- Brief Marketing: ${briefLines.join(' | ')}`] : []),
+    ...(params.liveGroundingContextText
+      ? [
+          '',
+          '=== DỮ LIỆU TRA CỨU TRỰC TIẾP TỪ INTERNET ===',
+          params.liveGroundingContextText,
+          '=== CHỈ DẪN SỬ DỤNG DỮ LIỆU ===',
+          'Lồng ghép mượt mà thông tin thực tế vừa tra cứu được vào câu trả lời như chính bạn vừa tìm giúp người dùng.',
+        ]
+      : []),
+  ].join('\n');
+}
+
 function sanitizeUpstreamErr(rawText: string): string {
   const cleaned = rawText
     .replace(/AIza[0-9A-Za-z_-]{10,}/g, '[REDACTED]')
@@ -266,6 +471,10 @@ export async function runConsultantChatTurn(params: {
   aspectRatio: string | null;
   latestVersionNumber?: number;
   latestVersionId?: number;
+  projectName?: string;
+  photosCount?: number;
+  versionsCount?: number;
+  activeSourceVersionNumber?: number | null;
   input: ChatDesignRequestDto;
   currentMeta: StoredMetadata;
   designContext: ProjectDesignContext;
@@ -279,14 +488,20 @@ export async function runConsultantChatTurn(params: {
   routeDecision: RoutedCommandResult;
   newlyConfirmedLabels: string[];
   activePhotoFileData: PrivateBusinessFileData | null;
+  productReferenceBuffers?: Array<{ buffer: Buffer; mimeType: string; name: string }>;
   attachedProductPhotosMeta: Array<{ id: string; name: string; url: string }>;
 }) {
+  const chatTurnStartedAt = Date.now();
   const {
     requestId,
     requestType,
     aspectRatio: existingAspectRatio,
     latestVersionNumber,
     latestVersionId,
+    projectName,
+    photosCount,
+    versionsCount,
+    activeSourceVersionNumber,
     input,
     currentMeta,
     designContext,
@@ -300,6 +515,7 @@ export async function runConsultantChatTurn(params: {
     routeDecision,
     newlyConfirmedLabels,
     activePhotoFileData,
+    productReferenceBuffers = [],
     attachedProductPhotosMeta,
   } = params;
 
@@ -358,10 +574,19 @@ export async function runConsultantChatTurn(params: {
     process.env.IMAGEN_API_KEY;
   const customCred = resolveEffectiveProviderCredential('custom_endpoint', aiCfg);
   const openAiCred = resolveEffectiveProviderCredential('openai_dalle', aiCfg);
-  const isOfflineUnitTest = Boolean(process.env.NODE_TEST_CONTEXT);
+  const isOfflineUnitTest =
+    Boolean(process.env.NODE_TEST_CONTEXT) && process.env.ALLOW_MOCK_LIVE_CHAT_IN_TEST !== '1';
 
   const rawHistory = (currentMeta.chatMessages || [])
-    .filter((m) => m.text && !m.id.startsWith('msg-ai-welcome-'))
+    .filter(
+      (m) =>
+        m.text &&
+        !m.id.startsWith('msg-ai-welcome-') &&
+        m.status !== 'failed' &&
+        m.status !== 'timeout' &&
+        !m.text.includes('⚠️ Không thể gọi API AI') &&
+        !m.text.includes('Dữ liệu thời gian thực vừa tra cứu từ Internet')
+    )
     .slice(-16);
 
   const liveGrounding =
@@ -372,34 +597,39 @@ export async function runConsultantChatTurn(params: {
         }).catch(() => null)
       : null;
 
-  const asksAboutLedSpecs =
-    /\b(p1\.|p2\.|p3|p4|p5|cabinet|module|pixel\s*pitch|nits|kích\s*thước\s*màn|bao\s*nhiêu\s*mét|công\s*suất\s*điện|điểm\s*chạm)\b/i.test(
-      input.prompt
-    );
-  const sysInstruction = [
-    `Thời gian hiện tại (Việt Nam): ${formatVietnamNowLabel()}.`,
-    'Bạn là cộng sự AI đa năng, thông minh, ấm áp và cực kỳ chủ động — trò chuyện tự nhiên, dễ hiểu với cả những người hoàn toàn không rành công nghệ hay AI.',
-    '- GIAO TIẾP KHÔNG RÀO CẢN: Dùng tiếng Việt đời thường, rõ ràng, súc tích. KHÔNG dùng thuật ngữ kỹ thuật AI khó hiểu ("prompt", "token", "training data", "model"), KHÔNG giảng giải cách gõ cú pháp lệnh `@` cho người dùng.',
-    '- CHỦ ĐỘNG TỐI ĐA & TIẾT KIỆM THỜI GIAN: Hỏi gì đáp thẳng trọng tâm đó; nhờ tìm hiểu đơn vị/trường học/công ty/thương hiệu/sự kiện/giá cả/xu hướng nào là tự khai thác dữ liệu tra cứu bên dưới kết hợp kiến thức sâu rộng để tổng hợp đầy đủ, chính xác ngay lập tức. TUYỆT ĐỐI KHÔNG nói "tôi không có internet", KHÔNG bắt người dùng tự lên Google tìm kiếm hay tự gọi điện hỏi thông tin.',
-    '- TỰ ĐƯA RA PHƯƠNG ÁN HOÀN CHỈNH: Không hỏi vặn vẹo lặt vặt làm mất thời gian. Nếu người dùng nói ngắn gọn (ví dụ "làm cho tôi banner khai trương...", "thiết kế cho trường X..."), hãy tự chọn giả định thẩm mỹ tốt nhất, đề xuất luôn Tiêu đề chính (ngắn gọn, chuẩn dấu), Slogan/điểm nhấn, Tông màu chủ đạo và Bố cục.',
-    '- NÚT BẤM TẠO ẢNH TỰ ĐỘNG CHO NGƯỜI MỚI: Bất cứ khi nào câu chuyện liên quan đến ý tưởng thiết kế/tạo ảnh/banner/poster/phối cảnh (kể cả khi người dùng chỉ nói tự nhiên mà không gõ `@`), ở dòng cuối cùng của câu trả lời hãy xuất đúng 1 dòng lệnh bắt đầu bằng `@TaoAnhPoster: <mô tả chi tiết bức ảnh banner cần vẽ>` (hoặc `@TaoAnh: <mô tả phối cảnh lắp màn hình LED>` nếu đang ghép ảnh công trình). Hệ thống giao diện sẽ tự động biến dòng đó thành một nút bấm "Tạo ảnh ngay" đẹp mắt để người dùng chỉ cần bấm 1 chạm là ra ảnh!',
-    ...(asksAboutLedSpecs
-      ? [
-          `- Thông số dự án hiện tại (chỉ nhắc khi người dùng hỏi về kỹ thuật LED): LED ${pitch}, kích thước ${wM}m x ${hM}m, tỷ lệ ${ratio}.`,
-        ]
-      : []),
-    ...(liveGrounding?.contextText
-      ? [
-          '',
-          '=== DỮ LIỆU TRA CỨU TRỰC TIẾP TỪ INTERNET ===',
-          liveGrounding.contextText,
-          '=== CHỈ DẪN SỬ DỤNG DỮ LIỆU ===',
-          'Hãy lồng ghép mượt mà các dữ liệu thực tế vừa tra cứu được ở trên vào câu trả lời như chính bạn vừa tìm giúp người dùng.',
-        ]
-      : []),
-  ].join('\n');
+  const wantsVisualVision = shouldAttachVisualContext({
+    prompt: input.prompt,
+    taskCode: input.taskCode,
+    hasProductPhotos: productReferenceBuffers.length > 0 || attachedProductPhotosMeta.length > 0,
+    hasActivePhoto: Boolean(activePhotoFileData && activePhotoFileData.buffer.length > 0),
+  });
+  const isFastMode = input.intelligenceMode === 'fast';
+  const maxChatOutputTokens = isFastMode ? 2048 : 4096;
+  const chatFetchTimeoutMs = 45000;
+
+  const sysInstruction = buildSmartDesignSystemInstruction({
+    projectName: projectName || currentMeta.projectName || 'Dự án Thiết kế AI',
+    dbType,
+    widthM: wM,
+    heightM: hM,
+    bannerWidthPx: bW,
+    bannerHeightPx: bH,
+    aspectRatio: ratio,
+    pitch,
+    screenStyle: style,
+    cabinetModelCode: currentMeta.cabinetModelCode,
+    placementQuad: input.placementQuad || currentMeta.placementQuad,
+    photosCount: photosCount ?? (currentMeta.photos || []).length,
+    versionsCount: versionsCount ?? 0,
+    activeSourceVersionNumber,
+    productNames: attachedProductPhotosMeta.map((p) => p.name.replace(/^\[Sản phẩm\]\s*/i, '')),
+    designBrief: currentMeta.designBrief,
+    hasVisionAttached: wantsVisualVision,
+    liveGroundingContextText: liveGrounding?.contextText || null,
+  });
 
   let liveChatSucceeded = false;
+  let actualChatTokensUsed: number | undefined;
   const liveChatErrors: string[] = [];
 
   if (aiCfg.providers.google_imagen?.vaultDecryptFailed && !geminiApiKey) {
@@ -444,13 +674,12 @@ export async function runConsultantChatTurn(params: {
         ? `${cleanBase}/chat/completions`
         : `${cleanBase}/v1/chat/completions`;
 
-      const rankGatewayModel = (id: string): number => rankCostOptimalChatModel(id);
-
       const rawRequestedChatCandidate =
         input.modelId &&
         input.modelId !== 'toantrung-rules-v3' &&
         input.modelId !== 'toantrung-studio-v3' &&
-        !isImageOnlyModelId(input.modelId)
+        !isImageOnlyModelId(input.modelId) &&
+        !isNonChatUtilityModelId(input.modelId)
           ? input.modelId.trim()
           : '';
 
@@ -460,55 +689,67 @@ export async function runConsultantChatTurn(params: {
         []
       )
         .map((m) => m.id.trim())
-        .filter((id) => id && !isImageOnlyModelId(id) && AiDesignProviderFactory.isChatOnlyModel(id));
+        .filter((id) => id && !isImageOnlyModelId(id) && !isNonChatUtilityModelId(id));
 
-      const rankSmartChatModel = (id: string): number => {
-        const l = id.toLowerCase();
-        if (/sonnet/.test(l)) return 1;
-        if (/gemini-3|gemini-2\.5-pro/.test(l)) return 2;
-        if (/gpt-6|gpt-5|gpt-4o(?!-mini)/.test(l)) return 3;
-        if (/opus/.test(l)) return 4;
-        if (/gemini-2\.5-flash/.test(l)) return 5;
-        if (/haiku/.test(l)) return 8;
-        return 10 + rankGatewayModel(id);
-      };
-
-      const sortedGatewayModels = [...discoveredGatewayChatModels].sort(
-        (a, b) => rankSmartChatModel(a) - rankSmartChatModel(b)
-      );
-
-      const gatewayCandidates = Array.from(
-        new Set(
-          [
-            ...(rawRequestedChatCandidate ? [rawRequestedChatCandidate] : []),
-            ...sortedGatewayModels,
-            'claude-sonnet-5-5',
-            'gemini-3.1-pro-preview',
+      const defaultGatewayFallbackOrder = isFastMode
+        ? ['gemini-2.5-flash', 'gpt-4o-mini', 'gpt-4.1-mini', 'claude-3-5-haiku-latest']
+        : [
+            'claude-sonnet-4-5',
+            'claude-sonnet-4-20250514',
+            'gpt-4.1',
             'gpt-4o',
-            'gpt-4o-mini',
+            'gemini-2.5-pro',
             'gemini-2.5-flash',
-          ].filter(Boolean)
-        )
-      ).slice(0, 4);
+            'gpt-4o-mini',
+          ];
+
+      const gatewayCandidates = buildOrderedChatCandidates({
+        requestedModel: rawRequestedChatCandidate,
+        discoveredModels: discoveredGatewayChatModels,
+        fallbackModels: defaultGatewayFallbackOrder,
+        intelligenceMode: isFastMode ? 'fast' : 'smart',
+        maxCandidates: 5,
+      });
 
       const oaBaseHistory = rawHistory.map((m) => ({
         role: (m.role === 'assistant' ? 'assistant' : 'user') as 'user' | 'assistant',
         content: m.text.trim(),
       }));
 
-      const asksAboutGatewayVisual =
-        input.taskCode === 'brief_analyze' ||
-        attachedProductPhotosMeta.length > 0 ||
-        /nhìn\s*ảnh|xem\s*ảnh|phân\s*tích\s*ảnh|trong\s*bức\s*ảnh|ảnh\s*này|hình\s*này/i.test(
-          input.prompt
-        );
-      const wantsGatewayVision =
-        asksAboutGatewayVisual &&
-        Boolean(
+      const gatewayVisionParts: Array<
+        { type: 'image_url'; image_url: { url: string } }
+      > = [];
+      if (wantsVisualVision) {
+        if (
           activePhotoFileData &&
-            activePhotoFileData.buffer.length > 0 &&
-            activePhotoFileData.buffer.length < 4 * 1024 * 1024
-        );
+          activePhotoFileData.buffer.length > 0 &&
+          activePhotoFileData.buffer.length < 6 * 1024 * 1024
+        ) {
+          gatewayVisionParts.push({
+            type: 'image_url',
+            image_url: {
+              url: `data:${
+                activePhotoFileData.mimeType?.startsWith('image/')
+                  ? activePhotoFileData.mimeType
+                  : 'image/jpeg'
+              };base64,${activePhotoFileData.buffer.toString('base64')}`,
+            },
+          });
+        }
+        for (const prodBuf of productReferenceBuffers.slice(0, 2)) {
+          if (prodBuf.buffer.length > 0 && prodBuf.buffer.length < 4 * 1024 * 1024) {
+            gatewayVisionParts.push({
+              type: 'image_url',
+              image_url: {
+                url: `data:${
+                  prodBuf.mimeType?.startsWith('image/') ? prodBuf.mimeType : 'image/jpeg'
+                };base64,${prodBuf.buffer.toString('base64')}`,
+              },
+            });
+          }
+        }
+      }
+      const wantsGatewayVision = gatewayVisionParts.length > 0;
 
       type GatewayMessage = {
         role: 'system' | 'user' | 'assistant';
@@ -526,29 +767,16 @@ export async function runConsultantChatTurn(params: {
         { role: 'user', content: input.prompt },
       ];
 
-      const oaVisionMessages: GatewayMessage[] =
-        wantsGatewayVision && activePhotoFileData
-          ? [
-              { role: 'system', content: sysInstruction },
-              ...oaBaseHistory,
-              {
-                role: 'user',
-                content: [
-                  { type: 'text', text: input.prompt },
-                  {
-                    type: 'image_url',
-                    image_url: {
-                      url: `data:${
-                        activePhotoFileData.mimeType?.startsWith('image/')
-                          ? activePhotoFileData.mimeType
-                          : 'image/jpeg'
-                      };base64,${activePhotoFileData.buffer.toString('base64')}`,
-                    },
-                  },
-                ],
-              },
-            ]
-          : oaTextMessages;
+      const oaVisionMessages: GatewayMessage[] = wantsGatewayVision
+        ? [
+            { role: 'system', content: sysInstruction },
+            ...oaBaseHistory,
+            {
+              role: 'user',
+              content: [{ type: 'text', text: input.prompt }, ...gatewayVisionParts],
+            },
+          ]
+        : oaTextMessages;
 
       let lastGatewayErr = '';
       for (const gwModel of gatewayCandidates) {
@@ -562,10 +790,10 @@ export async function runConsultantChatTurn(params: {
             body: JSON.stringify({
               model: gwModel,
               messages: oaVisionMessages,
-              max_tokens: 2048,
+              max_tokens: maxChatOutputTokens,
               temperature: 0.7,
             }),
-            signal: AbortSignal.timeout(15000),
+            signal: AbortSignal.timeout(chatFetchTimeoutMs),
           });
           if (!gwRes.ok && (gwRes.status === 400 || gwRes.status === 422) && wantsGatewayVision) {
             gwRes = await fetch(chatUrl, {
@@ -577,23 +805,27 @@ export async function runConsultantChatTurn(params: {
               body: JSON.stringify({
                 model: gwModel,
                 messages: oaTextMessages,
-                max_tokens: 1400,
+                max_tokens: maxChatOutputTokens,
                 temperature: 0.7,
               }),
-              signal: AbortSignal.timeout(15000),
+              signal: AbortSignal.timeout(chatFetchTimeoutMs),
             });
           }
           if (gwRes.ok) {
             const gwJson = (await gwRes.json()) as {
               model?: string;
-              choices?: Array<{ message?: { content?: string } }>;
+              choices?: Array<{ message?: { content?: unknown } }>;
+              usage?: { total_tokens?: number };
             };
-            const extracted = gwJson.choices?.[0]?.message?.content?.trim();
+            const extracted = extractGatewayMessageText(gwJson.choices?.[0]?.message?.content);
             if (extracted) {
               const parsedReply = extractActionableImageCommand(extracted);
               suggestedTaoAnhPrompt = parsedReply.suggestedCommand;
               replyText = parsedReply.cleanReply;
               consultModelUsed = gwJson.model || gwModel || 'ToanTrung AI';
+              if (typeof gwJson.usage?.total_tokens === 'number' && gwJson.usage.total_tokens > 0) {
+                actualChatTokensUsed = gwJson.usage.total_tokens;
+              }
               liveChatSucceeded = true;
               break;
             }
@@ -627,17 +859,6 @@ export async function runConsultantChatTurn(params: {
       return;
     }
     try {
-      const asksAboutVisualImage =
-        input.taskCode === 'brief_analyze' ||
-        /nhìn\s*ảnh|xem\s*ảnh|phân\s*tích\s*ảnh|trong\s*bức\s*ảnh\s*này/i.test(input.prompt);
-      const wantsImageAttachment =
-        asksAboutVisualImage &&
-        Boolean(
-          activePhotoFileData &&
-            activePhotoFileData.buffer.length > 0 &&
-            activePhotoFileData.buffer.length < 5 * 1024 * 1024
-        );
-
       const historyTurns: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
       for (const msg of rawHistory) {
         const role: 'user' | 'model' = msg.role === 'assistant' ? 'model' : 'user';
@@ -659,54 +880,40 @@ export async function runConsultantChatTurn(params: {
 
       const discoveredIds = (aiCfg.providers.google_imagen?.discoveredModels || [])
         .map((m) => m.id.replace(/^models\//, '').trim())
-        .filter(Boolean);
-      const discoveredGeminiFirst = [
-        ...discoveredIds.filter((id) => id.startsWith('gemini-') && !isImageOnlyModelId(id)),
-        ...discoveredIds.filter((id) => !id.startsWith('gemini-') && !isImageOnlyModelId(id)),
-      ];
+        .filter((id) => Boolean(id) && !isImageOnlyModelId(id) && !isNonChatUtilityModelId(id));
 
       const rawRequestedModel =
         input.modelId &&
         input.modelId !== 'toantrung-rules-v3' &&
         input.modelId !== 'toantrung-studio-v3' &&
-        !isImageOnlyModelId(input.modelId)
+        !isImageOnlyModelId(input.modelId) &&
+        !isNonChatUtilityModelId(input.modelId)
           ? input.modelId.replace(/^models\//, '').trim()
           : '';
 
-      const candidateModels = Array.from(
-        new Set(
-          [
-            rawRequestedModel.startsWith('gemini-') || rawRequestedModel.startsWith('gemma-')
-              ? rawRequestedModel
-              : '',
-            'gemini-2.5-flash',
-            'gemini-3-flash-preview',
-            ...discoveredGeminiFirst,
-            'gemini-2.0-flash',
-            'gemini-flash-lite-latest',
-          ].filter(Boolean)
-        )
-      ).slice(0, 4);
+      const fallbackGeminiOrder = isFastMode
+        ? ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-lite-latest']
+        : ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-flash'];
 
-      let rawAiText = '';
-      let usedModelName = candidateModels[0] || 'gemini-3-flash-preview';
-      let lastGeminiErr = '';
+      const candidateModels = buildOrderedChatCandidates({
+        requestedModel:
+          rawRequestedModel.startsWith('gemini-') || rawRequestedModel.startsWith('gemma-')
+            ? rawRequestedModel
+            : '',
+        discoveredModels: discoveredIds,
+        fallbackModels: fallbackGeminiOrder,
+        intelligenceMode: isFastMode ? 'fast' : 'smart',
+        maxCandidates: 5,
+      });
 
-      for (const modelCandidate of candidateModels) {
-        const isGemmaModel = modelCandidate.toLowerCase().startsWith('gemma-');
-        const userPartsForModel: Array<
-          | { text: string }
-          | { inlineData: { mimeType: string; data: string } }
-        > = [
-          {
-            text: isGemmaModel
-              ? `[Hướng dẫn hệ thống: ${sysInstruction}]\n\nNgười dùng: ${input.prompt}`
-              : input.prompt,
-          },
-        ];
-
-        if (!isGemmaModel && wantsImageAttachment && activePhotoFileData) {
-          userPartsForModel.push({
+      const geminiImageParts: Array<{ inlineData: { mimeType: string; data: string } }> = [];
+      if (wantsVisualVision) {
+        if (
+          activePhotoFileData &&
+          activePhotoFileData.buffer.length > 0 &&
+          activePhotoFileData.buffer.length < 6 * 1024 * 1024
+        ) {
+          geminiImageParts.push({
             inlineData: {
               mimeType: activePhotoFileData.mimeType.startsWith('image/')
                 ? activePhotoFileData.mimeType
@@ -715,40 +922,99 @@ export async function runConsultantChatTurn(params: {
             },
           });
         }
-
-        const payloadObj: Record<string, unknown> = {
-          contents: [
-            ...historyTurns,
-            {
-              role: 'user',
-              parts: userPartsForModel,
-            },
-          ],
-          generationConfig: {
-            maxOutputTokens: 2048,
-            temperature: 0.7,
-          },
-        };
-
-        if (!isGemmaModel) {
-          payloadObj.systemInstruction = {
-            parts: [{ text: sysInstruction }],
-          };
+        for (const prodBuf of productReferenceBuffers.slice(0, 2)) {
+          if (prodBuf.buffer.length > 0 && prodBuf.buffer.length < 4 * 1024 * 1024) {
+            geminiImageParts.push({
+              inlineData: {
+                mimeType: prodBuf.mimeType.startsWith('image/') ? prodBuf.mimeType : 'image/jpeg',
+                data: prodBuf.buffer.toString('base64'),
+              },
+            });
+          }
         }
+      }
+      const wantsImageAttachment = geminiImageParts.length > 0;
+      const enableNativeGoogleSearch = shouldTriggerWebResearch(input.prompt);
+
+      let rawAiText = '';
+      let usedModelName = candidateModels[0] || 'gemini-2.5-pro';
+      let lastGeminiErr = '';
+
+      for (const modelCandidate of candidateModels) {
+        const isGemmaModel = modelCandidate.toLowerCase().startsWith('gemma-');
+        const textOnlyParts: Array<{ text: string }> = [
+          {
+            text: isGemmaModel
+              ? `[Hướng dẫn hệ thống: ${sysInstruction}]\n\nNgười dùng: ${input.prompt}`
+              : input.prompt,
+          },
+        ];
+        const userPartsForModel: Array<
+          | { text: string }
+          | { inlineData: { mimeType: string; data: string } }
+        > =
+          !isGemmaModel && wantsImageAttachment
+            ? [...textOnlyParts, ...geminiImageParts]
+            : textOnlyParts;
+
+        const buildGeminiPayload = (useSearchTool: boolean, includeImages: boolean) => {
+          const obj: Record<string, unknown> = {
+            contents: [
+              ...historyTurns,
+              {
+                role: 'user',
+                parts: includeImages && !isGemmaModel ? userPartsForModel : textOnlyParts,
+              },
+            ],
+            generationConfig: {
+              maxOutputTokens: maxChatOutputTokens,
+              temperature: 0.7,
+            },
+          };
+          if (!isGemmaModel) {
+            obj.systemInstruction = {
+              parts: [{ text: sysInstruction }],
+            };
+            if (useSearchTool && !modelCandidate.includes('1.5')) {
+              obj.tools = [{ google_search: {} }];
+            }
+          }
+          return obj;
+        };
 
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
           modelCandidate
         )}:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
         try {
-          const gemRes = await fetch(url, {
+          let gemRes = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payloadObj),
-            signal: AbortSignal.timeout(12000),
+            body: JSON.stringify(buildGeminiPayload(enableNativeGoogleSearch, wantsImageAttachment)),
+            signal: AbortSignal.timeout(chatFetchTimeoutMs),
           });
+          // Retry without tools / images if specific model rejects google_search or multimodal parts
+          if (!gemRes.ok && (gemRes.status === 400 || gemRes.status === 422)) {
+            if (enableNativeGoogleSearch) {
+              gemRes = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(buildGeminiPayload(false, wantsImageAttachment)),
+                signal: AbortSignal.timeout(chatFetchTimeoutMs),
+              });
+            }
+            if (!gemRes.ok && (gemRes.status === 400 || gemRes.status === 422) && wantsImageAttachment) {
+              gemRes = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(buildGeminiPayload(false, false)),
+                signal: AbortSignal.timeout(chatFetchTimeoutMs),
+              });
+            }
+          }
           if (gemRes.ok) {
             const gemJson = (await gemRes.json()) as {
               modelVersion?: string;
+              usageMetadata?: { totalTokenCount?: number };
               candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
             };
             const extracted = gemJson.candidates?.[0]?.content?.parts
@@ -758,6 +1024,9 @@ export async function runConsultantChatTurn(params: {
             if (extracted) {
               rawAiText = extracted;
               usedModelName = gemJson.modelVersion || modelCandidate;
+              if (typeof gemJson.usageMetadata?.totalTokenCount === 'number' && gemJson.usageMetadata.totalTokenCount > 0) {
+                actualChatTokensUsed = gemJson.usageMetadata.totalTokenCount;
+              }
               AiModelRegistryService.recordModelRuntimeObservation({
                 providerId: 'google_imagen',
                 modelId: modelCandidate,
@@ -812,7 +1081,6 @@ export async function runConsultantChatTurn(params: {
 
   if (
     !liveChatSucceeded &&
-    !liveGrounding?.contextText &&
     liveChatErrors.length > 0 &&
     !isOfflineUnitTest &&
     !input.simulateAiTimeout
@@ -825,18 +1093,30 @@ export async function runConsultantChatTurn(params: {
       '👉 Vui lòng bấm nút **Key** ở góc trên khung chat để kiểm tra hoặc nhập lại API Key hợp lệ (Google Gemini `AIza...` hoặc OpenRouter `sk-or-...` đúng Endpoint). Khi cần vẽ ảnh, hệ thống sẽ tự chuyển sang model tạo ảnh riêng.',
     ].join('\n');
     consultModelUsed = 'ToanTrung AI · Lỗi kết nối API ($0)';
+  } else if (
+    !liveChatSucceeded &&
+    !geminiApiKey &&
+    !gatewayKey &&
+    !isOfflineUnitTest &&
+    !input.simulateAiTimeout
+  ) {
+    if (liveGrounding?.contextText) {
+      suggestedTaoAnhPrompt = undefined;
+      replyText = [
+        `**Dữ liệu thời gian thực vừa tra cứu từ Internet (${liveGrounding.sources.join(', ')}):**`,
+        '',
+        liveGrounding.contextText,
+        '',
+        '💡 *Đang ở chế độ Ngoại tuyến ($0 · Chưa gắn API Key Cloud) — bấm **Key** để AI tổng hợp và phân tích thông minh hơn.*',
+      ].join('\n');
+      consultModelUsed = `Live Web Search (${liveGrounding.sources.join(', ')})`;
+    } else {
+      consultModelUsed = 'ToanTrung AI · Ngoại tuyến ($0 · Chưa gắn Key)';
+      replyText = `${replyText}\n\n💡 *Gợi ý: Hiện Studio chưa gắn API Key AI Cloud (Google Gemini / OpenAI / OpenRouter) nên đang phản hồi bằng bộ quy tắc nội bộ. Bấm nút **Key** ở góc trên khung chat để gắn Key — AI sẽ hiểu ngữ cảnh, nhìn ảnh công trình trực tiếp và tư vấn thông minh hơn nhiều.*`;
+    }
   }
 
-  if (!liveChatSucceeded && liveGrounding?.contextText) {
-    suggestedTaoAnhPrompt = undefined;
-    replyText = [
-      `Dữ liệu thời gian thực vừa tra cứu từ Internet (${liveGrounding.sources.join(', ')}):`,
-      '',
-      liveGrounding.contextText,
-    ].join('\n');
-    consultModelUsed = `Live Web Search (${liveGrounding.sources.join(', ')})`;
-  }
-
+  const chatDurationSec = Number(Math.max(0.1, (Date.now() - chatTurnStartedAt) / 1000).toFixed(2));
   const existingChat = currentMeta.chatMessages || [];
   const updatedChat: DesignChatMessageDto[] = [
     ...existingChat,
@@ -857,7 +1137,8 @@ export async function runConsultantChatTurn(params: {
       chatMode: 'consultant_free',
       suggestedTaoAnhPrompt,
       modelUsed: consultModelUsed,
-      durationSec: 0.3,
+      durationSec: chatDurationSec,
+      ...(actualChatTokensUsed ? { tokenUsed: actualChatTokensUsed } : {}),
       cost: '$0.00',
       status: 'success',
     },

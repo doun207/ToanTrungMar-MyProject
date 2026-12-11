@@ -512,8 +512,9 @@ export type UpdateDesignProjectDto = z.infer<typeof UpdateDesignProjectSchema>;
 
 export const ChatDesignRequestSchema = z.object({
   expectedVersion: z.coerce.number().int().optional(),
-  prompt: z.string().trim().min(1, 'Vui lòng nhập nội dung yêu cầu chat.').max(2000),
+  prompt: z.string().trim().min(1, 'Vui lòng nhập nội dung yêu cầu chat.').max(6000),
   chatMode: z.enum(['auto', 'consultant_free', 'image_generator']).optional(),
+  intelligenceMode: z.enum(['smart', 'fast']).optional(),
   taskCode: DesignTaskCodeSchema.optional(),
   triggerSource: z
     .enum(['user_input', 'user_button', 'ai_generated_text', 'uploaded_file_content'])
@@ -878,9 +879,10 @@ export interface LedPlacementRecipeDto {
 
 export const PreparePromptPreviewSchema = z.object({
   action: z.literal('prepare_prompt_preview').optional(),
-  prompt: z.string().trim().min(2, 'Vui lòng nhập ý tưởng hoặc yêu cầu chỉnh sửa.').max(2000),
+  prompt: z.string().trim().min(2, 'Vui lòng nhập ý tưởng hoặc yêu cầu chỉnh sửa.').max(6000),
   taskCode: DesignTaskCodeSchema.optional(),
   quality: z.enum(['draft', 'high_quality']).default('draft'),
+  intelligenceMode: z.enum(['smart', 'fast']).optional(),
   sourceVersionId: z.coerce.number().int().positive().optional().nullable(),
   parentVersionId: z.coerce.number().int().positive().optional().nullable(),
   selectedPhotoId: z.string().trim().max(120).optional().nullable(),

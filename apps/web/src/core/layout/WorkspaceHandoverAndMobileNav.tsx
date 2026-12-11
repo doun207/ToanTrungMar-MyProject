@@ -310,7 +310,7 @@ export function WorkspaceMobileBottomNav({
   return (
     <nav
       aria-label="Điều hướng di động"
-      className="md:hidden fixed bottom-0 inset-x-0 z-30 min-h-14 backdrop-blur-md bg-white/95 border-t border-slate-200 px-2 flex items-center justify-around shadow-md print:hidden"
+      className="md:hidden fixed bottom-0 inset-x-0 z-30 min-h-14 pt-1 safe-area-pb backdrop-blur-md bg-white/95 border-t border-slate-200 px-1.5 sm:px-2 flex items-center justify-around gap-0.5 shadow-md print:hidden"
     >
       {[
         { href: '/dashboard', label: UI_VOCABULARY.menu.dashboard, icon: LayoutGrid },

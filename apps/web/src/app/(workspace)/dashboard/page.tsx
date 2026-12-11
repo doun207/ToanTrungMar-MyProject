@@ -11,12 +11,9 @@ import {
 } from '@toantrung/contracts';
 import {
   Activity,
-  AlertTriangle,
-  ArrowRightLeft,
   ArrowUpRight,
   BarChart3,
   BellRing,
-  CheckCircle2,
   Clock,
   FolderOpen,
   Globe,
@@ -24,23 +21,19 @@ import {
   Moon,
   Plus,
   RefreshCw,
-  Send,
   Sparkles,
   Sun,
   TrendingUp,
-  UserCheck,
   Users,
 } from 'lucide-react';
 import { useSession } from '@/core/session/SessionContext';
 import { apiRequest, peekApiCacheEntry } from '@/core/http/client';
-import { publishDataSync, subscribeDataSync } from '@/core/http/data-sync-bus';
+import { subscribeDataSync } from '@/core/http/data-sync-bus';
 import { loadRouteState, saveRouteState } from '@/core/http/route-state';
 import { useDashboardScope } from '@/core/dashboard/useDashboardScope';
 import { GoogleAdsDateRangePicker } from '@/components/common/GoogleAdsDateRangePicker';
 import { AnimatedMetricNumber } from '@/components/common/AnimatedMetricNumber';
-import { formatWaitingDuration, getInitials } from '@/core/layout/WorkspaceShell';
 import { formatVnDate, getVnHour } from '@/core/format/date';
-import { formatCompactLeadCode } from '@/modules/01-leads/leads-helpers';
 import {
   FunnelAnomalyGuardStrip,
   KpiAuditLineageDrawer,
@@ -51,14 +44,8 @@ import { type ShiftBriefingDto } from '@/components/notifications/ShiftCatchUpMo
 import { DashboardWebsitesAndActivitySection } from './DashboardWebsitesAndActivitySection';
 import {
   buildDashboardApiPath,
-  getSlaAccentBar,
-  getSlaTextTone,
   mapToDashboardPreset,
   type PersonalDashboardPayload,
-  type PersonalDesignItem,
-  type PersonalHandoverItem,
-  type PersonalPriorityLead,
-  type RecentTeamActivity,
 } from './dashboard-helpers';
 
 export default function DashboardPage() {
@@ -80,17 +67,10 @@ export default function DashboardPage() {
     const cached = peekApiCacheEntry<PersonalDashboardPayload>('/api/v1/dashboard/personal');
     return cached ? cached.data : null;
   });
-  const [personalLoading, setPersonalLoading] = useState<boolean>(
-    () => !peekApiCacheEntry<PersonalDashboardPayload>('/api/v1/dashboard/personal'),
-  );
   const [shiftBriefing, setShiftBriefing] = useState<ShiftBriefingDto | null>(() => {
     const cached = peekApiCacheEntry<ShiftBriefingDto>('/api/v1/notifications/shift-briefing');
     return cached ? cached.data : null;
   });
-  const [handoverTab, setHandoverTab] = useState<'incoming' | 'outgoing'>('incoming');
-  const [handoverFeedback, setHandoverFeedback] = useState<string | null>(null);
-  const [confirmingId, setConfirmingId] = useState<number | null>(null);
-  const [nudgingId, setNudgingId] = useState<number | null>(null);
   const [rightCardTab, setRightCardTab] = useState<'lead_overview' | 'team_activity'>(
     'lead_overview',
   );
@@ -126,8 +106,6 @@ export default function DashboardPage() {
       setPersonal(res);
     } catch {
       // keep existing personal view
-    } finally {
-      setPersonalLoading(false);
     }
   }, []);
 
@@ -251,81 +229,6 @@ export default function DashboardPage() {
     return () =>
       window.removeEventListener('tt-global-search', handleGlobalSearch as EventListener);
   }, []);
-
-  const handleConfirmReceive = async (item: PersonalHandoverItem) => {
-    if (!user || confirmingId !== null) return;
-    setConfirmingId(item.leadId);
-    setHandoverFeedback(null);
-    try {
-      await apiRequest(`/api/v1/leads/${item.leadId}`, {
-        method: 'PATCH',
-        csrfToken: user.csrfToken,
-        body: {
-          action: 'confirm_receive',
-          expectedVersion: item.version,
-        },
-      });
-      setHandoverFeedback(
-        `Đã xác nhận tiếp nhận ${formatCompactLeadCode(item.leadCode)} · ${item.customerLabel}.`,
-      );
-      setPersonal((prev) =>
-        prev
-          ? {
-              ...prev,
-              incomingHandovers: prev.incomingHandovers.filter((x) => x.leadId !== item.leadId),
-              todayStats: {
-                ...prev.todayStats,
-                pendingIncomingCount: Math.max(0, (prev.todayStats?.pendingIncomingCount ?? 1) - 1),
-              },
-            }
-          : prev,
-      );
-      publishDataSync(['leads', 'reports', 'notifications'], 'mutation:confirm_receive');
-    } catch (err) {
-      setHandoverFeedback(
-        err instanceof Error ? err.message : 'Không thể xác nhận tiếp nhận hồ sơ lúc này.',
-      );
-    } finally {
-      setConfirmingId(null);
-    }
-  };
-
-  const handleNudgeOutgoing = async (item: PersonalHandoverItem) => {
-    if (!user || nudgingId !== null) return;
-    setNudgingId(item.leadId);
-    setHandoverFeedback(null);
-    try {
-      await apiRequest(`/api/v1/leads/${item.leadId}`, {
-        method: 'PATCH',
-        csrfToken: user.csrfToken,
-        body: {
-          action: 'send_reminder_nudge',
-          reminderLabel: 'Nhắc tiếp nhận Lead chuyển giao',
-          message: `Nhờ ${item.toSalesName || 'bạn'} xác nhận tiếp nhận sớm hồ sơ ${formatCompactLeadCode(item.leadCode)} (${item.customerLabel}).`,
-        },
-      });
-      setHandoverFeedback(
-        `Đã gửi nhắc nhẹ tới ${item.toSalesName || 'NVKD nhận'} (${formatCompactLeadCode(item.leadCode)}).`,
-      );
-      setPersonal((prev) =>
-        prev
-          ? {
-              ...prev,
-              outgoingHandovers: prev.outgoingHandovers.map((x) =>
-                x.leadId === item.leadId ? { ...x, nudgedRecently: true } : x,
-              ),
-            }
-          : prev,
-      );
-      publishDataSync(['notifications'], 'mutation:send_reminder_nudge');
-    } catch (err) {
-      setHandoverFeedback(
-        err instanceof Error ? err.message : 'Không thể gửi nhắc nhẹ lúc này.',
-      );
-    } finally {
-      setNudgingId(null);
-    }
-  };
 
   const scopeQueryForLinks = useMemo(() => {
     const qs = new URLSearchParams();
@@ -461,11 +364,6 @@ export default function DashboardPage() {
     return formatted || personal?.vnDateToday || '';
   }, [personal?.vnDateToday]);
 
-  const incomingHandovers = personal?.incomingHandovers || [];
-  const outgoingHandovers = personal?.outgoingHandovers || [];
-  const overdueTeamHandovers = personal?.overdueTeamHandovers || [];
-  const activeHandoverList = handoverTab === 'incoming' ? incomingHandovers : outgoingHandovers;
-
   const hoveredPoint =
     areaChart && hoveredDayIdx !== null && areaChart.pts[hoveredDayIdx]
       ? areaChart.pts[hoveredDayIdx]
@@ -555,108 +453,82 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {handoverFeedback && (
-        <div
-          role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-2.5 text-xs font-medium text-emerald-900 flex items-center justify-between gap-2"
-        >
-          <span className="inline-flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>{handoverFeedback}</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => setHandoverFeedback(null)}
-            className="text-emerald-700 hover:text-emerald-950 font-bold px-1.5"
-          >
-            ×
-          </button>
-        </div>
-      )}
-
       {/* ===================================================================== */}
-      {/* VIỆC ĐẦU CA & THÔNG BÁO NGOÀI GIỜ (Chuyển từ thanh topbar xuống)      */}
+      {/* THANH NHẮC VIỆC ĐẦU CA GỌN 1 DÒNG → DẪN THẲNG SANG /sales?briefing=1  */}
       {/* ===================================================================== */}
       {shiftBriefing && (
         <section
+          data-testid="dashboard-briefing-bar"
           aria-label="Việc đầu ca và thông báo ngoài giờ"
-          className={`rounded-2xl border px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-wrap items-center justify-between gap-3 ${
+          className={`rounded-2xl border px-4 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-wrap items-center justify-between gap-2.5 ${
             shiftBriefing.totalPendingCount > 0
               ? 'bg-gradient-to-r from-amber-50/85 via-white to-indigo-50/40 border-amber-200/90'
               : 'bg-white border-slate-200/80'
           }`}
         >
-          <div className="flex flex-wrap items-center gap-3 min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
             <span
-              className={`w-9 h-9 rounded-xl grid place-items-center shrink-0 ${
+              className={`w-8 h-8 rounded-xl grid place-items-center shrink-0 ${
                 shiftBriefing.isWithinBusinessHours
                   ? 'bg-amber-100 text-amber-700'
                   : 'bg-indigo-100 text-indigo-700'
               }`}
             >
               {shiftBriefing.isWithinBusinessHours ? (
-                <Sun className="w-[18px] h-[18px]" />
+                <Sun className="w-4 h-4" />
               ) : (
-                <Moon className="w-[18px] h-[18px]" />
+                <Moon className="w-4 h-4" />
               )}
             </span>
 
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-sm font-bold text-slate-900">Nhắc việc tự động (Đầu ca)</h2>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
-                    shiftBriefing.totalPendingCount > 0
-                      ? 'bg-amber-500/15 text-amber-900 ring-1 ring-amber-400/40'
-                      : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-                  }`}
-                >
-                  {shiftBriefing.totalPendingCount > 0
-                    ? `${shiftBriefing.totalPendingCount} việc cần xử lý`
-                    : 'Đã xử lý hết'}
+            <div className="flex flex-wrap items-center gap-2 min-w-0 text-xs">
+              <span className="font-bold text-slate-900">
+                {shiftBriefing.totalPendingCount > 0
+                  ? `Bạn có ${shiftBriefing.totalPendingCount} việc đầu ca`
+                  : 'Việc đầu ca đã xử lý xong'}
+              </span>
+              {shiftBriefing.unreceivedLeads.length > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-blue-100/85 text-[#1E3A8A] text-[11px] font-bold tabular-nums">
+                  {shiftBriefing.unreceivedLeads.length} Lead chờ nhận
                 </span>
-                <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                    shiftBriefing.isWithinBusinessHours
-                      ? 'bg-emerald-50 text-emerald-700'
-                      : 'bg-indigo-50 text-indigo-700'
-                  }`}
-                >
-                  <Clock className="w-3 h-3" />
-                  <span>
-                    {shiftBriefing.isWithinBusinessHours
-                      ? 'Trong giờ hành chính'
-                      : 'Ngoài giờ hành chính'}
-                  </span>
+              )}
+              {shiftBriefing.pendingHandovers.length > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold tabular-nums">
+                  {shiftBriefing.pendingHandovers.length} bàn giao
                 </span>
-                <span className="text-[11px] text-slate-500 hidden md:inline">
-                  {shiftBriefing.scheduleSummary}
+              )}
+              {(shiftBriefing.overdueQuotesCount ?? 0) > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[11px] font-bold tabular-nums">
+                  {shiftBriefing.overdueQuotesCount} báo giá &gt;7 ngày
                 </span>
-              </div>
-
-              {shiftBriefing.totalPendingCount > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  {shiftBriefing.offHoursCount > 0 && (
-                    <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white font-bold tabular-nums">
-                      {shiftBriefing.offHoursCount} ngoài giờ
-                    </span>
-                  )}
-                  {shiftBriefing.pendingHandovers.length > 0 && (
-                    <span className="px-2 py-0.5 rounded-md bg-amber-100/90 text-amber-900 font-semibold tabular-nums">
-                      {shiftBriefing.pendingHandovers.length} bàn giao chờ nhận
-                    </span>
-                  )}
-                  {shiftBriefing.unreceivedLeads.length > 0 && (
-                    <span className="px-2 py-0.5 rounded-md bg-blue-100/80 text-[#1E3A8A] font-semibold tabular-nums">
-                      {shiftBriefing.unreceivedLeads.length} Lead mới chưa nhận
-                    </span>
-                  )}
-                  {(shiftBriefing.overdueQuotesCount ?? 0) > 0 && (
-                    <span className="px-2 py-0.5 rounded-md bg-rose-100/90 text-rose-800 font-semibold tabular-nums">
-                      {shiftBriefing.overdueQuotesCount} báo giá quá 7 ngày
-                    </span>
-                  )}
-                </div>
+              )}
+              {shiftBriefing.offHoursCount > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold tabular-nums">
+                  {shiftBriefing.offHoursCount} ngoài giờ
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+                <Clock className="w-3 h-3" />
+                <span>
+                  {shiftBriefing.isWithinBusinessHours ? 'Trong giờ hành chính' : 'Ngoài giờ'}
+                </span>
+              </span>
+              {dq && (
+                <span className="hidden lg:inline-flex items-center gap-2 text-[11px] text-slate-500 pl-2 border-l border-slate-200">
+                  <Link
+                    href={canViewLeads ? `/leads?missingProduct=1&${scopeQueryForLinks}` : '/reports'}
+                    className="hover:text-[#1E3A8A]"
+                  >
+                    Thiếu SP: <strong className="text-slate-700">{dq.missingProductCount}</strong>
+                  </Link>
+                  <span>·</span>
+                  <Link
+                    href={canViewSettings ? '/settings?tab=sync' : `/reports?${scopeQueryForLinks}`}
+                    className={dq.failingConnectionsCount > 0 ? 'text-rose-600 font-semibold' : 'text-emerald-700 font-semibold'}
+                  >
+                    {dq.failingConnectionsCount > 0 ? `${dq.failingConnectionsCount} lỗi kết nối` : 'Đồng bộ ổn định'}
+                  </Link>
+                </span>
               )}
             </div>
           </div>
@@ -669,19 +541,17 @@ export default function DashboardPage() {
                   window.dispatchEvent(new CustomEvent('tt-open-shift-briefing'));
                 }
               }}
-              className={`h-8 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition ${
-                shiftBriefing.totalPendingCount > 0
-                  ? 'bg-[#0F275C] hover:bg-[#1E3A8A] text-white shadow-xs'
-                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-              }`}
+              className="h-8 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition"
             >
               <BellRing className="w-3.5 h-3.5" />
-              <span>
-                {shiftBriefing.totalPendingCount > 0
-                  ? 'Mở Nhắc việc đầu ca'
-                  : 'Xem bảng đầu ca'}
-              </span>
+              <span className="hidden sm:inline">Tóm tắt ca</span>
             </button>
+            <Link
+              href={user?.roleCode === 'DESIGNER' ? '/design' : '/sales?briefing=1'}
+              className="h-8 px-3 rounded-xl bg-[#0F275C] hover:bg-[#1E3A8A] text-white text-xs font-bold inline-flex items-center gap-1 shadow-xs transition"
+            >
+              <span>{user?.roleCode === 'DESIGNER' ? 'Mở Thiết kế →' : 'Mở Kinh doanh →'}</span>
+            </Link>
           </div>
         </section>
       )}
@@ -867,417 +737,6 @@ export default function DashboardPage() {
           </div>
         </Link>
       </section>
-
-      {/* ===================================================================== */}
-      {/* TẦNG 2: KHÔNG GIAN CÁ NHÂN — BENTO 8 / 4 (Gọn gàng, tinh tế)          */}
-      {/* ===================================================================== */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
-        {/* TRÁI (8/12): Trung tâm Bàn giao Lead 2 chiều dạng Tab gọn */}
-        <section
-          aria-labelledby="personal-handover-heading"
-          className="xl:col-span-8 rounded-2xl bg-white border border-slate-200/75 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col overflow-hidden"
-        >
-          <div className="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <span className="w-7 h-7 rounded-lg bg-amber-50 text-amber-700 grid place-items-center shrink-0">
-                <ArrowRightLeft className="w-4 h-4" />
-              </span>
-              <div>
-                <h2 id="personal-handover-heading" className="text-sm font-bold text-slate-900">
-                  Chuyển giao Lead 2 chiều
-                </h2>
-              </div>
-            </div>
-
-            {personal?.canManageLeads ? (
-              <div className="inline-flex rounded-xl bg-slate-100/90 p-0.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setHandoverTab('incoming')}
-                  className={`px-3 py-1.5 rounded-lg font-semibold inline-flex items-center gap-1.5 transition ${
-                    handoverTab === 'incoming'
-                      ? 'bg-white text-slate-900 shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  <span>Chờ bạn nhận</span>
-                  <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold tabular-nums ${
-                      incomingHandovers.length > 0
-                        ? 'bg-amber-500/15 text-amber-800'
-                        : 'bg-slate-200/80 text-slate-600'
-                    }`}
-                  >
-                    {incomingHandovers.length}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setHandoverTab('outgoing')}
-                  className={`px-3 py-1.5 rounded-lg font-semibold inline-flex items-center gap-1.5 transition ${
-                    handoverTab === 'outgoing'
-                      ? 'bg-white text-slate-900 shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  <span>Bạn đã chuyển</span>
-                  <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold tabular-nums ${
-                      outgoingHandovers.length > 0
-                        ? 'bg-blue-500/15 text-[#1E3A8A]'
-                        : 'bg-slate-200/80 text-slate-600'
-                    }`}
-                  >
-                    {outgoingHandovers.length}
-                  </span>
-                </button>
-              </div>
-            ) : (
-              <span className="text-xs text-slate-400">Chế độ xem tổng hợp theo vai trò</span>
-            )}
-          </div>
-
-          <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-            {!personal?.canManageLeads ? (
-              <div className="rounded-xl bg-slate-50/70 border border-slate-100 p-4 text-xs text-slate-600 flex items-center justify-between gap-3">
-                <span>
-                  Tài khoản <strong>{user?.roleName}</strong> xem số liệu điều hành ẩn danh thông tin khách hàng theo quy định nội bộ.
-                </span>
-                <Link
-                  href="/reports"
-                  className="text-[#1E3A8A] font-semibold hover:underline shrink-0"
-                >
-                  Mở Báo cáo →
-                </Link>
-              </div>
-            ) : personalLoading ? (
-              <div className="space-y-2">
-                {[1, 2].map((i) => (
-                  <div key={i} className="h-14 rounded-xl bg-slate-50 animate-pulse" />
-                ))}
-              </div>
-            ) : activeHandoverList.length === 0 ? (
-              <div className="rounded-xl bg-emerald-50/45 border border-emerald-100 px-4 py-5 flex items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-2.5 text-emerald-900">
-                  <span className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 grid place-items-center shrink-0">
-                    {handoverTab === 'incoming' ? (
-                      <CheckCircle2 className="w-4 h-4" />
-                    ) : (
-                      <UserCheck className="w-4 h-4" />
-                    )}
-                  </span>
-                  <div>
-                    <p className="font-semibold">
-                      {handoverTab === 'incoming'
-                        ? 'Bạn đã xác nhận tiếp nhận toàn bộ Lead được giao.'
-                        : 'Toàn bộ Lead bạn chuyển đi đều đã được đồng nghiệp tiếp nhận.'}
-                    </p>
-                    <p className="text-[11px] text-emerald-700/80 mt-0.5">
-                      Khi có hồ sơ mới chuyển đến, hệ thống sẽ báo im lặng ngay tại đây.
-                    </p>
-                  </div>
-                </div>
-                <Link
-                  href="/leads"
-                  className="px-3 py-1.5 rounded-lg bg-white border border-emerald-200 text-emerald-800 font-semibold hover:bg-emerald-50 shrink-0 transition"
-                >
-                  Danh sách Lead
-                </Link>
-              </div>
-            ) : (
-              <div className="space-y-2 max-h-[245px] overflow-y-auto pr-1">
-                {activeHandoverList.slice(0, 6).map((item) => (
-                  <div
-                    key={item.leadId}
-                    className="group relative overflow-hidden rounded-xl border border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50/40 pl-3.5 pr-3 py-2.5 flex flex-wrap items-center justify-between gap-3 transition"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`absolute inset-y-0 left-0 w-[3px] ${getSlaAccentBar(item.slaLevel)}`}
-                    />
-
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <span className="w-8 h-8 rounded-full bg-slate-100 text-slate-700 font-bold text-[11px] grid place-items-center shrink-0">
-                        {getInitials(
-                          handoverTab === 'incoming'
-                            ? item.fromSalesName || item.customerLabel
-                            : item.toSalesName || item.customerLabel,
-                        )}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Link
-                            href={`/leads?highlight=${item.leadId}`}
-                            className="text-xs font-bold text-slate-900 hover:text-[#1E3A8A] truncate"
-                          >
-                            {item.customerLabel}
-                          </Link>
-                          <span
-                            className="font-mono text-[11px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-md"
-                            title={item.leadCode}
-                          >
-                            {formatCompactLeadCode(item.leadCode)}
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${getSlaTextTone(
-                              item.slaLevel,
-                            )}`}
-                          >
-                            {formatWaitingDuration(item.waitingMinutes)}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                          {handoverTab === 'incoming' ? (
-                            <>
-                              Từ <strong className="text-slate-700">{item.fromSalesName || 'Điều phối CRM'}</strong>
-                              {item.transferReason ? ` · ${item.transferReason}` : ''}
-                            </>
-                          ) : (
-                            <>
-                              Đang chờ <strong className="text-slate-700">{item.toSalesName}</strong> xác nhận
-                              {item.transferReason ? ` · ${item.transferReason}` : ''}
-                            </>
-                          )}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <Link
-                        href={`/leads?highlight=${item.leadId}`}
-                        className="h-8 px-2.5 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-100 inline-flex items-center transition"
-                      >
-                        Chi tiết
-                      </Link>
-                      {handoverTab === 'incoming' ? (
-                        <button
-                          type="button"
-                          disabled={confirmingId === item.leadId}
-                          onClick={() => void handleConfirmReceive(item)}
-                          className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1 shadow-2xs transition disabled:opacity-50"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>{confirmingId === item.leadId ? 'Đang lưu...' : 'Xác nhận'}</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={item.nudgedRecently || nudgingId === item.leadId}
-                          onClick={() => void handleNudgeOutgoing(item)}
-                          className={`h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition ${
-                            item.nudgedRecently
-                              ? 'bg-emerald-50 text-emerald-700 cursor-default'
-                              : 'bg-blue-50 hover:bg-blue-100 text-[#1E3A8A]'
-                          }`}
-                        >
-                          {item.nudgedRecently ? (
-                            <>
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>Đã nhắc</span>
-                            </>
-                          ) : (
-                            <>
-                              <Send className="w-3 h-3" />
-                              <span>{nudgingId === item.leadId ? 'Đang gửi...' : 'Nhắc nhẹ'}</span>
-                            </>
-                          )}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {overdueTeamHandovers.length > 0 && (
-              <div className="rounded-xl bg-rose-50/75 border border-rose-200/80 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2 text-rose-900 min-w-0">
-                  <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                  <span className="truncate">
-                    <strong>{overdueTeamHandovers.length} hồ sơ</strong> toàn phòng quá 4 giờ chưa tiếp nhận:{' '}
-                    {overdueTeamHandovers
-                      .slice(0, 2)
-                      .map((h) => `${formatCompactLeadCode(h.leadCode)} (${h.toSalesName})`)
-                      .join(', ')}
-                  </span>
-                </div>
-                <Link
-                  href="/leads"
-                  className="text-rose-700 font-bold hover:underline shrink-0"
-                >
-                  Điều phối →
-                </Link>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* PHẢI (4/12): Checklist Việc ưu tiên cá nhân (Gọn sắc nét, 0 hộp trống trải) */}
-        <section
-          aria-labelledby="personal-checklist-heading"
-          className="xl:col-span-4 rounded-2xl bg-white border border-slate-200/75 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col justify-between overflow-hidden"
-        >
-          <div>
-            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
-              <h2 id="personal-checklist-heading" className="text-sm font-bold text-slate-900">
-                Nhắc việc tự động
-              </h2>
-              <button
-                type="button"
-                onClick={() => {
-                  if (typeof window !== 'undefined') {
-                    window.dispatchEvent(new CustomEvent('tt-open-shift-briefing'));
-                  }
-                }}
-                className="text-[11px] font-semibold text-[#1E3A8A] hover:underline"
-              >
-                Mở đầu ca →
-              </button>
-            </div>
-
-            <div className="divide-y divide-slate-100">
-              {/* Mục 1: Khách chưa xác nhận tiếp nhận */}
-              {(() => {
-                const unreceivedCount =
-                  report?.overview?.unreceivedLeadsCount ??
-                  personal?.todayStats?.pendingIncomingCount ??
-                  0;
-                return (
-                  <Link
-                    href={canViewLeads ? `/leads?unreceived=1&${scopeQueryForLinks}` : '/reports'}
-                    className="group px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span
-                        className={`w-9 h-9 rounded-xl grid place-items-center shrink-0 ${
-                          unreceivedCount > 0
-                            ? 'bg-amber-50 text-amber-700'
-                            : 'bg-slate-100 text-slate-500'
-                        }`}
-                      >
-                        <UserCheck className="w-4 h-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900 group-hover:text-[#1E3A8A]">
-                          Khách chưa xác nhận tiếp nhận
-                        </p>
-                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                          {unreceivedCount > 0
-                            ? `${unreceivedCount} hồ sơ cần Sales bấm tiếp nhận để không trễ phản hồi`
-                            : 'Tất cả khách hàng đã được xác nhận tiếp nhận'}
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      className={`px-2.5 py-1 rounded-full text-xs font-extrabold tabular-nums shrink-0 ${
-                        unreceivedCount > 0
-                          ? 'bg-amber-100 text-amber-900'
-                          : 'bg-slate-100 text-slate-500'
-                      }`}
-                    >
-                      {unreceivedCount}
-                    </span>
-                  </Link>
-                );
-              })()}
-
-              {/* Mục 2: Báo giá quá 7 ngày */}
-              <Link
-                href={canViewLeads ? `/leads?overdue7d=1&${scopeQueryForLinks}` : '/reports'}
-                className="group px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 grid place-items-center shrink-0">
-                    <BellRing className="w-4 h-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-900 group-hover:text-[#1E3A8A]">
-                      Báo giá quá 7 ngày chưa phản hồi
-                    </p>
-                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                      {personal?.overdueQuotes7d?.[0]
-                        ? `${personal.overdueQuotes7d[0].customerLabel} (${personal.overdueQuotes7d[0].waitingDays} ngày)`
-                        : 'Không có báo giá quá hạn phản hồi'}
-                    </p>
-                  </div>
-                </div>
-                <span
-                  className={`px-2.5 py-1 rounded-full text-xs font-extrabold tabular-nums shrink-0 ${
-                    (personal?.overdueQuotesTotal ?? 0) > 0
-                      ? 'bg-rose-100 text-rose-800'
-                      : 'bg-slate-100 text-slate-500'
-                  }`}
-                >
-                  {personal?.overdueQuotesTotal ?? 0}
-                </span>
-              </Link>
-
-              {/* Mục 3: Thiết kế AI của bạn */}
-              <Link
-                href={canViewDesign ? '/design' : '/reports'}
-                className="group px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 grid place-items-center shrink-0">
-                    <Sparkles className="w-4 h-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-900 group-hover:text-[#1E3A8A]">
-                      Thiết kế AI của bạn
-                    </p>
-                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                      {personal?.myDesignItems?.[0]
-                        ? `${personal.myDesignItems[0].projectName} · Hoàn tất 7 ngày: ${personal.designCompletedRecentCount}`
-                        : `Đang chờ: ${personal?.designPendingCount ?? 0} · Hoàn tất 7 ngày: ${personal?.designCompletedRecentCount ?? 0}`}
-                    </p>
-                  </div>
-                </div>
-                <span className="px-2.5 py-1 rounded-full bg-violet-50 text-violet-700 text-xs font-extrabold tabular-nums shrink-0">
-                  {personal?.myDesignItems?.length ?? 0}
-                </span>
-              </Link>
-            </div>
-          </div>
-
-          {/* Dải kiểm tra chất lượng dữ liệu tinh gọn ở chân thẻ */}
-          {dq && (
-            <div className="px-4 py-2.5 bg-slate-50/70 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-              <div className="flex items-center gap-2.5">
-                <Link
-                  href={canViewLeads ? `/leads?missingProduct=1&${scopeQueryForLinks}` : '/reports'}
-                  className="hover:text-[#1E3A8A] transition"
-                >
-                  Thiếu SP: <strong className="text-slate-700 tabular-nums">{dq.missingProductCount}</strong>
-                </Link>
-                <span className="text-slate-300">·</span>
-                <Link
-                  href={canViewLeads ? `/leads?missingWebsite=1&${scopeQueryForLinks}` : '/reports'}
-                  className="hover:text-[#1E3A8A] transition"
-                >
-                  Thiếu web: <strong className="text-slate-700 tabular-nums">{dq.missingWebsiteCount}</strong>
-                </Link>
-              </div>
-              <Link
-                href={canViewSettings ? '/settings?tab=sync' : `/reports?${scopeQueryForLinks}`}
-                className={`inline-flex items-center gap-1 font-semibold ${
-                  dq.failingConnectionsCount > 0 ? 'text-rose-600' : 'text-emerald-600'
-                }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    dq.failingConnectionsCount > 0 ? 'bg-rose-500' : 'bg-emerald-500'
-                  }`}
-                />
-                <span>
-                  {dq.failingConnectionsCount > 0
-                    ? `${dq.failingConnectionsCount} lỗi kết nối`
-                    : 'Đồng bộ ổn định'}
-                </span>
-              </Link>
-            </div>
-          )}
-        </section>
-      </div>
 
       {/* ===================================================================== */}
       {/* TẦNG 2: HIỆU SUẤT 4 WEBSITE (7/12) + TỔNG QUAN KHÁCH HÀNG (5/12)      */}

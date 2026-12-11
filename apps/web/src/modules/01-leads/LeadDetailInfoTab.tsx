@@ -275,7 +275,7 @@ export function LeadDetailInfoTab({
               list="lead-detail-website-presets-top"
               value={editSourceWebsite}
               onChange={(e) => setEditSourceWebsite(e.target.value)}
-              placeholder="Hoặc gõ tên miền website khác, VD: manhinhledquangcao.vn..."
+              placeholder="Nhập tên miền khác..."
               className="flex-1 h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-semibold text-slate-800 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:border-indigo-600"
             />
             <datalist id="lead-detail-website-presets-top">
@@ -490,7 +490,7 @@ export function LeadDetailInfoTab({
                   type="text"
                   value={editProjectName}
                   onChange={(e) => setEditProjectName(e.target.value)}
-                  placeholder="VD: Hội trường UBND Q.1, Showroom..."
+                  placeholder="Tên dự án..."
                   className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm font-medium text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
                 />
               </div>
@@ -571,7 +571,7 @@ export function LeadDetailInfoTab({
                     type="text"
                     value={editProductSearch}
                     onChange={(e) => setEditProductSearch(e.target.value)}
-                    placeholder="Tìm nhanh sản phẩm để tick chọn..."
+                    placeholder="Tìm sản phẩm..."
                     className="w-full h-9 pl-6 pr-2 border-0 border-b border-slate-200 rounded-none bg-transparent text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#1E3A8A]"
                   />
                 </div>
@@ -624,7 +624,7 @@ export function LeadDetailInfoTab({
                     type="text"
                     value={editCustomServiceDraft}
                     onChange={(e) => setEditCustomServiceDraft(e.target.value)}
-                    placeholder="Bổ sung sản phẩm / quy cách chưa có..."
+                    placeholder="Tên sản phẩm / nhu cầu..."
                     className="flex-1 h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#1E3A8A] outline-none"
                   />
                   <button
@@ -656,7 +656,7 @@ export function LeadDetailInfoTab({
                   type="text"
                   value={editCustomProductNote}
                   onChange={(e) => setEditCustomProductNote(e.target.value)}
-                  placeholder="VD: Kích thước 4m x 2.5m, lắp hội trường..."
+                  placeholder="Kích thước / quy cách..."
                   className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#1E3A8A]"
                 />
               </div>
@@ -763,7 +763,7 @@ export function LeadDetailInfoTab({
                       type="text"
                       value={editSelfSource}
                       onChange={(e) => setEditSelfSource(e.target.value)}
-                      placeholder="VD: Khách gọi hotline, giới thiệu..."
+                      placeholder="Ghi chú nguồn..."
                       className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                     />
                   </div>
@@ -804,7 +804,7 @@ export function LeadDetailInfoTab({
                   type="text"
                   value={editUpdateNote}
                   onChange={(e) => setEditUpdateNote(e.target.value)}
-                  placeholder="VD: Đã gửi phương án sơ bộ qua Zalo..."
+                  placeholder="Ghi chú tư vấn..."
                   className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#1E3A8A]"
                 />
               </div>
@@ -1070,7 +1070,7 @@ export function LeadDetailInfoTab({
                   type="text"
                   value={editProjectName}
                   onChange={(e) => setEditProjectName(e.target.value)}
-                  placeholder="VD: Hội trường UBND Q.1, Showroom Toyota Thủ Đức..."
+                  placeholder="Tên dự án..."
                   className="w-full h-9 px-0 border-0 border-b border-slate-200 rounded-none bg-transparent text-sm font-medium text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
                 />
                 <span className="block text-[11px] text-slate-400 mt-1">
@@ -1202,7 +1202,7 @@ export function LeadDetailInfoTab({
                   type="text"
                   value={editCustomProductNote}
                   onChange={(e) => setEditCustomProductNote(e.target.value)}
-                  placeholder="VD: Kích thước 4m x 2.5m, lắp hội trường..."
+                  placeholder="Kích thước / quy cách..."
                   className="w-full h-10 px-3.5 rounded-lg border border-slate-200 text-slate-800 text-sm focus:outline-none focus:border-[#1E3A8A]"
                 />
               </div>
@@ -1214,7 +1214,7 @@ export function LeadDetailInfoTab({
                   type="text"
                   value={editUpdateNote}
                   onChange={(e) => setEditUpdateNote(e.target.value)}
-                  placeholder="VD: Đã gửi phương án sơ bộ qua Zalo..."
+                  placeholder="Ghi chú tư vấn..."
                   className="w-full h-10 px-3.5 rounded-lg border border-slate-200 text-slate-800 text-sm focus:outline-none focus:border-[#1E3A8A]"
                 />
               </div>

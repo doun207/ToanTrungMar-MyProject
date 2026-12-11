@@ -67,6 +67,75 @@ function stripRawCommandPrefix(text: string): {
   return { tag: null, cleanText: text.trim() };
 }
 
+function renderInlineFormattedSegments(text: string): React.ReactNode[] {
+  const tokens = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*\n]+\*)/g);
+  return tokens.map((part, idx) => {
+    if (!part) return null;
+    if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
+      return (
+        <code
+          key={idx}
+          className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[12px] text-[#0B1D48] border border-slate-200/80"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    if (part.startsWith('**') && part.endsWith('**') && part.length >= 4) {
+      return (
+        <strong key={idx} className="font-bold text-slate-900">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('*') && part.endsWith('*') && part.length >= 2) {
+      return (
+        <em key={idx} className="italic text-slate-600">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+export function renderFormattedChatText(text: string): React.ReactNode {
+  const lines = (text || '').split('\n');
+  return (
+    <div className="space-y-1.5 break-words">
+      {lines.map((rawLine, idx) => {
+        const line = rawLine.trim();
+        if (!line) {
+          return <div key={idx} className="h-1" />;
+        }
+        if (line === '---' || line === '***') {
+          return <hr key={idx} className="border-t border-slate-200 my-1.5" />;
+        }
+        const headingMatch = line.match(/^(#{1,4})\s+(.+)$/);
+        if (headingMatch) {
+          return (
+            <div key={idx} className="font-extrabold text-[#0B1D48] text-[13.5px] pt-1">
+              {renderInlineFormattedSegments(headingMatch[2])}
+            </div>
+          );
+        }
+        const bulletMatch = line.match(/^(?:[•\-*]|\d+[.)])\s+(.+)$/);
+        if (bulletMatch) {
+          const isNumbered = /^\d+[.)]\s+/.test(line);
+          const prefix = isNumbered ? line.match(/^(\d+[.)])\s+/)?.[1] : '•';
+          return (
+            <div key={idx} className="flex items-start gap-2 pl-1">
+              <span className="shrink-0 font-bold text-[#1553A2] tabular-nums">{prefix}</span>
+              <span className="min-w-0 flex-1">{renderInlineFormattedSegments(bulletMatch[1])}</span>
+            </div>
+          );
+        }
+        return <p key={idx}>{renderInlineFormattedSegments(line)}</p>;
+      })}
+    </div>
+  );
+}
+
 /**
  * Walks parentVersionId / sourceVersionId from activeVer back to root so we know
  * the exact version lineage belonging to the currently selected branch (e.g., R4 ← R2 ← R1, skipping R3).
@@ -126,15 +195,7 @@ export const StudioChatThread = React.memo(function StudioChatThread({
     'active_branch'
   );
 
-  const visibleRawMessages = useMemo(
-    () =>
-      chatMessages.filter(
-        (msg) =>
-          !msg.text?.includes('Giữ nguyên ảnh gốc của bạn') &&
-          !msg.text?.includes('API Key Gmail')
-      ),
-    [chatMessages]
-  );
+  const visibleRawMessages = chatMessages;
 
   const activeLineageSet = useMemo(
     () =>
@@ -451,12 +512,18 @@ export const StudioChatThread = React.memo(function StudioChatThread({
                 <Cpu className="h-3 w-3" />
               </span>
               <span className="text-[11.5px] font-bold text-slate-600">
-                {msg.modelUsed || 'Google Gemini 2.5 Flash'} · Tư vấn ($0)
+                {msg.modelUsed || 'ToanTrung AI'}
+                {typeof msg.durationSec === 'number' && msg.durationSec > 0
+                  ? ` · ${msg.durationSec}s`
+                  : ''}
+                {typeof msg.tokenUsed === 'number' && msg.tokenUsed > 0
+                  ? ` · ${msg.tokenUsed.toLocaleString('vi-VN')} tok`
+                  : ''}
               </span>
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-[13.5px] leading-[1.65] text-[#17253F] space-y-2.5 shadow-2xs">
-              <div className="space-y-2 whitespace-pre-line break-words">{msg.text}</div>
+              {renderFormattedChatText(msg.text)}
 
               {suggestedCmd && (
                 <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 space-y-2">
@@ -671,7 +738,11 @@ export const StudioChatThread = React.memo(function StudioChatThread({
           </div>
           <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs font-bold text-emerald-900">
             <RefreshCw className="h-3.5 w-3.5 animate-spin text-[#0BAF7C]" />
-            <span>AI ({consultantModelName}) đang kết xuất ảnh từ API (~35–45s)...</span>
+            <span>
+              {stripRawCommandPrefix(pendingUserPrompt).tag
+                ? `AI (${consultantModelName}) đang kết xuất ảnh từ API (~35–45s)...`
+                : `AI (${consultantModelName}) đang phân tích & trả lời...`}
+            </span>
           </div>
         </>
       )}

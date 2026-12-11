@@ -217,7 +217,7 @@ export async function PATCH(
           note,
         },
       });
-      bumpDomainRevisions(['leads'], 'add_lead_note');
+      bumpDomainRevisions(['leads', 'reports', 'notifications'], 'add_lead_note');
       return jsonSuccess({ id: leadId });
     }
 
@@ -349,7 +349,7 @@ export async function PATCH(
         });
       });
 
-      bumpDomainRevisions(['leads', 'reports'], 'quick_ack_reminder');
+      bumpDomainRevisions(['leads', 'reports', 'notifications'], 'quick_ack_reminder');
       return jsonSuccess({ id: leadId });
     }
 

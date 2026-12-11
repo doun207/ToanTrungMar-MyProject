@@ -97,7 +97,7 @@ export function WorkspaceTopbarMenus({
           <div
             role="dialog"
             aria-label="Thông báo gần đây"
-            className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white border border-slate-200/90 shadow-2xl shadow-slate-900/10 z-50 overflow-hidden"
+            className="absolute right-0 mt-2 w-[min(360px,calc(100vw-16px))] sm:w-96 rounded-2xl bg-white border border-slate-200/90 shadow-2xl shadow-slate-900/10 z-50 overflow-hidden"
           >
             <div className="px-4 py-3 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-2">

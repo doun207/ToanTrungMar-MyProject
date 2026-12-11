@@ -319,7 +319,7 @@ export function LeadDetailPipelineTab({
                     required
                     value={statusNote}
                     onChange={(e) => setStatusNote(e.target.value)}
-                    placeholder="Nhập ghi chú tiến độ / nội dung trao đổi (bắt buộc)..."
+                    placeholder="Nhập ghi chú..."
                     className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                   />
                 )}
@@ -550,13 +550,13 @@ export function LeadDetailPipelineTab({
                   <label className="block text-xs font-semibold text-slate-700">
                     Cảnh báo nghi dò giá
                   </label>
-                  <div className="flex gap-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                     <input
                       type="text"
                       required
                       value={priceCheckReason}
                       onChange={(e) => setPriceCheckReason(e.target.value)}
-                      placeholder="Căn cứ đối thủ khảo giá..."
+                      placeholder="Nhập lý do..."
                       className="flex-1 h-9 px-3 rounded-lg border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-orange-500"
                     />
                     <button
@@ -575,13 +575,13 @@ export function LeadDetailPipelineTab({
                   <label className="block text-xs font-semibold text-slate-700">
                     Đánh dấu Spam
                   </label>
-                  <div className="flex gap-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                     <input
                       type="text"
                       required
                       value={spamReason}
                       onChange={(e) => setSpamReason(e.target.value)}
-                      placeholder="Nhập lý do gắn Spam (VD: SĐT sai, nhầm máy, quảng cáo...)"
+                      placeholder="Nhập lý do..."
                       className="flex-1 h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-rose-500"
                     />
                     <button
@@ -840,7 +840,7 @@ export function LeadDetailPipelineTab({
                     disabled={!canEditSelectedLead}
                     value={statusNote}
                     onChange={(e) => setStatusNote(e.target.value)}
-                    placeholder="Nhập ghi chú tiến độ / nội dung trao đổi (bắt buộc)..."
+                    placeholder="Nhập ghi chú..."
                     className="w-full h-9 pl-8 pr-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                   />
                 </div>
@@ -947,7 +947,7 @@ export function LeadDetailPipelineTab({
                     required
                     value={reassignDetail}
                     onChange={(e) => setReassignDetail(e.target.value)}
-                    placeholder="Nhập lý do chuyển giao Sales..."
+                    placeholder="Nhập lý do..."
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
                   />
                 </div>
@@ -989,13 +989,13 @@ export function LeadDetailPipelineTab({
                     <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                     <span>Cảnh báo đối thủ dò giá</span>
                   </label>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                     <input
                       type="text"
                       required
                       value={priceCheckReason}
                       onChange={(e) => setPriceCheckReason(e.target.value)}
-                      placeholder="Nhập căn cứ xác định đối thủ khảo giá..."
+                      placeholder="Nhập lý do..."
                       className="flex-1 min-w-0 h-9 px-3 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs text-slate-800 focus:outline-none focus:border-amber-500"
                     />
                     <button
@@ -1017,13 +1017,13 @@ export function LeadDetailPipelineTab({
                     <Ban className="w-3.5 h-3.5 text-rose-600 shrink-0" />
                     <span>Đánh dấu Spam / Loại khỏi báo cáo Ads</span>
                   </label>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                     <input
                       type="text"
                       required
                       value={spamReason}
                       onChange={(e) => setSpamReason(e.target.value)}
-                      placeholder="Nhập lý do gắn Spam (VD: SĐT sai, nhầm máy, quảng cáo...)"
+                      placeholder="Nhập lý do..."
                       className="flex-1 min-w-0 h-9 px-3 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-rose-500"
                     />
                     <button
@@ -1034,9 +1034,6 @@ export function LeadDetailPipelineTab({
                       Gắn Spam
                     </button>
                   </div>
-                  <p className="text-[11px] text-slate-400 leading-relaxed">
-                    SĐT sai / Nhầm máy tự loại khỏi báo cáo Ads; Đối thủ khảo giá chờ Quản lý xác nhận.
-                  </p>
                 </form>
 
                 {/* Duyệt Spam dành cho Quản lý / Admin nếu Lead đang có cờ Spam */}

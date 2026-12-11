@@ -1359,6 +1359,10 @@ export async function processChatDesignRequest(
       aspectRatio: existing.aspectRatio,
       latestVersionNumber: existing.assetVersions[0]?.versionNumber,
       latestVersionId: existing.assetVersions[0]?.id,
+      projectName: currentMeta.projectName || existing.ledCategory || 'Dự án Thiết kế AI',
+      photosCount: photosList.length,
+      versionsCount: existing.assetVersions.length,
+      activeSourceVersionNumber: sourceVersionObj?.versionNumber ?? null,
       input,
       currentMeta,
       designContext,
@@ -1372,6 +1376,7 @@ export async function processChatDesignRequest(
       routeDecision,
       newlyConfirmedLabels: extraction.newlyConfirmedLabels,
       activePhotoFileData,
+      productReferenceBuffers,
       attachedProductPhotosMeta,
     });
   }

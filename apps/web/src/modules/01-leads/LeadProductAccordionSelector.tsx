@@ -350,7 +350,7 @@ export const LeadProductAccordionSelector = memo(function LeadProductAccordionSe
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Tìm nhanh sản phẩm, VD: LED Outdoor, Bảng năng suất, Sửa chữa..."
+          placeholder="Tìm sản phẩm..."
           className="w-full h-9 pl-8 pr-8 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-800 focus:outline-none focus:border-[#0F275C]"
         />
         {search && (
@@ -513,7 +513,7 @@ export const LeadProductAccordionSelector = memo(function LeadProductAccordionSe
                               handleAddCustom();
                             }
                           }}
-                          placeholder="Nhập tên nhu cầu / quy cách đặc thù..."
+                          placeholder="Nhu cầu khác..."
                           className="flex-1 h-8 px-3 rounded-lg border border-slate-200 bg-slate-50/50 focus:bg-white text-xs text-slate-800 focus:outline-none focus:border-[#0F275C]"
                         />
                         <button

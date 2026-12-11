@@ -15,6 +15,7 @@ import {
   buildHighQualityStructuredPrompt,
   computeCompactLedSpecTag,
   rankCostOptimalChatModel,
+  rankSmartChatModel,
 } from './led-ai-playbook';
 import { APP_CONFIG } from '../../core/config';
 import {
@@ -1195,30 +1196,76 @@ export async function preparePromptPreviewForDesign(
     return true;
   };
 
+  const isFastRefiner = input.intelligenceMode === 'fast';
+  const refinerSourceKey = sourceVersionObj?.storageObjectKey || activePhotoObj?.storageObjectKey || null;
+  const refinerPhotoData =
+    canCallRemoteRefiner && refinerSourceKey ? readPrivateBusinessFile(refinerSourceKey) : null;
+  const hasRefinerPhoto = Boolean(
+    refinerPhotoData &&
+      refinerPhotoData.buffer.length > 0 &&
+      refinerPhotoData.buffer.length < 4 * 1024 * 1024
+  );
+
+  const briefObj = input.designBrief || currentMeta.designBrief;
+  const briefContextParts: string[] = [];
+  if (briefObj?.objective) briefContextParts.push(`Mục tiêu: ${briefObj.objective}`);
+  if (briefObj?.headlineText) briefContextParts.push(`Headline: "${briefObj.headlineText}"`);
+  if (briefObj?.subheadlineText) briefContextParts.push(`Phụ đề: "${briefObj.subheadlineText}"`);
+  if (briefObj?.ctaText) briefContextParts.push(`CTA: "${briefObj.ctaText}"`);
+  if (briefObj?.brandPrimaryColor) briefContextParts.push(`Màu chính: ${briefObj.brandPrimaryColor}`);
+  if (briefObj?.keepElementsNote) briefContextParts.push(`Giữ nguyên: ${briefObj.keepElementsNote}`);
+  if (briefObj?.changeElementsNote) briefContextParts.push(`Chỉnh sửa: ${briefObj.changeElementsNote}`);
+  const refinerUserMessage = [
+    `Ý tưởng thô: ${cleanIdea}`,
+    ...(briefContextParts.length > 0 ? [`Thông tin Brief: ${briefContextParts.join(' · ')}`] : []),
+    ...(hasRefinerPhoto ? ['(Đã đính kèm ảnh hiện trạng / bản mẫu để bạn quan sát bố cục & ánh sáng thực tế.)'] : []),
+  ].join('\n');
+
   if (canCallRemoteRefiner && geminiCred.apiKey) {
+    const discoveredGem = (aiCatalogCfg.providers.google_imagen?.discoveredModels || [])
+      .map((m) => m.id.replace(/^models\//, '').trim())
+      .filter((id) => id && !/image|imagen|dall-e|banana|flux|sd3|sdxl|embedding|tts/i.test(id))
+      .sort((a, b) => (isFastRefiner ? rankCostOptimalChatModel(a) - rankCostOptimalChatModel(b) : rankSmartChatModel(a) - rankSmartChatModel(b)));
+    const geminiRefinerModel = isFastRefiner
+      ? 'gemini-2.5-flash'
+      : discoveredGem[0] || 'gemini-2.5-flash';
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 7000);
+    const timer = setTimeout(() => controller.abort(), 20000);
     try {
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiCred.apiKey)}`,
-        {
+      const refinerEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        geminiRefinerModel
+      )}:generateContent?key=${encodeURIComponent(geminiCred.apiKey)}`;
+      const userParts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [
+        { text: `${systemPrompt}\n\n${refinerUserMessage}` },
+      ];
+      if (hasRefinerPhoto && refinerPhotoData && !geminiRefinerModel.toLowerCase().startsWith('gemma-')) {
+        userParts.push({
+          inlineData: {
+            mimeType: refinerPhotoData.mimeType?.startsWith('image/') ? refinerPhotoData.mimeType : 'image/jpeg',
+            data: refinerPhotoData.buffer.toString('base64'),
+          },
+        });
+      }
+      let resp = await fetch(refinerEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: userParts }],
+          generationConfig: { temperature: 0.35, maxOutputTokens: 700 },
+        }),
+      });
+      if (!resp.ok && (resp.status === 400 || resp.status === 422) && userParts.length > 1) {
+        resp = await fetch(refinerEndpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal: controller.signal,
           body: JSON.stringify({
-            contents: [
-              {
-                role: 'user',
-                parts: [{ text: `${systemPrompt}\n\nÝ tưởng thô: ${cleanIdea}` }],
-              },
-            ],
-            generationConfig: {
-              temperature: 0.3,
-              maxOutputTokens: 200,
-            },
+            contents: [{ role: 'user', parts: [userParts[0]] }],
+            generationConfig: { temperature: 0.35, maxOutputTokens: 700 },
           }),
-        }
-      );
+        });
+      }
       if (resp.ok) {
         const json = (await resp.json()) as {
           candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
@@ -1236,7 +1283,7 @@ export async function preparePromptPreviewForDesign(
     }
   }
 
-  // Fallback Step-1 text refiner via 3rd-party / OpenAI-compatible cheap chat model if Gemini did not refine
+  // Fallback Step-1 text/vision refiner via 3rd-party / OpenAI-compatible chat model
   if (canCallRemoteRefiner && refinerSource === 'local_structured') {
     const gwKey = customCred.apiKey || openAiCred.apiKey;
     const gwRawBase = customCred.apiKey
@@ -1247,19 +1294,36 @@ export async function preparePromptPreviewForDesign(
         .replace(/\/(images\/generations|images\/edits|chat\/completions|models).*$/i, '')
         .replace(/\/+$/, '');
       const chatUrl = cleanBase.endsWith('/v1') ? `${cleanBase}/chat/completions` : `${cleanBase}/v1/chat/completions`;
-      const discoveredCheap = (
+      const discoveredRefinerModels = (
         aiCatalogCfg.providers.custom_endpoint?.discoveredModels ||
         aiCatalogCfg.providers.openai_dalle?.discoveredModels ||
         []
       )
         .map((m) => m.id.trim())
-        .filter((id) => id && AiDesignProviderFactory.isChatOnlyModel(id))
-        .sort((a, b) => rankCostOptimalChatModel(a) - rankCostOptimalChatModel(b));
-      const cheapModel = discoveredCheap[0] || 'gpt-4o-mini';
+        .filter((id) => id && !/image|imagen|dall-e|banana|flux|sd3|sdxl|embedding|whisper|tts|moderation|transcribe/i.test(id))
+        .sort((a, b) => (isFastRefiner ? rankCostOptimalChatModel(a) - rankCostOptimalChatModel(b) : rankSmartChatModel(a) - rankSmartChatModel(b)));
+      const gwRefinerModel = discoveredRefinerModels[0] || (isFastRefiner ? 'gpt-4o-mini' : 'gpt-4o');
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 7000);
+      const timer = setTimeout(() => controller.abort(), 20000);
       try {
-        const resp = await fetch(chatUrl, {
+        const gwUserContent:
+          | string
+          | Array<{ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }> =
+          hasRefinerPhoto && refinerPhotoData
+            ? [
+                { type: 'text', text: refinerUserMessage },
+                {
+                  type: 'image_url',
+                  image_url: {
+                    url: `data:${
+                      refinerPhotoData.mimeType?.startsWith('image/') ? refinerPhotoData.mimeType : 'image/jpeg'
+                    };base64,${refinerPhotoData.buffer.toString('base64')}`,
+                  },
+                },
+              ]
+            : refinerUserMessage;
+
+        let resp = await fetch(chatUrl, {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${gwKey}`,
@@ -1267,15 +1331,34 @@ export async function preparePromptPreviewForDesign(
           },
           signal: controller.signal,
           body: JSON.stringify({
-            model: cheapModel,
+            model: gwRefinerModel,
             messages: [
               { role: 'system', content: systemPrompt },
-              { role: 'user', content: `Ý tưởng thô: ${cleanIdea}` },
+              { role: 'user', content: gwUserContent },
             ],
-            temperature: 0.3,
-            max_tokens: 200,
+            temperature: 0.35,
+            max_tokens: 700,
           }),
         });
+        if (!resp.ok && (resp.status === 400 || resp.status === 422) && typeof gwUserContent !== 'string') {
+          resp = await fetch(chatUrl, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${gwKey}`,
+              'Content-Type': 'application/json',
+            },
+            signal: controller.signal,
+            body: JSON.stringify({
+              model: gwRefinerModel,
+              messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: refinerUserMessage },
+              ],
+              temperature: 0.35,
+              max_tokens: 700,
+            }),
+          });
+        }
         if (resp.ok) {
           const json = (await resp.json()) as {
             choices?: Array<{ message?: { content?: string } }>;
