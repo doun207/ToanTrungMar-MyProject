@@ -127,10 +127,26 @@ export function useLeadsCoreMutations(params: UseLeadsCoreMutationsParams) {
     fetchLeads,
   } = params;
 
+  const clearBanners = () => {
+    setErrorMsg(null);
+    setFeedbackMsg(null);
+  };
+
+  const showError = (msg: string) => {
+    setFeedbackMsg(null);
+    setErrorMsg(msg);
+  };
+
+  const showSuccess = (msg: string) => {
+    setErrorMsg(null);
+    setFeedbackTone('success');
+    setFeedbackMsg(msg);
+  };
+
   const handleConfirmReceive = async (lead: LeadItemDto) => {
     if (!user) return;
     setSubmitting(true);
-    setErrorMsg(null);
+    clearBanners();
     try {
       await apiRequest(`/api/v1/leads/${lead.id}`, {
         method: 'PATCH',
@@ -140,12 +156,12 @@ export function useLeadsCoreMutations(params: UseLeadsCoreMutationsParams) {
           expectedVersion: lead.version,
         },
       });
-      setFeedbackMsg(
+      showSuccess(
         `Đã xác nhận tiếp nhận Lead ${lead.leadCode} (giữ trạng thái Vừa nhận thông tin theo UC01).`,
       );
       await fetchLeads(true);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lỗi xác nhận tiếp nhận.');
+      showError(err instanceof Error ? err.message : 'Lỗi xác nhận tiếp nhận.');
     } finally {
       setSubmitting(false);
     }
@@ -155,7 +171,7 @@ export function useLeadsCoreMutations(params: UseLeadsCoreMutationsParams) {
     if (!user || !selectedLead) return;
     if (!['MKT_STAFF', 'MKT_LEAD', 'ADS', 'ADMIN'].includes(user.roleCode)) return;
     setSubmitting(true);
-    setErrorMsg(null);
+    clearBanners();
     try {
       const normalized = websiteValue.trim();
       await apiRequest(`/api/v1/leads/${selectedLead.id}`, {
@@ -173,15 +189,14 @@ export function useLeadsCoreMutations(params: UseLeadsCoreMutationsParams) {
       setEditSourceWebsite(normalized);
       isDetailDirtyRef.current = false;
       setEditUpdateNote('');
-      setFeedbackTone('success');
-      setFeedbackMsg(
+      showSuccess(
         normalized
           ? `Đã lưu website nguồn "${normalized}" cho hồ sơ ${selectedLead.leadCode} và ghi nhận vào Lịch sử.`
           : `Đã gỡ website nguồn khỏi hồ sơ ${selectedLead.leadCode}.`,
       );
       await fetchLeads(true);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lỗi cập nhật website nguồn.');
+      showError(err instanceof Error ? err.message : 'Lỗi cập nhật website nguồn.');
     } finally {
       setSubmitting(false);
     }
@@ -191,7 +206,7 @@ export function useLeadsCoreMutations(params: UseLeadsCoreMutationsParams) {
     e.preventDefault();
     if (!user || !selectedLead || !canEditSelectedLead) return;
     setSubmitting(true);
-    setErrorMsg(null);
+    clearBanners();
     try {
       const prevHorizon = getB2bFollowUpHorizon(selectedLead);
       const rawPrevCustom = selectedLead.customProductNote || '';
@@ -260,13 +275,12 @@ export function useLeadsCoreMutations(params: UseLeadsCoreMutationsParams) {
       });
       isDetailDirtyRef.current = false;
       setEditUpdateNote('');
-      setFeedbackTone('success');
-      setFeedbackMsg(
+      showSuccess(
         `Đã lưu cập nhật trực tiếp thông tin hồ sơ ${selectedLead.leadCode} thành công.`,
       );
       await fetchLeads(true);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lỗi cập nhật thông tin Lead.');
+      showError(err instanceof Error ? err.message : 'Lỗi cập nhật thông tin Lead.');
     } finally {
       setSubmitting(false);
     }
@@ -275,19 +289,26 @@ export function useLeadsCoreMutations(params: UseLeadsCoreMutationsParams) {
   const handleTransitionPipeline = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !selectedLead) return;
-    const isLostOrReopen = targetStatus === 'lost' || selectedLead.pipelineStatus === 'lost';
+    const isReopeningClosed =
+      (selectedLead.pipelineStatus === 'won' || selectedLead.pipelineStatus === 'lost') &&
+      targetStatus !== selectedLead.pipelineStatus;
+    const requiresPipelineReason = targetStatus === 'lost' || isReopeningClosed;
     const trimmedReason = statusReason.trim();
     const trimmedNote = statusNote.trim();
-    if (isLostOrReopen && !trimmedReason) {
-      setErrorMsg('Vui lòng nhập lý do trước khi cập nhật Pipeline.');
+    if (requiresPipelineReason && !trimmedReason) {
+      showError(
+        targetStatus === 'lost'
+          ? 'Vui lòng nhập lý do thất bại trước khi cập nhật Pipeline.'
+          : 'Vui lòng nhập lý do mở lại hồ sơ trước khi cập nhật Pipeline.',
+      );
       return;
     }
-    if (!isLostOrReopen && !trimmedNote) {
-      setErrorMsg('Vui lòng nhập ghi chú tiến độ trước khi cập nhật Pipeline.');
+    if (!requiresPipelineReason && !trimmedNote) {
+      showError('Vui lòng nhập ghi chú tiến độ trước khi cập nhật Pipeline.');
       return;
     }
     setSubmitting(true);
-    setErrorMsg(null);
+    clearBanners();
     try {
       await apiRequest(`/api/v1/leads/${selectedLead.id}`, {
         method: 'PATCH',
@@ -305,13 +326,12 @@ export function useLeadsCoreMutations(params: UseLeadsCoreMutationsParams) {
       isDetailDirtyRef.current = false;
       setStatusNote('');
       setStatusReason('');
-      setFeedbackTone('success');
       if (targetStatus === selectedLead.pipelineStatus) {
-        setFeedbackMsg(
+        showSuccess(
           `Đã cập nhật ghi chú tiến độ (${PIPELINE_STATUS_LABELS[targetStatus]}) cho ${selectedLead.leadCode}.`,
         );
       } else {
-        setFeedbackMsg(
+        showSuccess(
           `Đã cập nhật trạng thái Pipeline của ${selectedLead.leadCode} sang "${PIPELINE_STATUS_LABELS[targetStatus]}".`,
         );
       }
@@ -320,7 +340,7 @@ export function useLeadsCoreMutations(params: UseLeadsCoreMutationsParams) {
       }
       await fetchLeads();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lỗi cập nhật trạng thái Pipeline.');
+      showError(err instanceof Error ? err.message : 'Lỗi cập nhật trạng thái Pipeline.');
     } finally {
       setSubmitting(false);
     }
@@ -330,11 +350,11 @@ export function useLeadsCoreMutations(params: UseLeadsCoreMutationsParams) {
     e.preventDefault();
     if (!user || !selectedLead || !reassignTargetId) return;
     if (!reassignDetail.trim()) {
-      setErrorMsg('Vui lòng nhập lý do chuyển giao Sales.');
+      showError('Vui lòng nhập lý do chuyển giao Sales.');
       return;
     }
     setSubmitting(true);
-    setErrorMsg(null);
+    clearBanners();
     try {
       const reasonText = reassignDetail.trim();
       await apiRequest(`/api/v1/leads/${selectedLead.id}`, {
@@ -351,8 +371,7 @@ export function useLeadsCoreMutations(params: UseLeadsCoreMutationsParams) {
       const targetSalesObj = salesOptions.find((s) => s.id === Number(reassignTargetId));
       isDetailDirtyRef.current = false;
       setEditUpdateNote('');
-      setFeedbackTone('success');
-      setFeedbackMsg(
+      showSuccess(
         `Đã chuyển giao Lead ${selectedLead.leadCode} cho ${targetSalesObj?.fullName || 'NVKD mới'} và gửi thông báo CRM.`,
       );
       setLastTransferShare({
@@ -366,7 +385,7 @@ export function useLeadsCoreMutations(params: UseLeadsCoreMutationsParams) {
       setReassignDetail('');
       await fetchLeads();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lỗi chuyển giao Lead.');
+      showError(err instanceof Error ? err.message : 'Lỗi chuyển giao Lead.');
     } finally {
       setSubmitting(false);
     }
@@ -377,11 +396,11 @@ export function useLeadsCoreMutations(params: UseLeadsCoreMutationsParams) {
     if (!user || !selectedLead) return;
     const trimmedSpamReason = spamReason.trim();
     if (!trimmedSpamReason) {
-      setErrorMsg('Vui lòng nhập lý do đánh dấu Spam trước khi xác nhận.');
+      showError('Vui lòng nhập lý do đánh dấu Spam trước khi xác nhận.');
       return;
     }
     setSubmitting(true);
-    setErrorMsg(null);
+    clearBanners();
     try {
       await apiRequest(`/api/v1/leads/${selectedLead.id}`, {
         method: 'PATCH',
@@ -393,10 +412,10 @@ export function useLeadsCoreMutations(params: UseLeadsCoreMutationsParams) {
         },
       });
       setSpamReason('');
-      setFeedbackMsg(`Đã đánh dấu Spam cho ${selectedLead.leadCode} (${trimmedSpamReason}).`);
+      showSuccess(`Đã đánh dấu Spam cho ${selectedLead.leadCode} (${trimmedSpamReason}).`);
       await fetchLeads();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lỗi đánh dấu Spam.');
+      showError(err instanceof Error ? err.message : 'Lỗi đánh dấu Spam.');
     } finally {
       setSubmitting(false);
     }
@@ -406,7 +425,7 @@ export function useLeadsCoreMutations(params: UseLeadsCoreMutationsParams) {
     e.preventDefault();
     if (!user || !selectedLead) return;
     setSubmitting(true);
-    setErrorMsg(null);
+    clearBanners();
     try {
       const formData = new FormData();
       formData.append('leadId', String(selectedLead.id));
@@ -423,12 +442,12 @@ export function useLeadsCoreMutations(params: UseLeadsCoreMutationsParams) {
       setPriceCheckReason('');
       setPriceCheckFile(null);
       setCompetitorPromptLead(null);
-      setFeedbackMsg(
+      showSuccess(
         `Đã đăng cảnh báo nghi đối thủ dò giá cho ${selectedLead.leadCode} và thông báo tới Sales/Marketing/Ads.`,
       );
       await fetchLeads();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Lỗi đăng cảnh báo dò giá.');
+      showError(err instanceof Error ? err.message : 'Lỗi đăng cảnh báo dò giá.');
     } finally {
       setSubmitting(false);
     }
@@ -437,17 +456,17 @@ export function useLeadsCoreMutations(params: UseLeadsCoreMutationsParams) {
   const handleDismissPriceAlertById = async (alertId: number, reason: string) => {
     if (!user || !reason.trim()) return;
     setSubmitting(true);
-    setErrorMsg(null);
+    clearBanners();
     try {
       await apiRequest('/api/v1/leads/price-check-alerts', {
         method: 'PATCH',
         csrfToken: user.csrfToken,
         body: { alertId, dismissReason: reason.trim() },
       });
-      setFeedbackMsg('Đã gỡ cảnh báo dò giá và tự động bỏ cờ "Nghi dò giá" trên các Lead liên quan.');
+      showSuccess('Đã gỡ cảnh báo dò giá và tự động bỏ cờ "Nghi dò giá" trên các Lead liên quan.');
       await fetchLeads();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể gỡ cảnh báo dò giá.');
+      showError(err instanceof Error ? err.message : 'Không thể gỡ cảnh báo dò giá.');
     } finally {
       setSubmitting(false);
     }

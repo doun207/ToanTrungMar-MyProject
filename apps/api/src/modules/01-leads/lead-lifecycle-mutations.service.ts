@@ -634,7 +634,7 @@ export async function transitionLeadPipeline(
   assertLeadMutationScope(actor, existing);
 
   if (input.toStatus === 'lost' && (!input.reason || !input.reason.trim())) {
-    throw new Error('Bắt buộc chọn hoặc nhập lý do khi chuyển trạng thái sang "Thất bại" (UC02 5.1).');
+    throw new Error('Bắt buộc chọn hoặc nhập lý do khi chuyển trạng thái sang "Thất bại".');
   }
 
   // Chốt chặn chống lộ giá cho đối thủ khảo giá (Anti-Price-Check Gate)
@@ -652,7 +652,7 @@ export async function transitionLeadPipeline(
   const isReopening = isClosed && input.toStatus !== existing.pipelineStatus;
   if (isReopening) {
     if (!input.reason || !input.reason.trim()) {
-      throw new Error('Bắt buộc nhập lý do khi mở lại Lead đã đóng (UC02 2a).');
+      throw new Error('Bắt buộc nhập lý do khi mở lại Lead đã đóng.');
     }
     if (existing.reopenCount >= 1 && actor.roleCode !== 'ADMIN' && actor.roleCode !== 'SALES_LEAD') {
       throw new Error('Hồ sơ này đã từng được mở lại 1 lần; vui lòng tạo Lead mới hoặc liên hệ Quản lý.');
